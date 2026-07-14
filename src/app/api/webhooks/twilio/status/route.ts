@@ -14,6 +14,7 @@ import { validateTwilioSignature } from "@/lib/twilio-validate";
 import { rateLimitByIp } from "@/lib/rate-limit";
 import { recordLeadEvent } from "@/lib/events/lead-events";
 import { sendNotificationSms } from "@/lib/notifications/sms-delivery-log";
+import type { StatusResolveResult } from "@/lib/twilio-status-resolution";
 
 const COMMITTED_OR_WORKING_STATES = new Set([
   "committed",
@@ -28,20 +29,7 @@ const COMMITTED_OR_WORKING_OWNERSHIP = new Set([
   "human_owned",
 ]);
 
-export type StatusResolveSource =
-  | "messages_sid"
-  | "notification_sid"
-  | "metadata_sid"
-  | "phone_fallback"
-  | "none";
-
-export interface StatusResolveResult {
-  leadId: string | null;
-  brokerageId: string | null;
-  matchedVia: StatusResolveSource;
-}
-
-export async function resolveOwners(
+async function resolveOwners(
   messageSid: string,
   toNumber: string | undefined,
 ): Promise<StatusResolveResult> {

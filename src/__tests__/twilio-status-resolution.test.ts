@@ -128,7 +128,7 @@ vi.mock("drizzle-orm", () => {
   };
 });
 
-import { resolveOwners } from "@/app/api/webhooks/twilio/status/route";
+import { resolveTwilioStatusOwners as resolveOwners } from "@/lib/twilio-status-resolution";
 
 const SID = "SM_alpha";
 const LEAD_A = "lead-A";

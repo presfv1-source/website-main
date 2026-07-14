@@ -26,7 +26,7 @@ vi.mock("@/lib/pipeline", () => ({ processInboundSms: vi.fn() }));
 
 import { sendSms as sendSmsTwilio, isSimulatedDestination } from "@/lib/twilio";
 import { sendSms as sendSmsSms } from "@/lib/sms";
-import { canRunSimulator } from "@/app/api/owner/test-lead/route";
+import { canRunSimulator } from "@/lib/simulator/test-lead-access";
 
 // ---------------------------------------------------------------------------
 // 1. isSimulatedDestination (pure function — no mocks needed)

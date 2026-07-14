@@ -22,7 +22,7 @@ const DEMO_AUDIT_CTA = `Get your free pipeline audit: ${DEMO_AUDIT_URL}. Reply S
 
 // Demo "Text Me" copy variants. Each one includes identity, the audit CTA,
 // and STOP language so the first text stays compliant while the wording rotates.
-export const DEMO_TEXT_VARIANTS = [
+const DEMO_TEXT_VARIANTS = [
   `Hi, this is LeadHandler's AI assistant. Your demo request just came in, showing how a new lead can be contacted in under 60 seconds. ${DEMO_AUDIT_CTA}`,
   `LeadHandler AI assistant here. New online leads should not wait hours; this demo shows an under-60-second first touch. ${DEMO_AUDIT_CTA}`,
   `Hi from the LeadHandler AI assistant. Your number was submitted moments ago, and this is the speed your brokerage can bring to new leads. ${DEMO_AUDIT_CTA}`,

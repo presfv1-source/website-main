@@ -218,14 +218,14 @@ describe("buildTrustCenterReport", () => {
 
 describe("canRunSimulator", () => {
   it("allows owners regardless of plan", async () => {
-    const { canRunSimulator } = await import("@/app/api/owner/test-lead/route");
+    const { canRunSimulator } = await import("@/lib/simulator/test-lead-access");
     expect(canRunSimulator({ role: "owner" }, { plan: "essential" })).toBe(true);
     expect(canRunSimulator({ role: "owner" }, { plan: "pro" })).toBe(true);
     expect(canRunSimulator({ role: "owner" }, null)).toBe(true);
   });
 
   it("allows brokers only on pro/enterprise plans", async () => {
-    const { canRunSimulator } = await import("@/app/api/owner/test-lead/route");
+    const { canRunSimulator } = await import("@/lib/simulator/test-lead-access");
     expect(canRunSimulator({ role: "broker" }, { plan: "pro" })).toBe(true);
     expect(canRunSimulator({ role: "broker" }, { plan: "enterprise" })).toBe(true);
     expect(canRunSimulator({ role: "broker" }, { plan: "essential" })).toBe(false);
@@ -233,7 +233,7 @@ describe("canRunSimulator", () => {
   });
 
   it("never allows agents or unauthenticated callers", async () => {
-    const { canRunSimulator } = await import("@/app/api/owner/test-lead/route");
+    const { canRunSimulator } = await import("@/lib/simulator/test-lead-access");
     expect(canRunSimulator({ role: "agent" }, { plan: "pro" })).toBe(false);
     expect(canRunSimulator(null, { plan: "pro" })).toBe(false);
     expect(canRunSimulator(undefined, { plan: "pro" })).toBe(false);
@@ -253,7 +253,7 @@ describe("isSimulatedDestination", () => {
 
 describe("makeTestPhone compatibility with isSimulatedDestination", () => {
   it("every generated phone is recognized as simulated", async () => {
-    const { makeTestPhone } = await import("@/app/api/owner/test-lead/route");
+    const { makeTestPhone } = await import("@/lib/simulator/test-lead-access");
     const { isSimulatedDestination } = await import("@/lib/twilio");
     for (let i = 0; i < 50; i++) {
       const phone = makeTestPhone();

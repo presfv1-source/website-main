@@ -29,11 +29,12 @@ import {
   messages,
   ownerAuditLog,
 } from "@/lib/db/schema";
-import { getSession, type Session } from "@/lib/auth";
+import { getSession } from "@/lib/auth";
 import { processInboundSms } from "@/lib/pipeline";
 import { isSimulatedDestination } from "@/lib/twilio";
 import { ingestLeadFromImport } from "@/lib/pipeline/ingest";
 import { updateLead } from "@/lib/db/queries";
+import { canRunSimulator, makeTestPhone } from "@/lib/simulator/test-lead-access";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -41,9 +42,7 @@ export const dynamic = "force-dynamic";
 // E.164 NANP form: `+1` + area `500` + exchange `555` + 4-digit subscriber.
 // MUST match `isSimulatedDestination` in src/lib/twilio.ts (regex
 // `/^\+?1?500555\d{4}$/`). Length is 12 chars: `+1500555` (8) + 4 digits.
-const TEST_LEAD_PHONE_PREFIX = "+1500555";
 const REQUIRED_CONFIRM_TOKEN = "RUN_TEST_LEAD";
-const SIMULATOR_PRO_PLANS = new Set(["pro", "enterprise"]);
 
 /**
  * Live Demo Simulator gating (Task #96).
@@ -58,23 +57,6 @@ const SIMULATOR_PRO_PLANS = new Set(["pro", "enterprise"]);
  * normalize to role=`broker`, so role alone cannot distinguish tiers; we gate
  * on plan instead.
  */
-export function canRunSimulator(
-  session: Pick<Session, "role"> | null | undefined,
-  brokerage: { plan?: string | null } | null | undefined,
-): boolean {
-  if (!session?.role) return false;
-  if (session.role === "owner") return true;
-  if (session.role === "broker") {
-    return SIMULATOR_PRO_PLANS.has(brokerage?.plan ?? "");
-  }
-  return false;
-}
-
-export function makeTestPhone(): string {
-  const tail = String(Math.floor(Math.random() * 10000)).padStart(4, "0");
-  return `${TEST_LEAD_PHONE_PREFIX}${tail}`;
-}
-
 function makeTestSid(prefix = "SMSIM"): string {
   const rand = Math.random().toString(36).slice(2, 14).padEnd(12, "0");
   return `${prefix}${rand}`.toUpperCase().slice(0, 34);

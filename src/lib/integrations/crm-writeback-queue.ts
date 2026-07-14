@@ -15,9 +15,13 @@ export const CRM_WRITEBACK_STUCK_MINUTES = 10;
 export const CRM_WRITEBACK_PENDING_PICKUP_MINUTES = 2;
 
 export type CrmWritebackPayload = {
-  version: 1;
+  version: 2;
   leadId: string;
   brokerageId: string;
+  /** Immutable destination fence captured before the job is persisted. */
+  connectionId: string;
+  provider: string;
+  accountId: string | null;
   label: "lead_export" | "qualification_summary" | "manual_note" | "transcript" | "appointment" | "status_transition";
   sourceVersion: string;
   operation:

@@ -59,7 +59,17 @@ export interface CrmProvider {
 
   fetchAgents(apiKey: string): Promise<CrmSyncResult<CrmAgent[]>>;
 
-  fetchLeads(apiKey: string, opts?: { limit?: number; offset?: number; since?: string }): Promise<CrmSyncResult<{ leads: CrmLead[]; total: number }>>;
+  fetchLeads(
+    apiKey: string,
+    opts?: { limit?: number; offset?: number; since?: string; cursor?: string },
+  ): Promise<CrmSyncResult<{
+    leads: CrmLead[];
+    total: number;
+    /** Opaque provider-issued continuation. Callers must not synthesize it. */
+    nextCursor?: string | null;
+    /** True only when the provider says more rows remain after this page. */
+    hasMore?: boolean;
+  }>>;
 
   fetchTags(apiKey: string): Promise<CrmSyncResult<CrmTag[]>>;
 

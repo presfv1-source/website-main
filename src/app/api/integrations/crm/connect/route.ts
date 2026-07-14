@@ -6,6 +6,12 @@ import { eq, and } from "drizzle-orm";
 import { encrypt } from "@/lib/encryption";
 import { getCrmProvider } from "@/lib/integrations/crm-provider";
 import { registerFubWebhooks, removeRegisteredFubWebhooks } from "@/lib/integrations/fub-webhooks";
+import { fubFetch } from "@/lib/integrations/providers/followupboss";
+import { extractFubAccountId } from "@/lib/integrations/fub-identity";
+import {
+  assertFubAccountAvailable,
+  isFubAccountAffinityError,
+} from "@/lib/integrations/fub-account-affinity";
 import "@/lib/integrations/crm-sync";
 
 async function requireAuth() {
@@ -54,6 +60,23 @@ export async function POST(request: NextRequest) {
     }
 
     const agentCount = validation.data?.agentCount ?? 0;
+    let fubAccountId: string | null = null;
+    if (providerName === "followupboss") {
+      try {
+        const identityResponse = await fubFetch(apiKey.trim(), "/identity");
+        if (!identityResponse.ok) throw new Error(`identity_http_${identityResponse.status}`);
+        fubAccountId = extractFubAccountId(await identityResponse.json());
+      } catch (identityError) {
+        console.warn("[crm/connect] FUB identity lookup failed; existing connection was left unchanged:", identityError);
+      }
+      if (!fubAccountId) {
+        return NextResponse.json(
+          { error: "Follow Up Boss could not confirm the account identity. Nothing was changed; try again shortly." },
+          { status: 502 },
+        );
+      }
+      await assertFubAccountAvailable(session.brokerageId!, fubAccountId);
+    }
     const encKey = encrypt(apiKey.trim());
 
     const existingConnections = await db
@@ -63,6 +86,24 @@ export async function POST(request: NextRequest) {
 
     const sameProvider = existingConnections.find((c) => c.provider === providerName);
     const otherActive = existingConnections.find((c) => c.provider !== providerName && c.status === "connected");
+
+    const sameProviderConfig = (sameProvider?.config ?? {}) as Record<string, unknown>;
+    const fubAccountChanged = providerName === "followupboss" && !!(
+      sameProvider
+      && fubAccountId
+      && (sameProvider.externalAccountId || sameProviderConfig.fubAccountId)
+      && String(sameProvider.externalAccountId || sameProviderConfig.fubAccountId) !== fubAccountId
+    );
+    if (sameProvider && fubAccountChanged) {
+      await removeRegisteredFubWebhooks(sameProvider).catch((cleanupError) => {
+        console.warn("[crm/connect] Old-account FUB webhook cleanup failed:", cleanupError);
+        return null;
+      });
+      delete sameProviderConfig.fubWebhookIds;
+      delete sameProviderConfig.webhookReady;
+      delete sameProviderConfig.lastWebhookRegistrationError;
+      delete sameProviderConfig.fubAccountId;
+    }
 
     if (otherActive) {
       await db
@@ -100,16 +141,17 @@ export async function POST(request: NextRequest) {
           accessTokenEnc: encKey,
           refreshTokenEnc: null,
           tokenExpiresAt: null,
+          externalAccountId: fubAccountId,
           webhookId,
           lastError: null,
           lastSyncAt: new Date(),
           config: {
-            ...(sameProvider.config as Record<string, unknown> || {}),
+            ...sameProviderConfig,
             enabled: true,
             agentCount,
             lastCredentialCheckAt: new Date().toISOString(),
             ...(providerName === "followupboss"
-              ? { fubAuthKind: "api_key", lastCredentialCheckStatus: "verified" }
+              ? { fubAuthKind: "api_key", lastCredentialCheckStatus: "verified", fubAccountId }
               : {}),
             ...(providerName === "followupboss" && !(sameProvider.config as Record<string, unknown> | null)?.fubReconciliationCursor
               ? { fubReconciliationCursor: new Date().toISOString() }
@@ -124,6 +166,7 @@ export async function POST(request: NextRequest) {
         provider: providerName,
         status: "connected",
         accessTokenEnc: encKey,
+        externalAccountId: fubAccountId,
         webhookId: newWebhookId,
         lastSyncAt: new Date(),
         config: {
@@ -131,7 +174,7 @@ export async function POST(request: NextRequest) {
           agentCount,
           lastCredentialCheckAt: new Date().toISOString(),
           ...(providerName === "followupboss"
-            ? { fubAuthKind: "api_key", lastCredentialCheckStatus: "verified" }
+            ? { fubAuthKind: "api_key", lastCredentialCheckStatus: "verified", fubAccountId }
             : {}),
           ...(providerName === "followupboss" ? { fubReconciliationCursor: new Date().toISOString() } : {}),
         },
@@ -175,6 +218,12 @@ export async function POST(request: NextRequest) {
 
     return NextResponse.json({ success: true, agentCount, importResult, leadImportNote, fubWebhookResult });
   } catch (e) {
+    if (isFubAccountAffinityError(e)) {
+      return NextResponse.json(
+        { error: "This Follow Up Boss account is already connected to another brokerage." },
+        { status: 409 },
+      );
+    }
     console.error(`[crm/connect] Error connecting ${providerName}:`, e);
     return NextResponse.json({ error: "Server error" }, { status: 500 });
   }

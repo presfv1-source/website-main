@@ -79,6 +79,41 @@ describe("Follow Up Boss provider boundary", () => {
     expect(String(fetchMock.mock.calls[0][0])).toContain("updatedAfter=2026-07-14T16%3A00%3A00.000Z");
   });
 
+  it("uses FUB's opaque next link instead of synthesizing reconciliation offsets", async () => {
+    const nextLink = "https://api.followupboss.com/v1/people?cursor=provider-token&limit=1";
+    const fetchMock = vi.fn()
+      .mockResolvedValueOnce(new Response(JSON.stringify({
+        people: [{ id: 1, phones: [{ value: "+15550000001" }] }],
+        _metadata: { total: 2, nextLink },
+      }), { status: 200 }))
+      .mockResolvedValueOnce(new Response(JSON.stringify({
+        people: [{ id: 2, phones: [{ value: "+15550000002" }] }],
+        _metadata: { total: 2 },
+      }), { status: 200 }));
+    vi.stubGlobal("fetch", fetchMock);
+
+    const first = await followUpBossProvider.fetchLeads("key", { limit: 1, since: "2026-07-14T00:00:00Z" });
+    expect(first.data).toMatchObject({ nextCursor: "/people?cursor=provider-token&limit=1", hasMore: true });
+
+    const second = await followUpBossProvider.fetchLeads("key", {
+      limit: 1,
+      cursor: first.data?.nextCursor ?? undefined,
+    });
+    expect(second.success).toBe(true);
+    expect(second.data?.hasMore).toBe(false);
+    expect(String(fetchMock.mock.calls[1][0])).toBe("https://api.followupboss.com/v1/people?cursor=provider-token&limit=1");
+  });
+
+  it("does not treat an untrusted next link as a usable cursor", async () => {
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response(JSON.stringify({
+      people: [{ id: 1 }],
+      _metadata: { total: 2, nextLink: "https://attacker.example/people?cursor=stolen" },
+    }), { status: 200 })));
+
+    const result = await followUpBossProvider.fetchLeads("key", { limit: 1 });
+    expect(result.data).toMatchObject({ nextCursor: null, hasMore: true });
+  });
+
   it("paginates the complete agent roster beyond FUB's default page", async () => {
     const firstPage = Array.from({ length: 100 }, (_, index) => ({
       id: index + 1,

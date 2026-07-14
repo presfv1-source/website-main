@@ -14,6 +14,7 @@ describe("Follow Up Boss broker health evidence", () => {
       },
       lastError: null,
       webhookContractReady: true,
+      verifiedWebhookEvents: ["peopleCreated", "peopleUpdated"],
       backlog: emptyBacklog,
     });
 
@@ -31,10 +32,26 @@ describe("Follow Up Boss broker health evidence", () => {
       },
       lastError: null,
       webhookContractReady: true,
+      verifiedWebhookEvents: ["peopleCreated", "peopleUpdated"],
       backlog: emptyBacklog,
     });
     expect(health.intake.liveStatus).toBe("verified");
     expect(health.writeback.status).toBe("verified");
+  });
+
+  it("keeps stored-but-unverified webhook ids out of ready status", () => {
+    const health = buildFubConnectionHealth({
+      config: { fubWebhookIds: { peopleCreated: "1", peopleUpdated: "2" } },
+      lastError: null,
+      webhookContractReady: true,
+      verifiedWebhookEvents: [],
+      backlog: emptyBacklog,
+    });
+    expect(health.intake).toMatchObject({
+      setupStatus: "partial",
+      registeredEvents: ["peopleCreated", "peopleUpdated"],
+      verifiedEvents: [],
+    });
   });
 
   it("does not call a failed credential check verified just because it has a timestamp", () => {
@@ -45,6 +62,7 @@ describe("Follow Up Boss broker health evidence", () => {
       },
       lastError: "Connection test failed",
       webhookContractReady: false,
+      verifiedWebhookEvents: [],
       backlog: emptyBacklog,
     });
     expect(health.credential.status).toBe("attention");

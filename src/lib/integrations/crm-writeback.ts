@@ -12,6 +12,10 @@ import "@/lib/integrations/crm-sync";
 import { resolveFubCredential } from "./fub-credentials";
 import { mergeCrmConnectionConfig } from "./crm-connection-health";
 import { redactFubError } from "./fub-errors";
+import {
+  crmWritebackAffinityMismatch,
+  type CrmWritebackAffinity,
+} from "./crm-writeback-affinity";
 
 type WritebackResult =
   | { attempted: false; skipped: string }
@@ -20,10 +24,13 @@ type WritebackResult =
 type WritebackSeed = {
   lead: typeof leads.$inferSelect;
   brokerageId: string;
-};
+} & CrmWritebackAffinity;
 
-type WritebackContext = WritebackSeed & {
+type WritebackContext = {
+  lead: typeof leads.$inferSelect;
+  brokerageId: string;
   connectionId: string;
+  accountId: string | null;
   provider: CrmProvider;
   apiKey: string;
   externalLeadId: string;
@@ -61,6 +68,9 @@ async function getWritebackSeed(
 
   const config = (connection.config ?? {}) as Record<string, unknown>;
   if (config.enabled === false || !getCrmProvider(connection.provider)) return null;
+  const accountId = connection.externalAccountId
+    ?? (typeof config.fubAccountId === "string" ? config.fubAccountId : null);
+  if (connection.provider === "followupboss" && !accountId) return null;
   const metadata = (lead.metadata ?? {}) as Record<string, unknown>;
   const recordedProvider = typeof metadata.crm_external_provider === "string"
     ? metadata.crm_external_provider
@@ -69,38 +79,86 @@ async function getWritebackSeed(
       : null;
   if (recordedProvider && recordedProvider !== connection.provider) return null;
 
-  return { lead, brokerageId: lead.brokerageId };
+  return {
+    lead,
+    brokerageId: lead.brokerageId,
+    connectionId: connection.id,
+    provider: connection.provider,
+    accountId,
+  };
 }
 
 /** Re-resolve credentials for every attempt so reconnects/rotations recover queued jobs. */
 async function getWritebackContext(
-  leadId: string,
-  requireExternalLeadId = true,
-  expectedBrokerageId?: string,
+  payload: CrmWritebackPayload,
 ): Promise<WritebackContext | null> {
-  const seed = await getWritebackSeed(leadId, requireExternalLeadId, expectedBrokerageId);
-  if (!seed) return null;
+  if (payload.version !== 2 || !payload.connectionId || !payload.provider) {
+    throw new Error("CRM write-back job is missing durable provider affinity");
+  }
+  const requireExternalLeadId = payload.operation.kind !== "lead";
+  const [lead] = await db
+    .select()
+    .from(leads)
+    .where(and(eq(leads.id, payload.leadId), eq(leads.brokerageId, payload.brokerageId)))
+    .limit(1);
+  if (!lead || (requireExternalLeadId && !lead.externalLeadId)) return null;
+
+  const [brokerage] = await db.select().from(brokerages).where(eq(brokerages.id, lead.brokerageId)).limit(1);
+  if (!brokerage || brokerage.crmAutoWriteback === false) return null;
 
   const [connection] = await db
     .select()
     .from(crmConnections)
-    .where(and(eq(crmConnections.brokerageId, seed.brokerageId), eq(crmConnections.status, "connected")))
+    .where(eq(crmConnections.id, payload.connectionId))
     .limit(1);
   if (!connection?.accessTokenEnc) return null;
 
+  const config = (connection.config ?? {}) as Record<string, unknown>;
+  if (config.enabled === false) return null;
+  const currentAccountId = connection.externalAccountId
+    ?? (typeof config.fubAccountId === "string" ? config.fubAccountId : null);
+  const mismatch = crmWritebackAffinityMismatch(
+    payload.brokerageId,
+    {
+      connectionId: payload.connectionId,
+      provider: payload.provider,
+      accountId: payload.accountId,
+    },
+    {
+      connectionId: connection.id,
+      brokerageId: connection.brokerageId,
+      provider: connection.provider,
+      accountId: currentAccountId,
+      status: connection.status,
+    },
+  );
+  if (mismatch) throw new Error(`CRM write-back destination changed (${mismatch}); refusing retry`);
+
   const provider = getCrmProvider(connection.provider);
   if (!provider) return null;
+
+  const metadata = (lead.metadata ?? {}) as Record<string, unknown>;
+  const recordedProvider = typeof metadata.crm_external_provider === "string"
+    ? metadata.crm_external_provider
+    : lead.source && getCrmProvider(lead.source)
+      ? lead.source
+      : null;
+  if (recordedProvider && recordedProvider !== connection.provider) {
+    throw new Error("CRM write-back lead provider changed; refusing retry");
+  }
 
   const credential = connection.provider === "followupboss"
     ? (await resolveFubCredential(connection)).credential
     : decrypt(connection.accessTokenEnc);
 
   return {
-    ...seed,
+    lead,
+    brokerageId: lead.brokerageId,
     connectionId: connection.id,
+    accountId: currentAccountId,
     provider,
     apiKey: credential,
-    externalLeadId: seed.lead.externalLeadId ?? "",
+    externalLeadId: lead.externalLeadId ?? "",
   };
 }
 
@@ -162,32 +220,31 @@ async function markConnectionSuccess(connectionId: string) {
   });
 }
 
-async function markConnectionFailure(brokerageId: string, connectionId: string | null, err: unknown) {
+async function markConnectionFailure(connectionId: string | null, err: unknown) {
+  if (!connectionId) return;
   const message = redactFubError(err);
   await db
     .update(crmConnections)
     .set({ lastError: message.slice(0, 2000), updatedAt: new Date() })
-    .where(
-      connectionId
-        ? eq(crmConnections.id, connectionId)
-        : and(eq(crmConnections.brokerageId, brokerageId), eq(crmConnections.status, "connected")),
-    );
-  if (connectionId) {
-    await mergeCrmConnectionConfig(connectionId, {
-      lastWritebackErrorAt: new Date().toISOString(),
-    });
-  }
+    .where(eq(crmConnections.id, connectionId));
+  await mergeCrmConnectionConfig(connectionId, {
+    lastWritebackErrorAt: new Date().toISOString(),
+  });
+}
+
+function durableDestination(seed: WritebackSeed): CrmWritebackAffinity {
+  return {
+    connectionId: seed.connectionId,
+    provider: seed.provider,
+    accountId: seed.accountId,
+  };
 }
 
 /** Called only by the durable queue runner. Throws so backoff/dead-letter state is persisted. */
 export async function executeCrmWritebackPayload(payload: CrmWritebackPayload): Promise<void> {
   let connectionId: string | null = null;
   try {
-    const ctx = await getWritebackContext(
-      payload.leadId,
-      payload.operation.kind !== "lead",
-      payload.brokerageId,
-    );
+    const ctx = await getWritebackContext(payload);
     if (!ctx) throw new Error("CRM write-back connection is no longer available");
     connectionId = ctx.connectionId;
 
@@ -270,7 +327,7 @@ export async function executeCrmWritebackPayload(payload: CrmWritebackPayload): 
 
     await markConnectionSuccess(ctx.connectionId);
   } catch (err) {
-    await markConnectionFailure(payload.brokerageId, connectionId, err).catch((healthErr) =>
+    await markConnectionFailure(connectionId, err).catch((healthErr) =>
       console.warn(
         `[crm-writeback] Failed to persist connection error for brokerage=${payload.brokerageId}:`,
         healthErr instanceof Error ? healthErr.message : healthErr,
@@ -286,9 +343,10 @@ export async function writeQualificationSummary(leadId: string): Promise<Writeba
     if (!seed) return { attempted: false, skipped: "not_available" };
     const note = ["LeadHandler qualification summary", "", ...leadFacts(seed.lead)].join("\n");
     return persistAndAttempt(seed, {
-      version: 1,
+      version: 2,
       leadId,
       brokerageId: seed.brokerageId,
+      ...durableDestination(seed),
       label: "qualification_summary",
       sourceVersion: sourceVersion(seed.lead),
       operation: { kind: "note", note },
@@ -301,9 +359,10 @@ export async function writeManualNote(leadId: string, note: string): Promise<Wri
     const seed = await getWritebackSeed(leadId);
     if (!seed) return { attempted: false, skipped: "not_available" };
     return persistAndAttempt(seed, {
-      version: 1,
+      version: 2,
       leadId,
       brokerageId: seed.brokerageId,
+      ...durableDestination(seed),
       label: "manual_note",
       sourceVersion: `${sourceVersion(seed.lead)}:${note}`,
       operation: { kind: "note", note },
@@ -332,9 +391,10 @@ export async function writeLeadToCrm(leadId: string, targetStage: string): Promi
     ].filter(Boolean) as string[];
 
     return persistAndAttempt(seed, {
-      version: 1,
+      version: 2,
       leadId,
       brokerageId: seed.brokerageId,
+      ...durableDestination(seed),
       label: "lead_export",
       sourceVersion: sourceVersion(seed.lead),
       operation: {
@@ -373,9 +433,10 @@ export async function writeTranscript(leadId: string, reason: string): Promise<W
       .join("\n");
     const note = [`LeadHandler transcript (${reason})`, "", transcript || "No messages recorded yet."].join("\n");
     return persistAndAttempt(seed, {
-      version: 1,
+      version: 2,
       leadId,
       brokerageId: seed.brokerageId,
+      ...durableDestination(seed),
       label: "transcript",
       sourceVersion: sourceVersion(seed.lead),
       operation: { kind: "note", note },
@@ -393,9 +454,10 @@ export async function writeAppointment(
     const seed = await getWritebackSeed(leadId);
     if (!seed) return { attempted: false, skipped: "not_available" };
     return persistAndAttempt(seed, {
-      version: 1,
+      version: 2,
       leadId,
       brokerageId: seed.brokerageId,
+      ...durableDestination(seed),
       label: "appointment",
       sourceVersion: sourceVersion(seed.lead),
       operation: { kind: "appointment", startIso, endIso, description },
@@ -408,9 +470,10 @@ export async function writeStatusTransition(leadId: string, stage: string): Prom
     const seed = await getWritebackSeed(leadId);
     if (!seed) return { attempted: false, skipped: "not_available" };
     return persistAndAttempt(seed, {
-      version: 1,
+      version: 2,
       leadId,
       brokerageId: seed.brokerageId,
+      ...durableDestination(seed),
       label: "status_transition",
       sourceVersion: sourceVersion(seed.lead),
       operation: { kind: "status", stage },

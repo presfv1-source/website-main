@@ -924,6 +924,8 @@ export const crmConnections = pgTable(
     accessTokenEnc: text("access_token_enc"),
     refreshTokenEnc: text("refresh_token_enc"),
     tokenExpiresAt: timestamp("token_expires_at"),
+    /** Stable provider account identity used to fence credentials and retries. */
+    externalAccountId: varchar("external_account_id", { length: 255 }),
     webhookId: varchar("webhook_id", { length: 255 }),
     lastSyncAt: timestamp("last_sync_at"),
     lastError: text("last_error"),
@@ -934,6 +936,12 @@ export const crmConnections = pgTable(
   (table) => [
     index("crm_connections_brokerage_id_idx").on(table.brokerageId),
     index("crm_connections_brokerage_provider_idx").on(table.brokerageId, table.provider),
+    uniqueIndex("crm_connections_connected_brokerage_provider_uniq")
+      .on(table.brokerageId, table.provider)
+      .where(sql`${table.status} = 'connected'`),
+    uniqueIndex("crm_connections_connected_fub_account_uniq")
+      .on(table.externalAccountId)
+      .where(sql`${table.provider} = 'followupboss' and ${table.status} = 'connected' and ${table.externalAccountId} is not null`),
   ]
 );
 

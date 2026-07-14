@@ -10,6 +10,10 @@ import { redactFubError } from "@/lib/integrations/fub-errors";
 import { extractFubAccountId } from "@/lib/integrations/fub-identity";
 import { followUpBossProvider, fubFetch } from "@/lib/integrations/providers/followupboss";
 import { mergeCrmConnectionConfig } from "@/lib/integrations/crm-connection-health";
+import {
+  assertFubAccountAvailable,
+  isFubAccountAffinityError,
+} from "@/lib/integrations/fub-account-affinity";
 
 function getAppUrl(): string | null {
   const url = process.env.NEXT_PUBLIC_APP_URL;
@@ -60,12 +64,18 @@ export async function POST(request: Request) {
     let fubAccountId: string | null = null;
     try {
       const idRes = await fubFetch(apiKey.trim(), "/identity");
-      if (idRes.ok) {
-        fubAccountId = extractFubAccountId(await idRes.json());
-      }
+      if (!idRes.ok) throw new Error(`identity_http_${idRes.status}`);
+      fubAccountId = extractFubAccountId(await idRes.json());
     } catch (e) {
-      console.warn("[fub/apikey] Identity lookup failed (non-blocking):", e);
+      console.warn("[fub/apikey] Identity lookup failed; existing connection was left unchanged:", e);
     }
+    if (!fubAccountId) {
+      return NextResponse.json(
+        { error: "Follow Up Boss could not confirm the account identity. Nothing was changed; try again shortly." },
+        { status: 502 },
+      );
+    }
+    await assertFubAccountAvailable(session.brokerageId!, fubAccountId);
 
     const encKey = encrypt(apiKey.trim());
 
@@ -89,10 +99,10 @@ export async function POST(request: Request) {
     const accountChanged = !!(
       existing &&
       fubAccountId &&
-      existingConfig.fubAccountId &&
-      String(existingConfig.fubAccountId) !== fubAccountId
+      (existing.externalAccountId || existingConfig.fubAccountId) &&
+      String(existing.externalAccountId || existingConfig.fubAccountId) !== fubAccountId
     );
-    const resetWebhookContract = accountChanged || !fubAccountId;
+    const resetWebhookContract = accountChanged;
     if (existing && resetWebhookContract) {
       const cleanup = await removeRegisteredFubWebhooks(existing).catch(() => null);
       if (cleanup?.failed.length) {
@@ -107,10 +117,6 @@ export async function POST(request: Request) {
       delete preservedConfig.lastWebhookRegistrationError;
       delete preservedConfig.fubAccountId;
     }
-    if (!fubAccountId) {
-      warnings.push("Connected, but Follow Up Boss did not return an account identifier. Confirm the account before the live smoke test.");
-    }
-
     const appUrl = getAppUrl();
     const newWebhookId: string | null = null;
     if (!appUrl) {
@@ -128,6 +134,7 @@ export async function POST(request: Request) {
           accessTokenEnc: encKey,
           refreshTokenEnc: null,
           tokenExpiresAt: null,
+          externalAccountId: fubAccountId,
           webhookId,
           lastError: null,
           lastSyncAt: new Date(),
@@ -141,7 +148,7 @@ export async function POST(request: Request) {
             fubReconciliationCursor: typeof preservedConfig.fubReconciliationCursor === "string"
               ? preservedConfig.fubReconciliationCursor
               : new Date().toISOString(),
-            ...(fubAccountId ? { fubAccountId } : {}),
+            fubAccountId,
           },
           updatedAt: new Date(),
         })
@@ -152,6 +159,7 @@ export async function POST(request: Request) {
         provider: "followupboss",
         status: "connected",
         accessTokenEnc: encKey,
+        externalAccountId: fubAccountId,
         webhookId: newWebhookId,
         lastSyncAt: new Date(),
         config: {
@@ -161,7 +169,7 @@ export async function POST(request: Request) {
           lastCredentialCheckAt: new Date().toISOString(),
           lastCredentialCheckStatus: "verified",
           fubReconciliationCursor: new Date().toISOString(),
-          ...(fubAccountId ? { fubAccountId } : {}),
+          fubAccountId,
         },
       });
     }
@@ -205,6 +213,12 @@ export async function POST(request: Request) {
         "Existing FUB people are not imported automatically. Use Sync FUB Now to backfill recent people, or wait for new leads to arrive from FUB.",
     });
   } catch (e) {
+    if (isFubAccountAffinityError(e)) {
+      return NextResponse.json(
+        { error: "This Follow Up Boss account is already connected to another brokerage." },
+        { status: 409 },
+      );
+    }
     console.error("[fub/apikey] Error:", redactFubError(e));
     return NextResponse.json({ error: "Server error" }, { status: 500 });
   }

@@ -14,7 +14,11 @@ import {
 import { getCronStaleness, type CronStaleness } from "@/lib/cron-heartbeat";
 import { getCrmWritebackBacklog } from "@/lib/integrations/crm-writeback-queue";
 import { buildFubConnectionHealth } from "@/lib/integrations/fub-health";
-import { fubWebhookSecretFingerprint } from "@/lib/integrations/fub-webhook-contract";
+import {
+  buildFubWebhookUrl,
+  fubWebhookSecretFingerprint,
+} from "@/lib/integrations/fub-webhook-contract";
+import { verifyRegisteredFubWebhooks } from "@/lib/integrations/fub-webhooks";
 import type { TrustCenterReport } from "@/lib/trust-center/signals";
 
 export const EXPECTED_PILOT_RELEASE_ID = "ceo-swarm-2026-07-14-v1";
@@ -602,10 +606,19 @@ export async function loadPilotReadinessReport(
     const webhookContractReady = config.fubWebhookContractVersion === 2
       && typeof brokerage.webhookSecret === "string"
       && config.fubWebhookSecretHash === fubWebhookSecretFingerprint(brokerage.webhookSecret);
+    const appUrl = process.env.NEXT_PUBLIC_APP_URL?.replace(/\/$/, "") ?? null;
+    const verifiedWebhookEvents = webhookContractReady && appUrl && brokerage.webhookSecret
+      ? (await verifyRegisteredFubWebhooks(
+          fubConnection[0],
+          buildFubWebhookUrl(appUrl, brokerageId, brokerage.webhookSecret),
+        ).catch(() => ({ verifiedEvents: [] as string[] }))).verifiedEvents
+      : [];
     const health = buildFubConnectionHealth({
       config,
       lastError: fubConnection[0].lastError,
       webhookContractReady,
+      verifiedWebhookEvents,
+      accountIdentifier: fubConnection[0].externalAccountId,
       backlog,
     });
     fub = {

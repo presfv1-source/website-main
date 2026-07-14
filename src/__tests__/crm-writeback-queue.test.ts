@@ -116,9 +116,12 @@ import {
 } from "@/lib/integrations/crm-writeback-queue";
 
 const payload: CrmWritebackPayload = {
-  version: 1,
+  version: 2,
   leadId: "lead-1",
   brokerageId: "brokerage-1",
+  connectionId: "connection-1",
+  provider: "followupboss",
+  accountId: "account-1",
   label: "status_transition",
   sourceVersion: "2026-07-14T12:00:00.000Z",
   operation: { kind: "status", stage: "qualified" },

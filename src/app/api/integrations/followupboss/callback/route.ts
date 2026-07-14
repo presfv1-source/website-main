@@ -9,6 +9,10 @@ import { redactFubError } from "@/lib/integrations/fub-errors";
 import { normalizeFubTokenResponse, requestFubAuthorizationToken } from "@/lib/integrations/fub-oauth";
 import { extractFubAccountId } from "@/lib/integrations/fub-identity";
 import { fubFetch } from "@/lib/integrations/providers/followupboss";
+import {
+  assertFubAccountAvailable,
+  isFubAccountAffinityError,
+} from "@/lib/integrations/fub-account-affinity";
 
 function getAppUrl(): string {
   const url = process.env.NEXT_PUBLIC_APP_URL;
@@ -101,12 +105,15 @@ export async function GET(request: NextRequest) {
     let fubAccountId: string | null = null;
     try {
       const idRes = await fubFetch(`Bearer ${accessToken}`, "/identity");
-      if (idRes.ok) {
-        fubAccountId = extractFubAccountId(await idRes.json());
-      }
+      if (!idRes.ok) throw new Error(`identity_http_${idRes.status}`);
+      fubAccountId = extractFubAccountId(await idRes.json());
     } catch (e) {
-      console.warn("[fub/callback] Identity lookup failed (non-blocking):", e);
+      console.warn("[fub/callback] Identity lookup failed; existing connection was left unchanged:", e);
     }
+    if (!fubAccountId) {
+      return redirectAndClearCsrf(`${onboardingUrl}&crm_error=identity_failed`);
+    }
+    await assertFubAccountAvailable(brokerageId, fubAccountId);
 
     const encAccessToken = encrypt(accessToken);
     const encRefreshToken = refreshToken ? encrypt(refreshToken) : null;
@@ -121,10 +128,10 @@ export async function GET(request: NextRequest) {
     const accountChanged = !!(
       existing &&
       fubAccountId &&
-      baseConfig.fubAccountId &&
-      String(baseConfig.fubAccountId) !== fubAccountId
+      (existing.externalAccountId || baseConfig.fubAccountId) &&
+      String(existing.externalAccountId || baseConfig.fubAccountId) !== fubAccountId
     );
-    const resetWebhookContract = accountChanged || !fubAccountId;
+    const resetWebhookContract = accountChanged;
     if (existing && resetWebhookContract) {
       const cleanup = await removeRegisteredFubWebhooks(existing).catch(() => null);
       if (cleanup?.failed.length) {
@@ -154,6 +161,7 @@ export async function GET(request: NextRequest) {
           accessTokenEnc: encAccessToken,
           refreshTokenEnc: encRefreshToken,
           tokenExpiresAt: expiresIn ? new Date(Date.now() + expiresIn * 1000) : null,
+          externalAccountId: fubAccountId,
           lastError: null,
           lastSyncAt: new Date(),
           config: mergedConfig,
@@ -168,6 +176,7 @@ export async function GET(request: NextRequest) {
         accessTokenEnc: encAccessToken,
         refreshTokenEnc: encRefreshToken,
         tokenExpiresAt: expiresIn ? new Date(Date.now() + expiresIn * 1000) : null,
+        externalAccountId: fubAccountId,
         lastSyncAt: new Date(),
         config: mergedConfig,
       });
@@ -186,6 +195,9 @@ export async function GET(request: NextRequest) {
 
     return redirectAndClearCsrf(`${onboardingUrl}&crm_success=followupboss`);
   } catch (e) {
+    if (isFubAccountAffinityError(e)) {
+      return redirectAndClearCsrf(`${onboardingUrl}&crm_error=account_in_use`);
+    }
     console.error("[fub/callback] Error:", redactFubError(e));
     return redirectAndClearCsrf(`${onboardingUrl}&crm_error=server_error`);
   }

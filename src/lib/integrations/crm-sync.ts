@@ -56,6 +56,8 @@ export interface SyncLeadsResult {
   errors: number;
   totalFetched: number;
   skipReasons: Record<string, number>;
+  reconciliationComplete?: boolean;
+  nextCursor?: string | null;
   error?: string;
 }
 
@@ -512,22 +514,71 @@ export async function syncLeadsFromCrm(
   if (!connData) return { ...empty, error: "No active CRM connection" };
 
   const result: SyncLeadsResult = { ...empty };
+  const isFub = providerName === "followupboss";
+  const isFubReconciliation = isFub && typeof opts?.since === "string" && !!opts.since;
+  const connectionConfig = (connData.connection.config ?? {}) as Record<string, unknown>;
+  const storedPage = connectionConfig.fubReconciliationPage && typeof connectionConfig.fubReconciliationPage === "object"
+    ? connectionConfig.fubReconciliationPage as Record<string, unknown>
+    : null;
+  const resumeStoredPage = isFubReconciliation
+    && storedPage?.since === opts?.since
+    && typeof storedPage?.nextCursor === "string"
+    && typeof storedPage?.highWater === "string";
+  const highWater = resumeStoredPage
+    ? String(storedPage!.highWater)
+    : runStartedAt.toISOString();
+  let nextCursor = resumeStoredPage ? String(storedPage!.nextCursor) : null;
   let offset = 0;
+  let reconciliationComplete = false;
+
+  const checkpointReconciliationPage = async (cursor: string): Promise<void> => {
+    if (!isFubReconciliation) return;
+    const pageState = JSON.stringify({
+      since: opts!.since,
+      nextCursor: cursor,
+      highWater,
+      checkpointedAt: new Date().toISOString(),
+    });
+    await db
+      .update(crmConnections)
+      .set({
+        config: sql`(coalesce(${crmConnections.config}, '{}'::jsonb) - 'fubReconciliationPage') || jsonb_build_object('fubReconciliationPage', ${pageState}::jsonb)`,
+        updatedAt: new Date(),
+      })
+      .where(
+        and(
+          eq(crmConnections.id, connData.connection.id),
+          sql`coalesce(${crmConnections.config}->>'fubReconciliationCursor', '') = ${opts!.since!}`,
+        ),
+      );
+  };
 
   while (result.totalFetched < maxLeads) {
     const remaining = maxLeads - result.totalFetched;
     const limit = Math.min(pageSize, remaining);
 
-    const page = await provider.fetchLeads(connData.apiKey, { limit, offset, since: opts?.since });
+    const page = await provider.fetchLeads(connData.apiKey, {
+      limit,
+      offset,
+      since: opts?.since,
+      ...(isFub && nextCursor ? { cursor: nextCursor } : {}),
+    });
     if (!page.success || !page.data) {
       result.error = page.error ?? "Failed to fetch leads from provider";
       break;
     }
 
     const fetched = page.data.leads;
-    if (fetched.length === 0) break;
+    if (fetched.length === 0) {
+      if (isFub && page.data.hasMore) {
+        result.error = "Follow Up Boss reported more people but returned an empty page";
+      } else {
+        reconciliationComplete = true;
+      }
+      break;
+    }
 
-    const isFub = providerName === "followupboss";
+    const errorsBeforePage = result.errors;
 
     for (const crmLead of fetched) {
       result.totalFetched++;
@@ -610,9 +661,39 @@ export async function syncLeadsFromCrm(
       }
     }
 
-    if (fetched.length < limit) break;
-    offset += limit;
+    // A page containing an unprocessed row must be retried from the same
+    // provider cursor. Advancing would permanently skip that lead.
+    if (result.errors > errorsBeforePage) {
+      result.error = isFub
+        ? "One or more Follow Up Boss people could not be processed; reconciliation will retry this page"
+        : "One or more CRM leads could not be processed";
+      break;
+    }
+
+    if (isFub) {
+      const providerCursor = page.data.nextCursor ?? null;
+      if (page.data.hasMore && !providerCursor) {
+        result.error = "Follow Up Boss reported more people without a continuation cursor";
+        break;
+      }
+      nextCursor = providerCursor;
+      result.nextCursor = providerCursor;
+      if (providerCursor) {
+        await checkpointReconciliationPage(providerCursor);
+        continue;
+      }
+      reconciliationComplete = true;
+      break;
+    }
+
+    if (fetched.length < limit) {
+      reconciliationComplete = true;
+      break;
+    }
+    offset += fetched.length;
   }
+
+  result.reconciliationComplete = isFubReconciliation ? reconciliationComplete : undefined;
 
   await db
     .update(crmConnections)
@@ -627,13 +708,12 @@ export async function syncLeadsFromCrm(
     lastLeadSyncImported: result.imported,
     lastLeadSyncSkipped: result.skipped,
   });
-  if (opts?.since && !result.error && result.errors === 0) {
-    const cursor = runStartedAt.toISOString();
+  if (isFubReconciliation && reconciliationComplete && !result.error && result.errors === 0) {
     await db
       .update(crmConnections)
       .set({
-        config: sql`coalesce(${crmConnections.config}, '{}'::jsonb) || jsonb_build_object(
-          'fubReconciliationCursor', ${cursor},
+        config: sql`(coalesce(${crmConnections.config}, '{}'::jsonb) - 'fubReconciliationPage') || jsonb_build_object(
+          'fubReconciliationCursor', ${highWater},
           'lastReconciliationAt', ${new Date().toISOString()}
         )`,
         updatedAt: new Date(),
@@ -641,7 +721,7 @@ export async function syncLeadsFromCrm(
       .where(
         and(
           eq(crmConnections.id, connData.connection.id),
-          sql`coalesce(${crmConnections.config}->>'fubReconciliationCursor', '') <= ${cursor}`,
+          sql`coalesce(${crmConnections.config}->>'fubReconciliationCursor', '') = ${opts!.since!}`,
         ),
       );
   }

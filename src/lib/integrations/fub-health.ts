@@ -4,9 +4,11 @@ export function buildFubConnectionHealth(input: {
   config: Record<string, unknown>;
   lastError: string | null;
   webhookContractReady: boolean;
+  verifiedWebhookEvents: string[];
+  accountIdentifier?: string | null;
   backlog: FubWritebackBacklog;
 }) {
-  const { config, lastError, webhookContractReady, backlog } = input;
+  const { config, lastError, webhookContractReady, verifiedWebhookEvents, backlog } = input;
   const webhookIds = config.fubWebhookIds && typeof config.fubWebhookIds === "object"
     ? config.fubWebhookIds as Record<string, unknown>
     : {};
@@ -16,7 +18,9 @@ export function buildFubConnectionHealth(input: {
   const lastReceivedAt = typeof config.lastInboundAt === "string" ? config.lastInboundAt : null;
   const lastWritebackAt = typeof config.lastWritebackAt === "string" ? config.lastWritebackAt : null;
   const queuedWritebacks = backlog.pending + backlog.processing + backlog.failed;
-  const intakeSetupStatus = webhookContractReady && registeredEvents.length === 2
+  const intakeSetupStatus = webhookContractReady
+    && registeredEvents.length === 2
+    && verifiedWebhookEvents.length === 2
     ? "ready"
     : registeredEvents.length > 0
       ? "partial"
@@ -33,9 +37,10 @@ export function buildFubConnectionHealth(input: {
   return {
     connected: true,
     enabled: config.enabled !== false,
-    accountIdentifier: typeof config.fubAccountId === "string" && config.fubAccountId
-      ? config.fubAccountId
-      : null,
+    accountIdentifier: input.accountIdentifier
+      ?? (typeof config.fubAccountId === "string" && config.fubAccountId
+        ? config.fubAccountId
+        : null),
     credential: {
       status: config.lastCredentialCheckStatus === "failed" || (lastError && /credential|oauth|401|403/i.test(lastError))
         ? "attention"
@@ -48,6 +53,7 @@ export function buildFubConnectionHealth(input: {
       setupStatus: intakeSetupStatus,
       liveStatus: intakeLiveStatus,
       registeredEvents,
+      verifiedEvents: verifiedWebhookEvents,
       lastReceivedAt,
       lastReconciledAt: typeof config.lastReconciliationAt === "string" ? config.lastReconciliationAt : null,
     },

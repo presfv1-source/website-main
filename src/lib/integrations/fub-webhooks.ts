@@ -35,6 +35,77 @@ export interface FubWebhookRegistrationResult {
   primaryWebhookId: string | null;
 }
 
+export interface FubWebhookVerificationResult {
+  verifiedEvents: string[];
+  failures: Array<{ event: string; webhookId: string; error: string }>;
+  checkedAt: string;
+}
+
+export function isExpectedFubWebhookRecord(
+  value: unknown,
+  expected: { webhookId: string; event: string; url: string },
+): boolean {
+  if (!value || typeof value !== "object") return false;
+  const envelope = value as Record<string, unknown>;
+  const row = envelope.webhook && typeof envelope.webhook === "object"
+    ? envelope.webhook as Record<string, unknown>
+    : envelope;
+  const id = row.id ?? row.webhookId;
+  return String(id ?? "") === expected.webhookId
+    && row.event === expected.event
+    && row.url === expected.url;
+}
+
+/** Verify stored IDs still exist in FUB and point at the exact current callback. */
+export async function verifyRegisteredFubWebhooks(
+  connection: typeof crmConnections.$inferSelect,
+  expectedUrl: string,
+): Promise<FubWebhookVerificationResult> {
+  const checkedAt = new Date().toISOString();
+  const config = (connection.config ?? {}) as Record<string, unknown>;
+  const byEvent = config.fubWebhookIds && typeof config.fubWebhookIds === "object"
+    ? config.fubWebhookIds as Record<string, unknown>
+    : {};
+  const credential = await resolveFubCredential(connection);
+  const systemName = process.env.FUB_SYSTEM_NAME || "LeadHandler";
+  const systemKey = process.env.FUB_SYSTEM_KEY;
+  const verifiedEvents: string[] = [];
+  const failures: FubWebhookVerificationResult["failures"] = [];
+
+  for (const event of ["peopleCreated", "peopleUpdated"] as const) {
+    const rawId = byEvent[event];
+    if (typeof rawId !== "string" || !rawId.trim()) continue;
+    const webhookId = rawId.trim();
+    try {
+      const response = await fetch(`https://api.followupboss.com/v1/webhooks/${encodeURIComponent(webhookId)}`, {
+        headers: {
+          Authorization: credential.authorizationHeader,
+          "X-System": systemName,
+          ...(systemKey ? { "X-System-Key": systemKey } : {}),
+        },
+      });
+      if (!response.ok) {
+        failures.push({
+          event,
+          webhookId,
+          error: describeFubHttpFailure("Webhook verification", response.status, response.headers.get("retry-after")),
+        });
+        continue;
+      }
+      const body = await response.json().catch(() => null);
+      if (!isExpectedFubWebhookRecord(body, { webhookId, event, url: expectedUrl })) {
+        failures.push({ event, webhookId, error: "Stored webhook does not match the current callback" });
+        continue;
+      }
+      verifiedEvents.push(event);
+    } catch (error) {
+      failures.push({ event, webhookId, error: redactFubError(error) });
+    }
+  }
+
+  return { verifiedEvents, failures, checkedAt };
+}
+
 async function postWebhook(opts: {
   authHeader: string;
   event: string;
@@ -137,12 +208,19 @@ async function registerFubWebhooksLocked(
       ? existingConfig.fubWebhookIds
       : {}
   ) as Record<string, unknown>;
+  const liveStored = contractReusable
+    ? await verifyRegisteredFubWebhooks(resolvedCredential.connection, webhookUrl).catch(() => ({
+        verifiedEvents: [] as string[],
+        failures: [],
+        checkedAt: new Date().toISOString(),
+      }))
+    : { verifiedEvents: [] as string[], failures: [], checkedAt: new Date().toISOString() };
   const webhookIdsByEvent: Record<string, string | null> = {};
   let primaryWebhookId = typeof storedIds.peopleCreated === "string" ? storedIds.peopleCreated : null;
 
   for (const event of events) {
     const storedId = storedIds[event];
-    if (typeof storedId === "string" && storedId.trim()) {
+    if (typeof storedId === "string" && storedId.trim() && liveStored.verifiedEvents.includes(event)) {
       webhookIdsByEvent[event] = storedId;
       registered.push({ event, webhookId: storedId, reused: true });
       continue;
@@ -169,6 +247,8 @@ async function registerFubWebhooksLocked(
         fubWebhookContractVersion: 2,
         fubWebhookSecretHash: webhookSecretHash,
         lastWebhookRegistrationAt: new Date().toISOString(),
+        lastWebhookVerificationAt: liveStored.checkedAt,
+        lastWebhookVerificationErrors: liveStored.failures.map((failure) => `${failure.event}: ${failure.error}`),
         webhookReady,
         lastWebhookRegistrationError: registrationErrors.length > 0 ? registrationErrors.join("; ") : null,
       },

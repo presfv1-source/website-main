@@ -80,9 +80,24 @@ export async function fubFetch(
  */
 async function fetchFubPeoplePage(
   apiKey: string,
-  opts: { limit: number; offset: number; since?: string }
+  opts: { limit: number; offset: number; since?: string; cursor?: string }
 ): Promise<CrmSyncResult<Record<string, unknown>>> {
-  const { limit, offset, since } = opts;
+  const { limit, offset, since, cursor } = opts;
+  if (cursor) {
+    const cursorPath = normalizeFubPeopleCursor(cursor);
+    if (!cursorPath) {
+      return { success: false, error: "Follow Up Boss returned an invalid pagination cursor" };
+    }
+    const cursorRes = await fubFetch(apiKey, cursorPath);
+    if (!cursorRes.ok) {
+      return {
+        success: false,
+        error: describeFubHttpFailure("Lead fetch", cursorRes.status, cursorRes.headers.get("retry-after")),
+      };
+    }
+    const data = await cursorRes.json().catch(() => ({}));
+    return { success: true, data: data as Record<string, unknown> };
+  }
   const sinceQs = since ? `&updatedAfter=${encodeURIComponent(since)}` : "";
   const strictPath = `/people?limit=${limit}&offset=${offset}&sort=created&fields=id,firstName,lastName,emails,phones,source,stage,tags,created,updated,streetAddress,price,assignedTo${sinceQs}`;
   const fallbackPath = `/people?limit=${limit}&offset=${offset}${sinceQs}`;
@@ -114,6 +129,32 @@ async function fetchFubPeoplePage(
     success: false,
     error: describeFubHttpFailure("Lead fetch", fallbackRes.status, fallbackRes.headers.get("retry-after")),
   };
+}
+
+/**
+ * Accept only FUB-issued /people continuations. The opaque path retains every
+ * provider query parameter (including future cursor tokens) while preventing
+ * a response from turning the authenticated client into an open redirect.
+ */
+export function normalizeFubPeopleCursor(value: unknown): string | null {
+  if (typeof value !== "string" || !value.trim()) return null;
+  try {
+    const url = new URL(value, "https://api.followupboss.com");
+    if (url.origin !== "https://api.followupboss.com") return null;
+    const path = url.pathname.replace(/^\/v1(?=\/)/, "");
+    if (path !== "/people") return null;
+    return `${path}${url.search}`;
+  } catch {
+    return null;
+  }
+}
+
+function fubNextPeopleCursor(data: Record<string, unknown>): string | null {
+  const metadata = data._metadata && typeof data._metadata === "object"
+    ? data._metadata as Record<string, unknown>
+    : {};
+  const raw = metadata.nextLink ?? metadata.next ?? metadata.nextCursor ?? data.nextLink ?? data.next;
+  return normalizeFubPeopleCursor(raw);
 }
 
 async function fetchAllFubUsers(apiKey: string): Promise<CrmSyncResult<Record<string, unknown>[]>> {
@@ -184,12 +225,22 @@ export const followUpBossProvider: CrmProvider = {
 
   async fetchLeads(
     apiKey: string,
-    opts?: { limit?: number; offset?: number; since?: string }
-  ): Promise<CrmSyncResult<{ leads: CrmLead[]; total: number }>> {
+    opts?: { limit?: number; offset?: number; since?: string; cursor?: string }
+  ): Promise<CrmSyncResult<{
+    leads: CrmLead[];
+    total: number;
+    nextCursor?: string | null;
+    hasMore?: boolean;
+  }>> {
     try {
       const limit = opts?.limit ?? 50;
       const offset = opts?.offset ?? 0;
-      const fetchPeoplePage = await fetchFubPeoplePage(apiKey, { limit, offset, since: opts?.since });
+      const fetchPeoplePage = await fetchFubPeoplePage(apiKey, {
+        limit,
+        offset,
+        since: opts?.since,
+        cursor: opts?.cursor,
+      });
       if (!fetchPeoplePage.success) {
         return { success: false, error: fetchPeoplePage.error };
       }
@@ -199,6 +250,11 @@ export const followUpBossProvider: CrmProvider = {
         : [];
       const meta = (data as { _metadata?: { total?: unknown } })._metadata;
       const total = typeof meta?.total === "number" ? meta.total : people.length;
+      const nextCursor = fubNextPeopleCursor(data);
+      // Once FUB hands us an opaque continuation, only its next link can tell
+      // us whether another page exists; the original numeric offset is no
+      // longer meaningful for later cursor pages.
+      const hasMore = !!nextCursor || (!opts?.cursor && total > offset + people.length);
 
       const crmLeads: CrmLead[] = [];
 
@@ -232,7 +288,7 @@ export const followUpBossProvider: CrmProvider = {
         });
       }
 
-      return { success: true, data: { leads: crmLeads, total } };
+      return { success: true, data: { leads: crmLeads, total, nextCursor, hasMore } };
     } catch (err) {
       return { success: false, error: redactFubError(err instanceof Error ? err.message : "Failed to fetch leads") };
     }

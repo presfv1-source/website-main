@@ -1,9 +1,9 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getDemoEnabled, getSession } from "@/lib/auth";
 import { getDemoLeadById, getDemoMessages } from "@/lib/demo/data";
-import { getLeadWithMessages, matchPlaybookForLead } from "@/lib/db/queries";
+import { getLeadNotes, getLeadWithMessages, matchPlaybookForLead } from "@/lib/db/queries";
 import { getEntitlements, stripProFieldsFromLead } from "@/lib/entitlements";
-import { requireAgentLeadAccess } from "@/lib/guards";
+import { isBrokerOwner, isSuperAdmin, requireAgentLeadAccess } from "@/lib/guards";
 import { buildHandoffPacket } from "@/lib/handoff/packet";
 import { computeLeadScore } from "@/lib/pipeline/scoring";
 import { computeNba } from "@/lib/nba/engine";
@@ -39,6 +39,7 @@ export async function GET(
           tasks: [],
           agent_task: null,
           events: [],
+          notes: [],
           canonicalState,
           ownershipState: demoLead.ownershipState ?? "ai_owned",
           conversationState: demoLead.conversationState ?? "active",
@@ -57,6 +58,7 @@ export async function GET(
             hasPendingTask: false,
           },
           brokerage: { messagingPaused: false, smsConfigured: true },
+          viewer: { canManageBrokerage: true, demoEnabled: true },
         },
       });
     }
@@ -238,18 +240,21 @@ export async function GET(
 
     const agentTask = serializedTasks.find((t) => t.status === "pending" || t.status === "overdue") ?? null;
 
-    const eventsRows = await db
-      .select({
-        id: leadEvents.id,
-        type: leadEvents.type,
-        actor: leadEvents.actor,
-        metadata: leadEvents.metadata,
-        createdAt: leadEvents.createdAt,
-      })
-      .from(leadEvents)
-      .where(eq(leadEvents.leadId, id))
-      .orderBy(desc(leadEvents.createdAt))
-      .limit(100);
+    const [eventsRows, noteRows] = await Promise.all([
+      db
+        .select({
+          id: leadEvents.id,
+          type: leadEvents.type,
+          actor: leadEvents.actor,
+          metadata: leadEvents.metadata,
+          createdAt: leadEvents.createdAt,
+        })
+        .from(leadEvents)
+        .where(eq(leadEvents.leadId, id))
+        .orderBy(desc(leadEvents.createdAt))
+        .limit(100),
+      getLeadNotes(id),
+    ]);
 
     const events = eventsRows.map((e) => ({
       id: e.id,
@@ -257,6 +262,12 @@ export async function GET(
       actor: e.actor,
       metadata: (e.metadata ?? {}) as Record<string, unknown>,
       createdAt: e.createdAt.toISOString(),
+    }));
+    const notes = noteRows.map((note) => ({
+      id: note.id,
+      content: note.content,
+      createdAt: note.createdAt.toISOString(),
+      userName: note.userName,
     }));
 
     const canonicalState = getCanonicalLeadState(
@@ -284,6 +295,7 @@ export async function GET(
         tasks: serializedTasks,
         agent_task: agentTask,
         events,
+        notes,
         canonicalState,
         ownershipState: leadWithMessages.ownershipState ?? "ai_owned",
         conversationState: leadWithMessages.conversationState ?? "active",
@@ -309,6 +321,10 @@ export async function GET(
         brokerage: {
           messagingPaused: brokerageRow?.messagingPaused ?? false,
           smsConfigured: !!(brokerageRow?.twilioMessagingServiceSid || brokerageRow?.twilioFromNumber),
+        },
+        viewer: {
+          canManageBrokerage: isSuperAdmin(session) || isBrokerOwner(session),
+          demoEnabled: false,
         },
       },
     });

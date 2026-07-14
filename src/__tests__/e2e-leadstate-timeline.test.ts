@@ -77,7 +77,8 @@ vi.mock("@/lib/auth", () => ({
 }));
 
 vi.mock("@/lib/db/queries", () => ({
-  getLeadWithMessages: vi.fn().mockImplementation(async (_id: string) => fakeLead),
+  getLeadNotes: vi.fn().mockResolvedValue([]),
+  getLeadWithMessages: vi.fn().mockImplementation(async () => fakeLead),
   matchPlaybookForLead: vi.fn().mockResolvedValue(null),
 }));
 
@@ -87,6 +88,8 @@ vi.mock("@/lib/entitlements", () => ({
 }));
 
 vi.mock("@/lib/guards", () => ({
+  isBrokerOwner: vi.fn().mockReturnValue(true),
+  isSuperAdmin: vi.fn().mockReturnValue(false),
   requireAgentLeadAccess: vi.fn().mockReturnValue(null),
 }));
 
@@ -175,8 +178,8 @@ vi.mock("@/lib/db/schema", () => {
 });
 
 vi.mock("drizzle-orm", () => ({
-  eq: (col: any, val: unknown) => ({ __op: "eq", col, val }),
-  desc: (col: any) => ({ __op: "desc", col }),
+  eq: (col: unknown, val: unknown) => ({ __op: "eq", col, val }),
+  desc: (col: unknown) => ({ __op: "desc", col }),
 }));
 
 vi.mock("@/lib/leads/canonical-state", async () => {

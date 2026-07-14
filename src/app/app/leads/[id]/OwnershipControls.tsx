@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
 import { GlowCard } from "@/components/app/GlowCard";
@@ -45,6 +45,7 @@ interface OwnershipControlsProps {
   lastMessageDirection?: "inbound" | "outbound" | null;
   lastMessageAt?: string | null;
   demoEnabled: boolean;
+  onChanged?: () => void | Promise<void>;
 }
 
 const ownershipConfig: Record<OwnershipState, { label: string; icon: typeof Bot; bg: string; text: string; dot: string }> = {
@@ -110,6 +111,7 @@ export function OwnershipControls({
   lastMessageDirection,
   lastMessageAt,
   demoEnabled,
+  onChanged,
 }: OwnershipControlsProps) {
   const router = useRouter();
   const [ownershipState, setOwnershipState] = useState<OwnershipState>(initialOwnershipState);
@@ -122,11 +124,16 @@ export function OwnershipControls({
   const Icon = config.icon;
   const waitingState = deriveWaitingState(ownershipState, lastMessageDirection, lastMessageAt);
 
+  useEffect(() => {
+    setOwnershipState(initialOwnershipState);
+  }, [initialOwnershipState]);
+
   async function handleAction(action: "take_over" | "return_to_ai") {
     if (demoEnabled) {
       const newState = action === "take_over" ? "human_owned" : "ai_owned";
       setOwnershipState(newState as OwnershipState);
       toast.success(action === "take_over" ? "Taken over (demo)" : RETURN_TO_AI_DEMO_TOAST);
+      await onChanged?.();
       return;
     }
 
@@ -146,6 +153,7 @@ export function OwnershipControls({
       const newState = action === "take_over" ? "human_owned" : "ai_owned";
       setOwnershipState(newState as OwnershipState);
       toast.success(action === "take_over" ? "You've taken over this lead" : RETURN_TO_AI_TOAST);
+      await onChanged?.();
       router.refresh();
     } catch {
       toast.error("Failed to update ownership");

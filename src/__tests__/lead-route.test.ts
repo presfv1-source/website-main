@@ -6,6 +6,7 @@ import {
   appReturnTo,
   leadDrawerHref,
   leadFullPageHref,
+  leadQueueReturnToHref,
   leadRedirectHref,
   leadWorkspaceCloseDestination,
   normalizeLeadReturnTo,
@@ -37,6 +38,22 @@ describe("canonical lead navigation", () => {
     expect(leadFullPageHref("other/path")).toBe("/app/leads/other%2Fpath");
   });
 
+  it("serializes client-only queue filters for close/back restoration", () => {
+    expect(
+      leadQueueReturnToHref({
+        baseSearch: "view=isa_inbox",
+        search: "Maria Santos",
+        queue: "committed",
+        status: "qualified",
+        source: "followupboss",
+        financing: "preapproved",
+        unreadOnly: true,
+      }),
+    ).toBe(
+      "/app/leads?view=isa_inbox&q=Maria+Santos&tab=committed&status=qualified&source=followupboss&financing=preapproved&filter=unread",
+    );
+  });
+
   it("restores the explicit in-app origin and rejects unsafe close targets", () => {
     expect(appReturnTo("/app/leads", "status=new&source=portal")).toBe(
       "/app/leads?status=new&source=portal",
@@ -44,6 +61,16 @@ describe("canonical lead navigation", () => {
     expect(normalizeLeadReturnTo("https://attacker.example/app/leads")).toBeUndefined();
     expect(normalizeLeadReturnTo("//attacker.example/app/leads")).toBeUndefined();
     expect(normalizeLeadReturnTo("/pricing")).toBeUndefined();
+    expect(normalizeLeadReturnTo("/app/claim?id=lead-123")).toBeUndefined();
+    expect(normalizeLeadReturnTo("/app/lead-link?id=lead-123")).toBeUndefined();
+    expect(normalizeLeadReturnTo("/app/demo-reset")).toBeUndefined();
+    expect(normalizeLeadReturnTo("/app/embedded")).toBeUndefined();
+    expect(normalizeLeadReturnTo("/app/onboarding")).toBeUndefined();
+    expect(normalizeLeadReturnTo("/app/owner/factory-reset")).toBeUndefined();
+    expect(normalizeLeadReturnTo("/app/settings/webhook")).toBeUndefined();
+    expect(normalizeLeadReturnTo("/app/leads/lead-123/inspector")).toBe(
+      "/app/leads/lead-123/inspector",
+    );
     expect(leadWorkspaceCloseDestination("/app/dashboard?view=ops")).toBe(
       "/app/dashboard?view=ops",
     );
@@ -105,9 +132,13 @@ describe("entry-point source contract", () => {
 
   it("mounts the feature-complete workspace from the canonical route", () => {
     const route = source("src/app/app/leads/[id]/page.tsx");
+    const drawer = source("src/components/app/LeadDrawer.tsx");
     expect(route).toContain("RoutedLeadWorkspace");
     expect(route).toContain("requireAgentLeadAccess");
     expect(route).not.toContain("LeadDetailScreen");
+    expect(drawer).toContain("<OwnershipControls");
+    expect(drawer).toContain("<NoteComposer");
+    expect(drawer).toContain("<ExportButton");
   });
 
   it("does not mount competing lead drawers from dashboards or the queue", () => {

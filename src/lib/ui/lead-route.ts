@@ -11,6 +11,7 @@ export {
   appReturnTo,
   leadDrawerHref,
   leadFullPageHref,
+  leadQueueReturnToHref,
   leadRedirectHref,
   normalizeLeadReturnTo,
   type OpenLeadOptions,
@@ -34,8 +35,8 @@ export function resolveOpenLeadTarget(): OpenLeadTarget {
 
 /**
  * Returns the one app-wide open-lead action. Browser history records the
- * originating queue/dashboard, so Back restores that surface and its in-memory
- * filters/scroll position.
+ * originating surface; queue callers also serialize their filter state into
+ * `returnTo` so Close and Back can restore the same working set.
  */
 export function useOpenLead() {
   const router = useRouter();

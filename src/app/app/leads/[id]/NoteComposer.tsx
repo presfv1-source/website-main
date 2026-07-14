@@ -10,11 +10,12 @@ import { useRouter } from "next/navigation";
 interface NoteComposerProps {
   leadId: string;
   demoEnabled?: boolean;
+  onAdded?: () => void | Promise<void>;
 }
 
 const MAX_CHARS = 2000;
 
-export function NoteComposer({ leadId, demoEnabled }: NoteComposerProps) {
+export function NoteComposer({ leadId, demoEnabled, onAdded }: NoteComposerProps) {
   const [content, setContent] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [focused, setFocused] = useState(false);
@@ -46,6 +47,7 @@ export function NoteComposer({ leadId, demoEnabled }: NoteComposerProps) {
       if (data.success) {
         toast.success("Note added");
         setContent("");
+        await onAdded?.();
         router.refresh();
       } else {
         toast.error(data.error ?? "Failed to add note");

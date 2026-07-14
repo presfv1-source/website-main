@@ -47,7 +47,12 @@ import { cn } from "@/lib/utils";
 import { avatarColor } from "@/lib/ui";
 import { AnimatePresence, motion } from "framer-motion";
 import { formatSource } from "@/lib/sms/formatters";
-import { appReturnTo, leadFullPageHref, useOpenLead } from "@/lib/ui/lead-route";
+import {
+  appReturnTo,
+  leadFullPageHref,
+  leadQueueReturnToHref,
+  useOpenLead,
+} from "@/lib/ui/lead-route";
 import {
   buildLeadOperatingState,
   tabLabel,
@@ -282,6 +287,9 @@ export function LeadsPageClient({
     const validTab = tab && ISA_TABS.some((item) => item.key === tab) ? tab : null;
     setQueueFilter(validTab ?? (status ? "all" : view === "isa_inbox" ? "now" : DEFAULT_QUEUE_TAB));
     setStatusFilter(status ?? "all");
+    setSearch(searchParams.get("q") ?? "");
+    setSourceFilter(searchParams.get("source") ?? "all");
+    setFinancingFilter(searchParams.get("financing") ?? "all");
     setUnreadOnly(searchParams.get("filter") === "unread");
     // Old `?id=<leadId>` bookmarks are upgraded to the canonical route.
     // The target route owns authorization and its useful not-found state.
@@ -302,6 +310,28 @@ export function LeadsPageClient({
       );
     }
   }, [router, searchParams]);
+
+  const queueReturnTo = useMemo(
+    () =>
+      leadQueueReturnToHref({
+        baseSearch: searchParams.toString(),
+        search,
+        queue: queueFilter,
+        status: statusFilter,
+        source: sourceFilter,
+        financing: financingFilter,
+        unreadOnly,
+      }),
+    [
+      financingFilter,
+      queueFilter,
+      search,
+      searchParams,
+      sourceFilter,
+      statusFilter,
+      unreadOnly,
+    ],
+  );
 
   const [sortField] = useState<SortField>("date");
   const [sortDir] = useState<SortDir>("desc");
@@ -892,7 +922,7 @@ export function LeadsPageClient({
       <WorkQueuePanel
         leads={filteredLeads}
         activeTab={queueFilter}
-        onOpenLead={openLead}
+        onOpenLead={(leadId) => openLead(leadId, { returnTo: queueReturnTo })}
         agentMap={agentMap}
         callbackSlaMins={callbackSlaMins}
         selectMode={selectMode}

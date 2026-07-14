@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useEffect, useCallback, useRef, useMemo } from "react";
+import Link from "next/link";
 import {
   Send, X, CheckCircle2, AlertTriangle, AlertCircle, Clock, Check, Circle,
   ThumbsUp, ThumbsDown, Sparkles, Loader2, CalendarCheck,
@@ -78,6 +79,9 @@ import { triggerAiFollowUp } from "@/lib/leads/ai-follow-up-client";
 import { RescheduleDialog } from "@/components/app/RescheduleDialog";
 import { formatSource } from "@/lib/sms/formatters";
 import { buildLeadOperatingState } from "@/lib/leads/operating-state";
+import { OwnershipControls } from "@/app/app/leads/[id]/OwnershipControls";
+import { NoteComposer } from "@/app/app/leads/[id]/NoteComposer";
+import { ExportButton } from "@/app/app/leads/[id]/ExportButton";
 import {
   leadWorkspaceErrorForStatus,
   resolveCrmLinkState,
@@ -98,6 +102,13 @@ interface AgentTask {
   completedAt: string | null;
   createdAt: string;
   agentName: string | null;
+}
+
+interface InternalLeadNote {
+  id: string;
+  content: string;
+  createdAt: string;
+  userName: string | null;
 }
 
 interface LeadDrawerProps {
@@ -300,6 +311,8 @@ export function LeadDrawer({
   const [tasks, setTasks] = useState<AgentTask[]>([]);
   const [handoffPacket, setHandoffPacket] = useState<HandoffPacket | null>(null);
   const [leadEvents, setLeadEvents] = useState<LeadEventRow[]>([]);
+  const [notes, setNotes] = useState<InternalLeadNote[]>([]);
+  const [viewer, setViewer] = useState({ canManageBrokerage: false, demoEnabled: false });
   const [loading, setLoading] = useState(false);
   const [loadError, setLoadError] = useState<LeadWorkspaceLoadError | null>(null);
   const [body, setBody] = useState("");
@@ -357,6 +370,11 @@ export function LeadDrawer({
         setTasks(data.data.tasks as AgentTask[]);
         setHandoffPacket((data.data.handoffPacket ?? null) as HandoffPacket | null);
         setLeadEvents((data.data.events ?? []) as LeadEventRow[]);
+        setNotes((data.data.notes ?? []) as InternalLeadNote[]);
+        setViewer({
+          canManageBrokerage: data.data.viewer?.canManageBrokerage === true,
+          demoEnabled: data.data.viewer?.demoEnabled === true,
+        });
         setLoadError(null);
         return true;
       }
@@ -403,6 +421,9 @@ export function LeadDrawer({
       setMessages([]);
       setTasks([]);
       setHandoffPacket(null);
+      setLeadEvents([]);
+      setNotes([]);
+      setViewer({ canManageBrokerage: false, demoEnabled: false });
       setLoadError(null);
       setActiveTab(initialTab);
       setEditingName(false);
@@ -1588,6 +1609,91 @@ export function LeadDrawer({
                               onJumpToThreadItem={jumpToThreadItem}
                             />
                           </div>
+
+                          {/* Ownership actions were unique to the retired
+                              full-page UI. Keep them in the canonical
+                              workspace so takeover, return-to-AI, and the
+                              ownership audit trail remain available on mobile. */}
+                          <OwnershipControls
+                            leadId={lead.id}
+                            initialOwnershipState={(lead.ownershipState ?? "ai_owned") as
+                              | "ai_owned"
+                              | "human_owned"
+                              | "team_queue"
+                              | "closed"}
+                            assignedAgentName={lead.assignedToName ?? null}
+                            lastMessageDirection={
+                              messages.length > 0
+                                ? messages[messages.length - 1].direction === "inbound"
+                                  ? "inbound"
+                                  : "outbound"
+                                : null
+                            }
+                            lastMessageAt={
+                              messages.length > 0
+                                ? String(messages[messages.length - 1].createdAt)
+                                : null
+                            }
+                            demoEnabled={viewer.demoEnabled}
+                            onChanged={viewer.demoEnabled ? undefined : async () => {
+                              await fetchState(lead.id);
+                            }}
+                          />
+
+                          <section aria-labelledby="internal-notes-heading" className="space-y-3">
+                            <div>
+                              <p
+                                id="internal-notes-heading"
+                                className="text-[10px] font-semibold text-muted-foreground uppercase tracking-wider"
+                              >
+                                Internal notes
+                              </p>
+                              <p className="mt-1 text-xs text-slate-500">
+                                Visible to your team, not the lead.
+                              </p>
+                            </div>
+                            {notes.length === 0 ? (
+                              <p className="rounded-xl border border-dashed border-slate-200 px-3 py-4 text-center text-xs text-slate-500">
+                                No internal notes yet.
+                              </p>
+                            ) : (
+                              <ul className="space-y-2">
+                                {notes.map((note) => (
+                                  <li key={note.id} className="rounded-xl border border-slate-200 bg-white p-3">
+                                    <p className="whitespace-pre-wrap text-xs leading-relaxed text-slate-800">
+                                      {note.content}
+                                    </p>
+                                    <p className="mt-1.5 text-[10px] text-slate-500">
+                                      {note.userName ?? "Team member"} · {formatRelativePast(note.createdAt)}
+                                    </p>
+                                  </li>
+                                ))}
+                              </ul>
+                            )}
+                            <NoteComposer
+                              leadId={lead.id}
+                              demoEnabled={viewer.demoEnabled}
+                              onAdded={async () => {
+                                await fetchState(lead.id);
+                              }}
+                            />
+                          </section>
+
+                          {viewer.canManageBrokerage && (
+                            <section className="space-y-2" aria-label="Broker tools">
+                              <p className="text-[10px] font-semibold text-muted-foreground uppercase tracking-wider">
+                                Broker tools
+                              </p>
+                              <div className="flex flex-wrap items-center gap-2">
+                                <ExportButton leadId={lead.id} />
+                                <Button asChild variant="outline" size="sm" className="min-h-9 rounded-lg text-xs">
+                                  <Link href={`/app/leads/${encodeURIComponent(lead.id)}/inspector`}>
+                                    Operational history
+                                  </Link>
+                                </Button>
+                              </div>
+                            </section>
+                          )}
 
                         </div>
                       </AccordionContent>

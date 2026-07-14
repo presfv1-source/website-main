@@ -169,4 +169,24 @@ describe("pilot release contracts", () => {
     expect(source).toContain("session.brokerageId");
     expect(source).not.toMatch(/body\.brokerageId/);
   });
+
+  it("requires the actual first outbound text and physical claim channels", () => {
+    const readinessSource = readFileSync(path.join(process.cwd(), "src/lib/pilot-readiness.ts"), "utf8");
+    const claimSource = readFileSync(path.join(process.cwd(), "src/lib/notifications/claim.ts"), "utf8");
+    expect(readinessSource).toContain("not exists (");
+    expect(readinessSource).toContain("earlier.direction = 'outbound'");
+    expect(readinessSource).toContain('channel !== "claim_link" && channel !== "sms_reply"');
+    expect(claimSource).toContain('channel: "claim_link"');
+    expect(claimSource).toContain('evidenceChannel: "sms_reply"');
+  });
+
+  it("records readiness proof only for the exact STOP, START, and HELP commands", () => {
+    const webhookSource = readFileSync(
+      path.join(process.cwd(), "src/app/api/webhooks/twilio/sms/route.ts"),
+      "utf8",
+    );
+    expect(webhookSource).toContain('if (keyword === "STOP")');
+    expect(webhookSource).toContain('if (keyword === "START")');
+    expect(webhookSource).toContain('if (keyword === "HELP")');
+  });
 });

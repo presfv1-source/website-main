@@ -223,7 +223,9 @@ export async function POST(req: NextRequest) {
         conversationState: "opted_out",
         messagingServiceSid: payload.MessagingServiceSid ?? null,
       });
-      await recordKeywordEvidence(brokerageId, "stop", payload.MessageSid);
+      if (keyword === "STOP") {
+        await recordKeywordEvidence(brokerageId, "stop", payload.MessageSid);
+      }
       console.info(`[twilio-webhook] STOP received from=${payload.From} to=${payload.To}`);
       return twimlResponse(TWIML_OPTOUT_CONFIRM);
     }
@@ -236,13 +238,17 @@ export async function POST(req: NextRequest) {
         conversationState: "ai_conversing",
         messagingServiceSid: payload.MessagingServiceSid ?? null,
       });
-      await recordKeywordEvidence(brokerageId, "start", payload.MessageSid);
+      if (keyword === "START") {
+        await recordKeywordEvidence(brokerageId, "start", payload.MessageSid);
+      }
       console.info(`[twilio-webhook] UNSTOP received from=${payload.From} to=${payload.To}`);
       return twimlResponse(TWIML_EMPTY);
     }
 
     if (HELP_KEYWORDS.has(keyword)) {
-      await recordKeywordEvidence(await resolveKeywordBrokerage(payload), "help", payload.MessageSid);
+      if (keyword === "HELP") {
+        await recordKeywordEvidence(await resolveKeywordBrokerage(payload), "help", payload.MessageSid);
+      }
       console.info("[twilio-webhook] HELP received");
       return twimlResponse(TWIML_HELP);
     }

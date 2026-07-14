@@ -414,7 +414,8 @@ function latestClaimRaceEvidence(
     const leadId = typeof row.metadata?.leadId === "string" ? row.metadata.leadId : null;
     const agentId = typeof row.metadata?.agentId === "string" ? row.metadata.agentId : null;
     const outcome = typeof row.metadata?.outcome === "string" ? row.metadata.outcome : null;
-    if (!leadId || !agentId || !outcome) continue;
+    const channel = typeof row.metadata?.channel === "string" ? row.metadata.channel : null;
+    if (!leadId || !agentId || !outcome || (channel !== "claim_link" && channel !== "sms_reply")) continue;
     const evidence = byLead.get(leadId) ?? { winner: null, loserAt: null };
     if (outcome === "won") evidence.winner = agentId;
     if (outcome === "already_claimed" && evidence.winner !== agentId && !evidence.loserAt) {
@@ -490,6 +491,16 @@ export async function loadPilotReadinessReport(
             eq(messages.direction, "outbound"),
             eq(leads.isTest, false),
             sql`coalesce(${messages.metadata}->>'simulated', 'false') <> 'true'`,
+            sql`not exists (
+              select 1
+              from messages as earlier
+              where earlier.lead_id = ${messages.leadId}
+                and earlier.direction = 'outbound'
+                and (
+                  earlier.created_at < ${messages.createdAt}
+                  or (earlier.created_at = ${messages.createdAt} and earlier.id < ${messages.id})
+                )
+            )`,
           ),
         )
         .orderBy(desc(messages.createdAt))

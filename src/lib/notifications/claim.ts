@@ -131,7 +131,11 @@ async function claimLeadInTransaction(
   return { claimed: true, lead: claimed };
 }
 
-export async function claimLeadAtomic(opts: { leadId: string; agentId: string }): Promise<ClaimLeadAtomicResult> {
+export async function claimLeadAtomic(opts: {
+  leadId: string;
+  agentId: string;
+  evidenceChannel?: "authenticated" | "sms_reply";
+}): Promise<ClaimLeadAtomicResult> {
   const result = await db.transaction((tx) => claimLeadInTransaction(tx, opts));
 
   // Durable, tenant-scoped launch evidence for the real two-agent race. This
@@ -153,6 +157,7 @@ export async function claimLeadAtomic(opts: { leadId: string; agentId: string })
         metadata: {
           leadId: opts.leadId,
           agentId: opts.agentId,
+          channel: opts.evidenceChannel ?? "authenticated",
           outcome: result.claimed
             ? result.alreadyMine
               ? "already_mine"
@@ -274,6 +279,7 @@ export async function claimLeadFromToken(
         metadata: {
           leadId: candidate.leadId,
           agentId: candidate.agentId,
+          channel: "claim_link",
           outcome: result.claimed
             ? result.alreadyMine
               ? "already_mine"
@@ -534,7 +540,11 @@ export async function processClaimReply(opts: {
     return { claimed: false, error: "This lead has already been claimed" };
   }
 
-  const atomic = await claimLeadAtomic({ leadId: lead.id, agentId: agent.id });
+  const atomic = await claimLeadAtomic({
+    leadId: lead.id,
+    agentId: agent.id,
+    evidenceChannel: "sms_reply",
+  });
   if (!atomic.claimed) {
     if (atomic.error === "unauthorized") {
       return { claimed: false, error: "This agent is no longer eligible to claim leads" };

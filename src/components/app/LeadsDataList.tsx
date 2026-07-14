@@ -4,7 +4,6 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import {
   type ColumnDef,
-  type Row,
   flexRender,
   getCoreRowModel,
   getSortedRowModel,
@@ -131,6 +130,9 @@ export function LeadsDataList({ leads }: LeadsDataListProps) {
 
   const filteredBySource = leads.filter((l) => sourceMatchesFilter(l.source, sourceFilter));
 
+  // TanStack Table intentionally returns callable state accessors; React
+  // Compiler skips memoizing this component, which is safe and expected.
+  // eslint-disable-next-line react-hooks/incompatible-library
   const table = useReactTable({
     data: filteredBySource,
     columns,
@@ -148,7 +150,6 @@ export function LeadsDataList({ leads }: LeadsDataListProps) {
   const rows = table.getRowModel().rows ?? [];
   const hasRows = rows.length > 0;
   const totalRows = table.getFilteredRowModel().rows.length;
-  const pageCount = table.getPageCount();
   const showPagination = totalRows > PAGE_SIZE;
 
   return (

@@ -1,7 +1,7 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import { ArrowLeft, RefreshCw, Shield, TrendingUp, ListChecks, History, AlertTriangle, CheckCircle2, Clock, User, Zap } from "lucide-react";
+import { useCallback, useEffect, useState } from "react";
+import { ArrowLeft, RefreshCw, Shield, TrendingUp, ListChecks, AlertTriangle, CheckCircle2, User, Zap } from "lucide-react";
 import Link from "next/link";
 import { leadFullPageHref } from "@/lib/ui/lead-route-paths";
 
@@ -128,13 +128,13 @@ function fmtDate(iso: string) {
   });
 }
 
-export function InspectorClient({ leadId, role }: { leadId: string; role: string }) {
+export function InspectorClient({ leadId }: { leadId: string }) {
   const [data, setData] = useState<InspectorData | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [refreshing, setRefreshing] = useState(false);
 
-  async function load(isRefresh = false) {
+  const load = useCallback(async (isRefresh = false) => {
     if (isRefresh) setRefreshing(true);
     else setLoading(true);
     setError(null);
@@ -149,9 +149,9 @@ export function InspectorClient({ leadId, role }: { leadId: string; role: string
       setLoading(false);
       setRefreshing(false);
     }
-  }
+  }, [leadId]);
 
-  useEffect(() => { load(); }, [leadId]);
+  useEffect(() => { void load(); }, [load]);
 
   if (loading) {
     return (

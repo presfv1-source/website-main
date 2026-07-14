@@ -10,7 +10,6 @@ import { sendSms } from "@/lib/twilio";
 import { createInAppNotification } from "@/lib/notifications/in-app";
 import { validateCronSecret } from "@/lib/cron-auth";
 import { isCronOverlapSkipped, withCronHeartbeat } from "@/lib/cron-heartbeat";
-import { computeLeadScore } from "@/lib/pipeline/scoring";
 import { computeNba } from "@/lib/nba/engine";
 import { appendNbaHistory, buildNbaHistoryEntry } from "@/lib/nba/history";
 import { recordLeadEvent } from "@/lib/events/lead-events";
@@ -97,7 +96,6 @@ async function processTaskEscalations() {
           propertyInterest: lead.propertyInterest ?? undefined,
           ownershipChangedAt: lead.ownershipChangedAt?.toISOString() ?? null,
         };
-        const score = computeLeadScore(leadForScore as unknown as Parameters<typeof computeLeadScore>[0]);
         const nbaResult = computeNba({
           lead: leadForScore as unknown as Parameters<typeof computeNba>[0]["lead"],
           messageCount: 0,

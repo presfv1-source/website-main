@@ -221,7 +221,7 @@ export async function getSession(): Promise<Session | null> {
   // even with matching DEV_ADMIN_EMAIL or stale platform_role metadata. This
   // is the durable guard that keeps a demoted account (e.g. presfv1) demoted.
   const denied = isPlatformAdminDenied(email);
-  let platformRole: "super_admin" | null =
+  const platformRole: "super_admin" | null =
     !denied &&
     ((meta?.platform_role === "super_admin") ||
       (email && devAdmin && email.toLowerCase() === devAdmin))
@@ -300,5 +300,6 @@ export async function getDemoEnabled(session?: Session | null): Promise<boolean>
 
 /** For API routes: same as getSession(). */
 export async function getSessionToken(_request?: NextRequest): Promise<Session | null> {
+  void _request;
   return getSession();
 }

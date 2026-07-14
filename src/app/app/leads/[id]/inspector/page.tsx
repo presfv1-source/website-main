@@ -27,7 +27,7 @@ export default async function InspectorPage({
         </div>
       }
     >
-      <InspectorClient leadId={id} role={effectiveRole ?? "broker"} />
+      <InspectorClient leadId={id} />
     </Suspense>
   );
 }

@@ -1,5 +1,7 @@
 import { createHash, createHmac, timingSafeEqual } from "node:crypto";
 
+export const FUB_WEBHOOK_CHANNEL = "followupboss";
+
 export function buildFubWebhookUrl(appUrl: string, brokerageId: string, webhookSecret: string): string {
   const base = appUrl.replace(/\/$/, "");
   return `${base}/api/integrations/followupboss/webhook?brokerageId=${encodeURIComponent(brokerageId)}&secret=${encodeURIComponent(webhookSecret)}`;
@@ -7,6 +9,20 @@ export function buildFubWebhookUrl(appUrl: string, brokerageId: string, webhookS
 
 export function fubWebhookSecretFingerprint(webhookSecret: string): string {
   return createHash("sha256").update(webhookSecret).digest("hex");
+}
+
+/**
+ * FUB does not document a separate delivery-id header. Hash the authenticated
+ * raw notification together with its tenant so an exact provider retry lands
+ * on the existing durable inbox row, while another tenant remains independent.
+ */
+export function fubWebhookEventKey(brokerageId: string, rawBody: string): string {
+  const digest = createHash("sha256")
+    .update(brokerageId)
+    .update("\0")
+    .update(rawBody)
+    .digest("hex");
+  return `fub:${digest}`;
 }
 
 /** Verify FUB-Signature using the raw, non-prettified request body. */

@@ -7,7 +7,7 @@ Run this only with an explicitly approved Follow Up Boss **account owner** and a
 - `NEXT_PUBLIC_APP_URL` is the production HTTPS origin.
 - `FUB_SYSTEM_NAME` and `FUB_SYSTEM_KEY` identify LeadHandler's registered FUB system.
 - For OAuth: `FUB_CLIENT_ID`, `FUB_CLIENT_SECRET`, and `FUB_REDIRECT_URI` match the registered application.
-- Production cron invokes `/api/cron/crm-sync` with the configured cron authorization.
+- Production cron invokes `/api/cron/crm-sync`, `/api/cron/inbound-jobs`, and `/api/cron/crm-writeback` with the configured cron authorization.
 - The broker confirms which FUB account identifier should appear in LeadHandler Settings.
 
 ## Evidence record
@@ -32,11 +32,11 @@ Fill this in during the run. IDs are allowed; credentials and customer data are 
 2. Confirm Lead intake says **Ready · not tested yet**, not a live-success claim. Confirm Write-back says **Not tested yet**.
 3. In FUB, list LeadHandler's registered webhooks and confirm exactly one active `peopleCreated` and one active `peopleUpdated` callback for this brokerage. Both callback URLs must use production HTTPS and contain a per-brokerage secret; do not copy that URL into evidence.
 4. Create one disposable FUB person named `LH Pilot <UTC>` with a controlled phone and email. Record only its FUB person ID.
-5. Confirm exactly one tenant-scoped LeadHandler lead appears with the same external ID. Record the LeadHandler lead ID. The health panel must now show a real **Last received** timestamp.
+5. Confirm the webhook returns within 10 seconds and one completed `followupboss` event appears in the owner inbound-job health evidence. Confirm exactly one tenant-scoped LeadHandler lead appears with the same external ID. Record the LeadHandler lead ID. The health panel must now show a real **Last received** timestamp.
 6. Update the same FUB person's stage and assigned agent. Confirm the existing LeadHandler lead updates without creating a duplicate, ownership follows the active scoped mapping, and a lower stage cannot regress a committed/converted lead.
-7. Replay the same webhook notification once. Confirm the same LeadHandler lead remains the only record.
+7. Replay the exact same signed webhook notification once. Confirm the event is acknowledged as a duplicate, no second inbox row is created, and the same LeadHandler lead remains the only record.
 8. Add a LeadHandler note containing the unique marker and make one controlled status transition. Confirm each appears exactly once in FUB. The health panel must now show **Last success**.
-9. In a non-production provider stub only, return one 503 for the same write. Confirm the durable job becomes `failed`, receives a future retry time, and later completes once. Never induce a real FUB outage.
+9. In a non-production provider stub only, return one 503 while the background worker resolves the webhook resource. Confirm the durable `followupboss` job becomes `failed`, receives a future retry time, and later completes once. Never induce a real FUB outage.
 10. Temporarily disable delivery of a test webhook or use the reconciliation control after approval. Confirm scheduled reconciliation recovers the changed person from the saved cursor without duplicate creation.
 11. Disconnect and confirm both registered webhook IDs are removed. If LeadHandler reports a cleanup warning, remove the IDs manually in FUB before closing the test.
 12. Delete only the disposable FUB person and LeadHandler lead created for this run, then record cleanup owner/time.

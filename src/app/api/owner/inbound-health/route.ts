@@ -4,7 +4,7 @@ import { db } from "@/lib/db";
 import { inboundJobs } from "@/lib/db/schema";
 import { getSession } from "@/lib/auth";
 import { requireSuperAdmin } from "@/lib/guards";
-import { getInboundJobBacklog, runInboundJob } from "@/lib/inbound/jobs";
+import { getInboundJobBacklog, INBOUND_JOB_CHANNELS, runInboundJob } from "@/lib/inbound/jobs";
 
 export const dynamic = "force-dynamic";
 
@@ -25,7 +25,7 @@ export async function GET() {
     .from(inboundJobs)
     .where(
       and(
-        inArray(inboundJobs.channel, ["sms", "email"]),
+        inArray(inboundJobs.channel, INBOUND_JOB_CHANNELS),
         inArray(inboundJobs.status, ["failed", "dead", "processing"]),
       ),
     )
@@ -70,7 +70,7 @@ export async function POST(req: NextRequest) {
     .set({ status: "pending", attempts: 0, nextAttemptAt: null, lastError: null })
     .where(
       and(
-        inArray(inboundJobs.channel, ["sms", "email"]),
+        inArray(inboundJobs.channel, INBOUND_JOB_CHANNELS),
         inArray(inboundJobs.status, ["failed", "dead"]),
         eq(inboundJobs.id, body.jobId),
       ),

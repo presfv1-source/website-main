@@ -4,6 +4,7 @@ import { db } from "@/lib/db";
 import { inboundJobs } from "@/lib/db/schema";
 import { sendInternalAlert } from "@/lib/email";
 import { processInboundSms, type InboundSmsPayload } from "@/lib/pipeline";
+import { FUB_WEBHOOK_CHANNEL } from "@/lib/integrations/fub-webhook-contract";
 
 /**
  * Durable inbound-job layer (zero-miss contract).
@@ -20,7 +21,8 @@ export const STUCK_PROCESSING_MINUTES = 10;
  *  picks up pending rows older than this (inline dispatch crashed before claiming). */
 export const PENDING_PICKUP_MINUTES = 2;
 
-export type InboundJobChannel = "sms" | "email";
+export const INBOUND_JOB_CHANNELS = ["sms", "email", FUB_WEBHOOK_CHANNEL] as const;
+export type InboundJobChannel = typeof INBOUND_JOB_CHANNELS[number];
 
 export function retryBackoffMs(attempts: number): number {
   // 2min, 4min, 8min, 16min, capped at 30min.
@@ -31,6 +33,7 @@ export async function enqueueInboundJob(input: {
   channel: InboundJobChannel;
   messageSid: string;
   payload: Record<string, unknown>;
+  brokerageId?: string | null;
 }): Promise<{ outcome: "claimed"; jobId: string } | { outcome: "duplicate" }> {
   const inserted = await db
     .insert(inboundJobs)
@@ -39,6 +42,7 @@ export async function enqueueInboundJob(input: {
       messageSid: input.messageSid,
       payload: input.payload,
       status: "pending",
+      brokerageId: input.brokerageId ?? null,
     })
     .onConflictDoNothing({ target: inboundJobs.messageSid })
     .returning({ id: inboundJobs.id });
@@ -130,6 +134,12 @@ export async function runInboundJob(jobId: string): Promise<"completed" | "faile
         brokerageId: result.brokerageId,
         leadId: result.leadId,
       });
+    } else if (job.channel === FUB_WEBHOOK_CHANNEL) {
+      const { processFubWebhookInboxPayload } = await import("@/lib/integrations/fub-webhook-inbox");
+      const result = await processFubWebhookInboxPayload(
+        job.payload as unknown as Parameters<typeof processFubWebhookInboxPayload>[0],
+      );
+      await completeJob(job.id, { brokerageId: result.brokerageId });
     } else {
       throw new Error(`Unknown inbound job channel "${job.channel}"`);
     }
@@ -162,7 +172,7 @@ export async function drainInboundJobs(limit = 25): Promise<{
     .set({ status: "failed", lastError: "stuck_processing_requeued", nextAttemptAt: now })
     .where(
       and(
-        inArray(inboundJobs.channel, ["sms", "email"]),
+        inArray(inboundJobs.channel, INBOUND_JOB_CHANNELS),
         eq(inboundJobs.status, "processing"),
         lt(inboundJobs.processingStartedAt, stuckCutoff),
       ),
@@ -174,7 +184,7 @@ export async function drainInboundJobs(limit = 25): Promise<{
     .from(inboundJobs)
     .where(
       and(
-        inArray(inboundJobs.channel, ["sms", "email"]),
+        inArray(inboundJobs.channel, INBOUND_JOB_CHANNELS),
         or(
           and(
             eq(inboundJobs.status, "failed"),
@@ -206,7 +216,7 @@ export async function getInboundJobBacklog(): Promise<{ pending: number; failed:
     .from(inboundJobs)
     .where(
       and(
-        inArray(inboundJobs.channel, ["sms", "email"]),
+        inArray(inboundJobs.channel, INBOUND_JOB_CHANNELS),
         inArray(inboundJobs.status, ["pending", "failed", "dead", "processing"]),
       ),
     )

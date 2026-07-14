@@ -8,9 +8,10 @@ export const maxDuration = 60;
 
 /**
  * Inbound-jobs drainer (zero-miss layer). Requeues stuck `processing` rows and
- * retries `failed`/orphaned-`pending` jobs with backoff. The webhook dispatches
- * jobs inline on arrival; this cron is the safety net that guarantees a crashed
- * or failed run is always retried.
+ * retries `failed`/orphaned-`pending` jobs with backoff. SMS/email may dispatch
+ * inline after persistence; CRM webhook notifications are deliberately picked
+ * up only here so the provider receives a fast acknowledgment with no remote
+ * fetch on its request path.
  */
 export async function GET(req: NextRequest) {
   const deny = validateCronSecret(req);

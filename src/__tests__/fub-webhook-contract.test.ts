@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   buildFubWebhookUrl,
+  fubWebhookEventKey,
   fubPeopleResourcePath,
   fubPeopleResourcePaths,
   fubWebhookSecretFingerprint,
@@ -22,6 +23,15 @@ describe("Follow Up Boss webhook contract", () => {
     expect(first).toMatch(/^[a-f0-9]{64}$/);
     expect(first).not.toContain("secret-one");
     expect(first).not.toBe(second);
+  });
+
+  it("creates a tenant-scoped stable inbox id for exact-delivery dedupe", () => {
+    const body = '{"event":"peopleUpdated","resourceIds":[123]}';
+    const first = fubWebhookEventKey("brokerage-one", body);
+    expect(first).toMatch(/^fub:[a-f0-9]{64}$/);
+    expect(fubWebhookEventKey("brokerage-one", body)).toBe(first);
+    expect(fubWebhookEventKey("brokerage-two", body)).not.toBe(first);
+    expect(fubWebhookEventKey("brokerage-one", `${body} `)).not.toBe(first);
   });
 
   it("verifies the official FUB-Signature over the exact raw body", () => {

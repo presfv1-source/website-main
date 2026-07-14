@@ -10,11 +10,16 @@ const jobsDb = {
 };
 
 const mockProcessInboundSms = vi.fn();
+const mockProcessFubWebhook = vi.fn();
 const mockSendInternalAlert = vi.fn(async () => {});
 const mockCaptureException = vi.fn();
 
 vi.mock("@/lib/pipeline", () => ({
   processInboundSms: (arg: unknown) => mockProcessInboundSms(arg),
+}));
+
+vi.mock("@/lib/integrations/fub-webhook-inbox", () => ({
+  processFubWebhookInboxPayload: (arg: unknown) => mockProcessFubWebhook(arg),
 }));
 
 vi.mock("@/lib/email", () => ({
@@ -142,6 +147,7 @@ import {
 beforeEach(() => {
   jobsDb.rows = [];
   mockProcessInboundSms.mockReset();
+  mockProcessFubWebhook.mockReset();
   mockSendInternalAlert.mockClear();
   mockCaptureException.mockClear();
 });
@@ -180,6 +186,57 @@ describe("runInboundJob", () => {
     expect(row.leadId).toBe("lead-1");
     expect(row.brokerageId).toBe("brok-1");
     expect(mockSendInternalAlert).not.toHaveBeenCalled();
+  });
+
+  it("processes FUB only from the durable worker and preserves tenant scope", async () => {
+    mockProcessFubWebhook.mockResolvedValue({ brokerageId: "brok-fub", processed: 1, results: [] });
+    const payload = {
+      version: 1,
+      brokerageId: "brok-fub",
+      event: "peopleCreated",
+      notification: { resourceIds: [123] },
+      receivedAt: new Date().toISOString(),
+    };
+    const enq = await enqueueInboundJob({
+      channel: "followupboss",
+      messageSid: "fub:event-1",
+      payload,
+      brokerageId: "brok-fub",
+    });
+    if (enq.outcome !== "claimed") throw new Error("expected claim");
+
+    expect(mockProcessFubWebhook).not.toHaveBeenCalled();
+    expect(jobsDb.rows[0].brokerageId).toBe("brok-fub");
+    expect(await runInboundJob(enq.jobId)).toBe("completed");
+    expect(mockProcessFubWebhook).toHaveBeenCalledWith(payload);
+    expect(jobsDb.rows[0].status).toBe("completed");
+  });
+
+  it("retains a failed FUB event for canonical backoff and recovery", async () => {
+    mockProcessFubWebhook.mockRejectedValue(new Error("FUB resource fetch returned 503"));
+    const enq = await enqueueInboundJob({
+      channel: "followupboss",
+      messageSid: "fub:event-retry",
+      payload: {
+        version: 1,
+        brokerageId: "brok-fub",
+        event: "peopleUpdated",
+        notification: { resourceIds: [456] },
+        receivedAt: new Date().toISOString(),
+      },
+      brokerageId: "brok-fub",
+    });
+    if (enq.outcome !== "claimed") throw new Error("expected claim");
+
+    expect(await runInboundJob(enq.jobId)).toBe("failed");
+    expect(jobsDb.rows[0]).toMatchObject({
+      channel: "followupboss",
+      brokerageId: "brok-fub",
+      status: "failed",
+      attempts: 1,
+    });
+    expect(jobsDb.rows[0].nextAttemptAt).toBeInstanceOf(Date);
+    expect(mockSendInternalAlert).toHaveBeenCalledTimes(1);
   });
 
   it("records failure with backoff + alerts + Sentry on the FIRST failure", async () => {

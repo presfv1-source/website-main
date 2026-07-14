@@ -2,12 +2,12 @@ import { NextRequest, NextResponse } from "next/server";
 import { getSession } from "@/lib/auth";
 import { requireSuperAdmin } from "@/lib/guards";
 import {
-  generateReplyAndExtract,
   type BrokerageAiConfig,
   type LlmResult,
 } from "@/lib/llm";
-import { computeLeadScore, shouldTriggerHumanReview } from "@/lib/pipeline/scoring";
 import { deriveProductionDecision } from "@/lib/pipeline/decision";
+import { handleConversationTurn } from "@/lib/conversation-orchestrator";
+import { appendFirstMessageSuffix } from "@/lib/sms/first-message-suffix";
 import type { Lead, Message } from "@/lib/types";
 
 interface QaMessage {
@@ -118,45 +118,56 @@ export async function POST(request: NextRequest) {
   }));
 
   try {
-    const llmResult = await generateReplyAndExtract({
+    // QA Lab must exercise the same deterministic policy, fact merge, hard
+    // gates, state machine, and trace builder as production SMS/voice. The
+    // provider call remains inside runConversationEngine; this is not a
+    // simulator-specific qualification path.
+    const turn = await handleConversationTurn({
+      channel: "sms",
       lead: simulatedLead,
       messages: typedMessages,
       brokerageConfig: aiConfig,
+      sourceEventId: `qa:${typedMessages.at(-1)?.id ?? "turn"}`,
     });
 
-    const updatedKnown = mergeExtractedIntoKnown(knownFields ?? {}, llmResult.extracted);
-    const scoreLead = buildSimulatedLead(leadType, updatedKnown);
-    const score = computeLeadScore(scoreLead);
-
-    const inboundCount = messages.filter((m) => m.role === "lead").length;
-    const humanReviewCheck = shouldTriggerHumanReview(scoreLead, score, inboundCount);
-
-    const decision = deriveProductionDecision(llmResult, score, humanReviewCheck);
+    const updatedKnown = mergeExtractedIntoKnown(knownFields ?? {}, turn.extracted);
+    const decision = deriveProductionDecision(turn.llmResult, turn.score, turn.humanReviewCheck);
+    const hasPriorOutbound = messages.some((message) => message.role === "agent");
+    const disclosureApplied = !hasPriorOutbound && turn.action !== "suppress_ai";
+    const deliveredReplyText = disclosureApplied
+      ? appendFirstMessageSuffix(turn.reply, aiConfig.name ?? "Test Brokerage", null)
+      : turn.reply;
 
     return NextResponse.json({
       success: true,
       data: {
-        replyText: llmResult.replyText,
-        extracted: llmResult.extracted,
-        isQualified: llmResult.isQualified,
-        needsHuman: llmResult.needsHuman,
-        humanReason: llmResult.humanReason,
-        summary: llmResult.summary,
+        replyText: deliveredReplyText,
+        generatedReplyText: turn.reply,
+        disclosureApplied,
+        extracted: turn.extracted,
+        isQualified: turn.llmResult.isQualified,
+        needsHuman: turn.llmResult.needsHuman,
+        humanReason: turn.llmResult.humanReason,
+        summary: turn.llmResult.summary,
+        orchestratorAction: turn.action,
+        orchestratorState: turn.stateTransition.nextState,
+        policyBoundary: turn.policyBoundary?.kind ?? null,
+        traceId: turn.trace.traceId,
         qualificationState: decision.qualificationState,
         pipelineAction: decision.pipelineAction,
         score: {
-          total: score.total,
-          confidence: score.confidence,
-          intentType: score.intentType,
-          components: score.components,
-          hardGatesPassed: score.hardGatesPassed,
-          hardGates: score.hardGates,
-          reasonCodes: score.reasonCodes,
-          missingFields: score.missingFields,
+          total: turn.score.total,
+          confidence: turn.score.confidence,
+          intentType: turn.score.intentType,
+          components: turn.score.components,
+          hardGatesPassed: turn.score.hardGatesPassed,
+          hardGates: turn.score.hardGates,
+          reasonCodes: turn.score.reasonCodes,
+          missingFields: turn.score.missingFields,
         },
         humanReview: {
-          trigger: humanReviewCheck.trigger,
-          reason: humanReviewCheck.reason,
+          trigger: turn.humanReviewCheck.trigger,
+          reason: turn.humanReviewCheck.reason,
         },
         routeResult: decision.routeResult,
         knownFields: updatedKnown,

@@ -98,8 +98,9 @@ export function deriveConversationStateTransition(args: {
   facts: CanonicalLeadFacts;
   action: ConversationOrchestratorAction;
   intent?: string | null;
+  policyTerminal?: boolean;
 }): ConversationStateTransition {
-  const { lead, facts, action, intent } = args;
+  const { lead, facts, action, intent, policyTerminal = false } = args;
   const previousState = normalizeLegacyState(
     typeof lead.metadata?.orchestratorState === "string"
       ? String(lead.metadata.orchestratorState)
@@ -135,6 +136,14 @@ export function deriveConversationStateTransition(args: {
   }
 
   if (action === "policy_boundary") {
+    if (policyTerminal) {
+      return {
+        previousState,
+        nextState: "dead",
+        reason: "Conversation closed by a terminal policy boundary",
+        blockingField: null,
+      };
+    }
     return {
       previousState,
       nextState: facts.hardGatesPassed ? previousState : stateForMissingField(blockingField),

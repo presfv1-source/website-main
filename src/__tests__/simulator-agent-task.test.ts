@@ -399,6 +399,12 @@ describe("QA simulator route — agent_task creation path (integration slice)", 
     expect(body.success).toBe(true);
     expect(body.data.routeResult).toBe("continue_ai");
     expect(body.data.qualificationState).toBe("qualifying");
+    expect(body.data.orchestratorAction).toBe("send_sms");
+    expect(body.data.traceId).toEqual(expect.any(String));
+    expect(body.data.disclosureApplied).toBe(true);
+    expect(body.data.replyText).toMatch(/AI assistant for Test Brokerage/i);
+    expect(body.data.replyText).toMatch(/Reply STOP anytime to opt out/i);
+    expect(body.data.generatedReplyText).not.toMatch(/Reply STOP/i);
   });
 });
 

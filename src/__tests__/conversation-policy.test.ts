@@ -42,6 +42,34 @@ describe("deterministic conversation policy", () => {
     expect(result?.humanReason).toBe("lead_requested_no_more_questions");
   });
 
+  it("does not mistake 'have an agent call me' for existing representation", () => {
+    expect(evaluateConversationPolicy("Actually have an agent call me.")).toBeNull();
+    expect(detectContactPreference("Actually have an agent call me.")).toBe("call");
+  });
+
+  it("classifies unmistakable opt-out language before the model", () => {
+    const result = evaluateConversationPolicy("Please stop texting me.");
+    expect(result?.kind).toBe("opt_out");
+    expect(result?.extracted?.intent).toBe("opt_out");
+    expect(result?.terminal).toBe(true);
+  });
+
+  it("treats no-call plus text-only as a contact preference, not a total opt-out", () => {
+    expect(evaluateConversationPolicy("Don't call me, text only please.")).toBeNull();
+    expect(detectContactPreference("Don't call me, text only please.")).toBe("text_only");
+  });
+
+  it("deterministically hands off an explicit request for a real person", () => {
+    const result = evaluateConversationPolicy("Let me talk to a real person now please.");
+    expect(result?.kind).toBe("request_human");
+    expect(result?.needsHuman).toBe(true);
+    expect(result?.humanReason).toBe("lead_requested_human");
+  });
+
+  it("does not confuse a generic callback request with a request-human-now instruction", () => {
+    expect(evaluateConversationPolicy("Can an agent call me sometime?")).toBeNull();
+  });
+
   it("detects contact preferences and contradictory instructions", () => {
     expect(detectContactPreference("Please text only; do not call.")).toBe("text_only");
     expect(detectContactPreference("Have an agent call me.")).toBe("call");

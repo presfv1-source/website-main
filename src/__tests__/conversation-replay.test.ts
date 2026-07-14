@@ -250,6 +250,7 @@ const goldenCases: GoldenCase[] = [
 
 beforeEach(() => {
   vi.clearAllMocks();
+  mockRunConversationEngine.mockReset();
 });
 
 describe("conversation replay golden scenarios", () => {

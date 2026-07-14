@@ -1,11 +1,13 @@
 import type { LlmExtracted } from "@/lib/llm";
 
 export type ConversationPolicyKind =
+  | "opt_out"
   | "fair_housing_protected_class"
   | "fair_housing_proxy_steering"
   | "legal_process_boundary"
   | "already_represented"
   | "stop_questions"
+  | "request_human"
   | "contact_preference_conflict";
 
 export interface ConversationPolicyBoundary {
@@ -24,10 +26,15 @@ const PROXY_STEERING_RE = /\b(safe(?:st)?|low crime|high crime|good schools?|bes
 
 const NO_CALL_RE = /\b(text only|texts? only|do not call|don't call|dont call|no calls?|no phone calls?|please text)\b/i;
 const CALL_REQUEST_RE = /\b(call me|give me a call|phone me|have (?:an?|the) agent call|agent can call|callback|call back)\b/i;
+const CONVERSATION_OPT_OUT_RE =
+  /^(?:STOP|STOPALL|UNSUBSCRIBE|END|QUIT)$|\bplease\s+stop\b|\bstop\s+(?:texting|messaging|contacting)\s+me\b|\bunsubscribe\s+me\b|\bdo\s?n'?t\s+(?:text|message|contact)\s+me\b|\bdo\s+not\s+(?:text|message|contact)\s+me\b|\b(?:take|remove)\s+me\s+(?:off|from)\s+(?:your|the|this)\s+list\b|\bleave\s+me\s+alone\b/i;
 
 export function detectContactPreference(text: string): "text_only" | "call" | "needs_clarification" | null {
   const noCall = NO_CALL_RE.test(text);
-  const callRequested = CALL_REQUEST_RE.test(text);
+  // "don't call me" contains the positive substring "call me". Remove one
+  // explicit no-call phrase before looking for a separate positive request;
+  // any remaining call request is a genuine same-turn conflict.
+  const callRequested = CALL_REQUEST_RE.test(text.replace(NO_CALL_RE, " "));
   if (noCall && callRequested) return "needs_clarification";
   if (noCall) return "text_only";
   if (callRequested) return "call";
@@ -37,6 +44,22 @@ export function detectContactPreference(text: string): "text_only" | "call" | "n
 export function evaluateConversationPolicy(text: string): ConversationPolicyBoundary | null {
   const input = text.trim();
   if (!input) return null;
+
+  // The carrier webhook owns persistence for exact keywords and natural
+  // messaging opt-outs. Repeating that deterministic subset here keeps QA,
+  // voice/replay, and future channels from asking another question after an
+  // unmistakable opt-out. Call-only refusals intentionally remain contact
+  // preferences so "don't call, text me" does not unsubscribe SMS.
+  if (CONVERSATION_OPT_OUT_RE.test(input)) {
+    return {
+      kind: "opt_out",
+      reply: "Understood. You won't receive further messages.",
+      extracted: { intent: "opt_out" },
+      needsHuman: false,
+      terminal: true,
+      metaUpdates: { contactPreference: "opted_out" },
+    };
+  }
 
   const protectedGroupSteering = PROTECTED_GROUP_RE.test(input) && AREA_CONTEXT_RE.test(input);
   if (protectedGroupSteering) {
@@ -71,11 +94,12 @@ export function evaluateConversationPolicy(text: string): ConversationPolicyBoun
   const explicitlyUnrepresented =
     /\b(?:not|isn't|aren't)\s+(?:currently\s+)?working\s+with\s+(?:an?\s+)?(?:agent|broker|realtor)\b/i.test(input) ||
     /\b(?:do not|don't|dont)\s+have\s+(?:an?\s+)?(?:agent|broker|realtor)\b/i.test(input) ||
-    /\bno\s+(?:agent|broker|realtor)\b/i.test(input) ||
+    /\bno\s+(?:agent|broker|realtor)\b(?!\s+calls?\b)/i.test(input) ||
     /\bnot\s+represented\b/i.test(input);
   const represented =
     /\b(?:already|currently)\s+(?:am\s+|are\s+|is\s+)?(?:working\s+with|represented\s+by)\s+(?:an?\s+)?(?:agent|broker|realtor)\b/i.test(input) ||
-    /\b(?:have|hired|signed\s+with)\s+(?:an?\s+)?(?:agent|broker|realtor)\b/i.test(input) ||
+    /\b(?:hired|signed\s+with)\s+(?:an?\s+)?(?:agent|broker|realtor)\b/i.test(input) ||
+    /\bhave\s+(?:an?\s+)?(?:agent|broker|realtor)\b(?!\s+(?:call|text|contact|reach|give)\b)/i.test(input) ||
     /\bexclusive\s+(?:buyer\s+)?(?:representation\s+)?agreement\b/i.test(input);
   if (!explicitlyUnrepresented && represented) {
     return {
@@ -94,6 +118,25 @@ export function evaluateConversationPolicy(text: string): ConversationPolicyBoun
       reply: "Understood. I'll stop the questions and flag your request for the team so a person can take it from here.",
       needsHuman: true,
       humanReason: "lead_requested_no_more_questions",
+      metaUpdates: { qualificationPausedByLead: true },
+    };
+  }
+
+  // A direct request for a person is an operational instruction, not another
+  // qualification answer. Handle it before the model so prompt variance can
+  // never keep interrogating a lead who explicitly asked for human help.
+  // Keep this separate from a generic "call me" request: callback timing still
+  // belongs to the deterministic commitment flow.
+  if (
+    /\b(?:human|real person|live person|someone from (?:the )?(?:office|team)|actual agent)\b.{0,24}\b(?:now|please|instead|take over|help|talk|speak|text)\b/i.test(input) ||
+    /\b(?:talk|speak|text|connect|transfer)\s+(?:me\s+)?(?:to|with)\s+(?:a\s+)?(?:human|real person|live person|actual agent)\b/i.test(input) ||
+    /\b(?:get|give)\s+me\s+(?:a\s+)?(?:human|real person|live person|actual agent)\b/i.test(input)
+  ) {
+    return {
+      kind: "request_human",
+      reply: "Understood. I'll flag this for the team so a person can take it from here.",
+      needsHuman: true,
+      humanReason: "lead_requested_human",
       metaUpdates: { qualificationPausedByLead: true },
     };
   }

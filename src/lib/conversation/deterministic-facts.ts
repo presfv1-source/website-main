@@ -62,11 +62,12 @@ export function extractDeterministicLeadFacts(text: string): LlmExtracted {
   const explicitlyUnrepresented =
     /\b(?:not|isn't|aren't)\s+(?:currently\s+)?working\s+with\s+(?:an?\s+)?(?:agent|broker|realtor)\b/i.test(input) ||
     /\b(?:do not|don't|dont)\s+have\s+(?:an?\s+)?(?:agent|broker|realtor)\b/i.test(input) ||
-    /\bno\s+(?:agent|broker|realtor)\b/i.test(input) ||
+    /\bno\s+(?:agent|broker|realtor)\b(?!\s+calls?\b)/i.test(input) ||
     /\bnot\s+represented\b/i.test(input);
   const explicitlyRepresented =
     /\b(?:already|currently)\s+(?:am\s+|are\s+|is\s+)?(?:working\s+with|represented\s+by)\s+(?:an?\s+)?(?:agent|broker|realtor)\b/i.test(input) ||
-    /\b(?:have|hired|signed\s+with)\s+(?:an?\s+)?(?:agent|broker|realtor)\b/i.test(input) ||
+    /\b(?:hired|signed\s+with)\s+(?:an?\s+)?(?:agent|broker|realtor)\b/i.test(input) ||
+    /\bhave\s+(?:an?\s+)?(?:agent|broker|realtor)\b(?!\s+(?:call|text|contact|reach|give)\b)/i.test(input) ||
     /\bexclusive\s+(?:buyer\s+)?(?:representation\s+)?agreement\b/i.test(input);
   if (explicitlyUnrepresented) facts.has_agent = "no";
   else if (explicitlyRepresented) facts.has_agent = "yes";

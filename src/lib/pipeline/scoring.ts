@@ -203,7 +203,10 @@ export function computeLeadScore(lead: Lead & { metadata?: Record<string, unknow
     else if (agentStatus === "unsure") { components.representationModifier = -3; }
     else if (agentStatus === "not-represented") { reasonCodes.push("Not represented"); }
 
-    hardGates.intentConfirmed = intentType === "buyer" || intentType === "both" || intentType === "investor";
+    // The qualification prompt explicitly routes renters through the buyer
+    // path. Keep the deterministic gate aligned so a fully answered renter is
+    // not trapped in qualifying forever solely because the label is "renter".
+    hardGates.intentConfirmed = intentType === "buyer" || intentType === "both" || intentType === "investor" || intentType === "renter";
     hardGates.locationCaptured = hasLocation;
     hardGates.timelineCaptured = hasTimeline;
     hardGates.budgetCaptured = hasBudget;

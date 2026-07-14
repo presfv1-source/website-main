@@ -181,6 +181,34 @@ describe("ConversationOrchestrator", () => {
     expect(turn.action).not.toBe("commit_callback");
   });
 
+  it("closes a represented lead in the replay state just like production", async () => {
+    const turn = await handleConversationTurn({
+      channel: "sms",
+      lead: baseLead,
+      messages: [{
+        ...baseMessages[0],
+        body: "I already have a realtor and signed an exclusive agreement.",
+      }],
+    });
+
+    expect(mockRunConversationEngine).not.toHaveBeenCalled();
+    expect(turn.policyBoundary?.kind).toBe("already_represented");
+    expect(turn.stateTransition.nextState).toBe("dead");
+  });
+
+  it("hands an explicit request-human-now turn to a person before calling the model", async () => {
+    const turn = await handleConversationTurn({
+      channel: "sms",
+      lead: baseLead,
+      messages: [{ ...baseMessages[0], body: "Please connect me to a real person now." }],
+    });
+
+    expect(mockRunConversationEngine).not.toHaveBeenCalled();
+    expect(turn.action).toBe("handoff_to_human");
+    expect(turn.policyBoundary?.kind).toBe("request_human");
+    expect(turn.stateTransition.nextState).toBe("handoff.human");
+  });
+
   it("does not treat requested-call language as a committed callback", async () => {
     mockRunConversationEngine.mockResolvedValueOnce(engineOutput({
       reply: "An agent can call you Tuesday at 2.",

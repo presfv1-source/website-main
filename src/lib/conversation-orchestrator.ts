@@ -293,6 +293,7 @@ export async function handleConversationTurn(input: ConversationOrchestratorInpu
 
   const urgentHandoff =
     policyBoundary?.kind === "stop_questions" ||
+    policyBoundary?.kind === "request_human" ||
     llmResult.humanReason === "requested_text_follow_up" ||
     isUrgentHandoff(llmResult, score);
   const earlyCommitmentBlocked = shouldBlockEarlyCommitment(llmResult, score.hardGatesPassed);
@@ -333,6 +334,7 @@ export async function handleConversationTurn(input: ConversationOrchestratorInpu
     facts,
     action,
     intent: llmResult.extracted.intent,
+    policyTerminal: policyBoundary?.terminal === true,
   });
   const trace = buildConversationTrace({
     leadId: input.lead.id,

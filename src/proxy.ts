@@ -12,7 +12,7 @@ import {
 // Also set redirect URLs in Clerk Dashboard → Settings → Paths
 
 const isProtectedRoute = createRouteMatcher(["/app(.*)"]);
-// Entry point for the FUB embedded iframe. JWT verification happens in the
+// Entry point for the FUB embedded iframe. Context HMAC verification happens in the
 // route handler itself, so we bypass Clerk auth here.
 const isFubEmbeddedEntry = createRouteMatcher(["/app/embedded/fub(.*)"]);
 
@@ -40,21 +40,21 @@ const clerkGuard = clerkMiddleware(
 
     if (!isProtectedRoute(req)) return passthrough;
 
-    // The FUB embedded entry route verifies its own signed context JWT.
+    // The FUB embedded entry route verifies its own base64 context + HMAC signature.
     if (isFubEmbeddedEntry(req)) return passthrough;
 
     const pathnameForFub = req.nextUrl.pathname;
 
-    // FUB launches the embedded app via the dashboard URL with a signed
-    // `context` query param. Forward those loads to the entry route so the
-    // JWT gets verified before anything else runs.
+    // FUB launches the embedded app via the dashboard URL with `context` and
+    // `signature` query params. Forward those loads to the entry route so the
+    // HMAC gets verified before anything else runs.
     //
     // Always rewrite when `context` is present — even if a previous embedded
     // cookie exists. Otherwise a stale cookie for brokerage A could let an
     // operator from brokerage B see A's dashboard data.
     if (
       pathnameForFub === "/app/dashboard" &&
-      req.nextUrl.searchParams.has("context")
+      (req.nextUrl.searchParams.has("context") || req.nextUrl.searchParams.has("signature"))
     ) {
       const rewritten = req.nextUrl.clone();
       rewritten.pathname = "/app/embedded/fub";

@@ -13,6 +13,7 @@ import {
 } from "./db/queries";
 import {
   getFubEmbeddedCookieName,
+  findAuthorizedFubEmbeddedUser,
   verifyFubEmbeddedCookie,
   isFubEmbeddedAllowedPath,
 } from "./integrations/fub-embedded";
@@ -100,15 +101,12 @@ async function syncRoleToClerk(userId: string, email: string): Promise<{
 }
 
 /**
- * Build a synthetic, low-privilege session when the request arrives inside
+ * Build a synthetic, role-bound session when the request arrives inside
  * the Follow Up Boss iframe carrying a valid signed FUB embedded cookie.
  *
- * Critically, this session does NOT impersonate any LeadHandler user. It
- * carries the brokerage id (so dashboard queries scope correctly) and the
- * verified FUB user id (for audit/traceability), but no `dbUserId`, no
- * `email`, and only the broker-tier role — never owner. The middleware
- * pairs with this by only allowing the cookie on the dashboard, not on
- * agent management, billing, settings, etc.
+ * The verified FUB identity must map to an active LeadHandler user on every
+ * request. That local user's real role and id determine authorization; an
+ * unmapped or disabled FUB operator gets no session at all.
  *
  * Returns null when no valid FUB cookie is present.
  */
@@ -118,18 +116,23 @@ async function getFubEmbeddedSession(): Promise<Session | null> {
   const verified = verifyFubEmbeddedCookie(raw);
   if (!verified) return null;
 
-  const brokerage = await getBrokerageById(verified.brokerageId);
-  if (!brokerage) return null;
+  const [brokerage, embeddedUser] = await Promise.all([
+    getBrokerageById(verified.brokerageId),
+    findAuthorizedFubEmbeddedUser(verified.brokerageId, verified.fubUserId),
+  ]);
+  if (!brokerage || !embeddedUser) return null;
+
+  const role = embeddedUser.role;
 
   return {
     userId: `fub-embedded:${brokerage.id}:${verified.fubUserId}`,
-    role: "broker",
-    effectiveRole: "broker",
-    name: brokerage.name ?? undefined,
-    email: undefined,
+    role,
+    effectiveRole: role,
+    name: embeddedUser.name ?? undefined,
+    email: embeddedUser.email,
     isDemo: false,
-    agentId: undefined,
-    dbUserId: undefined,
+    agentId: role === "agent" ? embeddedUser.id : undefined,
+    dbUserId: embeddedUser.id,
     brokerageId: brokerage.id,
     platformRole: null,
     subscriptionStatus: brokerage.subscriptionStatus ?? undefined,

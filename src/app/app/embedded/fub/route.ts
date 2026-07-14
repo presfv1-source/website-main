@@ -3,6 +3,7 @@ import {
   verifyFubEmbeddedContext,
   extractFubAccountId,
   extractFubUserId,
+  findAuthorizedFubEmbeddedUser,
   findBrokerageByFubAccountId,
   signFubEmbeddedCookie,
   getFubEmbeddedCookieName,
@@ -51,30 +52,45 @@ function htmlResponse(status: number, body: string): NextResponse {
   return res;
 }
 
-async function readContextFromRequest(request: NextRequest): Promise<string | null> {
-  const fromQuery = request.nextUrl.searchParams.get("context");
-  if (fromQuery) return fromQuery;
+interface EmbeddedRequestParams {
+  context: string | null;
+  signature: string | null;
+}
+
+async function readEmbeddedParams(request: NextRequest): Promise<EmbeddedRequestParams> {
+  const queryContext = request.nextUrl.searchParams.get("context");
+  const querySignature = request.nextUrl.searchParams.get("signature");
+  if (queryContext || querySignature) {
+    return { context: queryContext, signature: querySignature };
+  }
   const ct = request.headers.get("content-type") || "";
   if (request.method === "POST") {
     try {
       if (ct.includes("application/json")) {
-        const body = (await request.json()) as { context?: string };
-        if (typeof body?.context === "string") return body.context;
+        const body = (await request.json()) as { context?: unknown; signature?: unknown };
+        return {
+          context: typeof body?.context === "string" ? body.context : null,
+          signature: typeof body?.signature === "string" ? body.signature : null,
+        };
       } else if (ct.includes("application/x-www-form-urlencoded") || ct.includes("multipart/form-data")) {
         const form = await request.formData();
-        const v = form.get("context");
-        if (typeof v === "string") return v;
+        const context = form.get("context");
+        const signature = form.get("signature");
+        return {
+          context: typeof context === "string" ? context : null,
+          signature: typeof signature === "string" ? signature : null,
+        };
       }
     } catch {
-      return null;
+      return { context: null, signature: null };
     }
   }
-  return null;
+  return { context: null, signature: null };
 }
 
 async function handle(request: NextRequest): Promise<NextResponse> {
-  const token = await readContextFromRequest(request);
-  const verified = verifyFubEmbeddedContext(token);
+  const params = await readEmbeddedParams(request);
+  const verified = verifyFubEmbeddedContext(params.context, params.signature);
 
   if (!verified.ok) {
     if (verified.reason === "not_configured") {
@@ -135,6 +151,17 @@ async function handle(request: NextRequest): Promise<NextResponse> {
         "Connect Follow Up Boss in LeadHandler first",
         "We couldn't find a LeadHandler brokerage connected to this Follow Up Boss account. Sign in to LeadHandler and connect Follow Up Boss under Settings → Integrations, then reload this tab.",
         "/login",
+      ),
+    );
+  }
+
+  const embeddedUser = await findAuthorizedFubEmbeddedUser(match.brokerageId, fubUserId);
+  if (!embeddedUser) {
+    return htmlResponse(
+      403,
+      errorHtml(
+        "User access not connected",
+        "Your Follow Up Boss user is not mapped to an active LeadHandler team member for this brokerage. Ask the broker to sync the Follow Up Boss team roster, then reload this panel.",
       ),
     );
   }

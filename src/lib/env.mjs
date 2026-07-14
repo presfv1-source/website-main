@@ -66,8 +66,8 @@ const serverSchema = z.object({
   FUB_REDIRECT_URI: z.string().default(""),
   /**
    * Follow Up Boss embedded app secret key. Issued per embedded app
-   * (FUB → My Apps → Edit → Secret Key) and used to verify the HS256
-   * JWT context FUB signs and sends when loading the embedded iframe.
+   * (FUB → My Apps → Edit → Secret Key) and used to verify the hex
+   * HMAC-SHA256 signature over FUB's base64 context query parameter.
    */
   FUB_EMBEDDED_APP_SECRET: z.string().default(""),
   /** Resend inbound webhook signing secret (Svix/Standard Webhooks whsec_ value). */

@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
-import { getSession } from "@/lib/auth";
+import { getDemoEnabled, getSession } from "@/lib/auth";
+import { getDemoLeadById, getDemoMessages } from "@/lib/demo/data";
 import { getLeadWithMessages, matchPlaybookForLead } from "@/lib/db/queries";
 import { getEntitlements, stripProFieldsFromLead } from "@/lib/entitlements";
 import { requireAgentLeadAccess } from "@/lib/guards";
@@ -23,6 +24,42 @@ export async function GET(
     }
 
     const { id } = await params;
+    if (await getDemoEnabled(session)) {
+      const demoLead = getDemoLeadById(id);
+      if (!demoLead) {
+        return NextResponse.json({ success: false, error: "Lead not found" }, { status: 404 });
+      }
+      const demoMessages = getDemoMessages(id);
+      const canonicalState = getCanonicalLeadState(demoLead);
+      return NextResponse.json({
+        success: true,
+        data: {
+          lead: demoLead,
+          messages: demoMessages,
+          tasks: [],
+          agent_task: null,
+          events: [],
+          canonicalState,
+          ownershipState: demoLead.ownershipState ?? "ai_owned",
+          conversationState: demoLead.conversationState ?? "active",
+          nbaAction: demoLead.nbaAction ?? null,
+          nbaReason: demoLead.nbaReason ?? null,
+          riskLevel: demoLead.riskLevel ?? null,
+          qualificationPct: demoLead.qualificationPct ?? null,
+          missingFields: demoLead.missingFields ?? [],
+          blockers: [],
+          scoreBreakdown: computeLeadScore(demoLead),
+          handoffPacket: null,
+          meta: {
+            messageCount: demoMessages.length,
+            taskCount: 0,
+            activeTaskCount: 0,
+            hasPendingTask: false,
+          },
+          brokerage: { messagingPaused: false, smsConfigured: true },
+        },
+      });
+    }
     const leadWithMessages = await getLeadWithMessages(id);
     if (!leadWithMessages) {
       return NextResponse.json({ success: false, error: "Lead not found" }, { status: 404 });

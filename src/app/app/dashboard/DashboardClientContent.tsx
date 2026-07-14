@@ -14,11 +14,10 @@ import {
   UserCheck,
 } from "lucide-react";
 import { AgentDashboard } from "@/components/app/AgentDashboard";
-import { LeadDrawer } from "@/components/app/LeadDrawer";
 import { TriggerAiActionModal } from "@/components/app/TriggerAiActionModal";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useLivePoll } from "@/hooks/useLivePoll";
-import { useOpenLead, type OpenLeadOptions } from "@/lib/ui/lead-route";
+import { useOpenLead } from "@/lib/ui/lead-route";
 import { humanizeCommitmentDetail, humanizeText } from "@/lib/humanize-status";
 import { cn } from "@/lib/utils";
 import type {
@@ -109,10 +108,6 @@ function BrokerDashboard({
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(false);
   const [aiModalLeadId, setAiModalLeadId] = useState<string | null>(null);
-  const [drawerLead, setDrawerLead] = useState<{
-    id: string;
-    focusAssign: boolean;
-  } | null>(null);
   const activeRequestRef = useRef<AbortController | null>(null);
 
   const fetchData = useCallback(async () => {
@@ -144,11 +139,7 @@ function BrokerDashboard({
   }, [fetchData]);
   useLivePoll(fetchData, 4000);
 
-  const openLeadInDrawer = useCallback((leadId: string, opts?: OpenLeadOptions) => {
-    setDrawerLead({ id: leadId, focusAssign: !!opts?.focusAssign });
-  }, []);
-
-  const openLead = useOpenLead(openLeadInDrawer);
+  const openLead = useOpenLead();
 
   if (loading) {
     return <CommandCenterSkeleton />;
@@ -309,15 +300,6 @@ function BrokerDashboard({
         />
       )}
 
-      <LeadDrawer
-        leadId={drawerLead?.id ?? null}
-        open={!!drawerLead}
-        focusAssign={drawerLead?.focusAssign ?? false}
-        onClose={() => {
-          setDrawerLead(null);
-          fetchData();
-        }}
-      />
     </>
   );
 }

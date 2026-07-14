@@ -3,7 +3,7 @@
 import { useState, useEffect, useCallback } from "react";
 import {
   Send, X, CalendarCheck, ArrowRight, Sparkles, Check, Circle,
-  UserCheck, Users, ChevronDown, ChevronUp, Loader2, Phone,
+  Users, ChevronDown, ChevronUp, Loader2, Phone,
   RotateCcw, CheckSquare, Bot, AlertTriangle, PhoneCall, DollarSign,
 } from "lucide-react";
 import { TriggerAiActionModal } from "@/components/app/TriggerAiActionModal";
@@ -450,7 +450,7 @@ export function LeadDetailPanel({ lead, onClose, isOwner, role = "agent", callba
                       size="sm"
                       variant="outline"
                       className="text-xs h-8 gap-1.5 justify-start"
-                      onClick={() => window.open(`/app/leads?id=${lead.id}`, "_self")}
+                      onClick={() => window.open(`/app/leads/${lead.id}`, "_self")}
                     >
                       <Users className="h-3.5 w-3.5" />
                       Assign / Reassign
@@ -459,7 +459,7 @@ export function LeadDetailPanel({ lead, onClose, isOwner, role = "agent", callba
                       size="sm"
                       variant="outline"
                       className="text-xs h-8 gap-1.5 justify-start"
-                      onClick={() => window.open(`/app/leads?id=${lead.id}&action=escalate`, "_self")}
+                      onClick={() => window.open(`/app/leads/${lead.id}?action=escalate`, "_self")}
                     >
                       <AlertTriangle className="h-3.5 w-3.5 text-amber-500" />
                       Escalate
@@ -476,7 +476,7 @@ export function LeadDetailPanel({ lead, onClose, isOwner, role = "agent", callba
                     <Button
                       size="sm"
                       className="text-xs h-8 gap-1.5 justify-start bg-[#111] hover:bg-[#222] text-white"
-                      onClick={() => window.open(`/app/leads?id=${lead.id}`, "_self")}
+                      onClick={() => window.open(`/app/leads/${lead.id}`, "_self")}
                     >
                       <ArrowRight className="h-3.5 w-3.5" />
                       Full View
@@ -572,7 +572,7 @@ export function LeadDetailPanel({ lead, onClose, isOwner, role = "agent", callba
                       size="sm"
                       variant="outline"
                       className="text-xs h-8 gap-1.5 justify-start"
-                      onClick={() => window.open(`/app/leads?id=${lead.id}`, "_self")}
+                      onClick={() => window.open(`/app/leads/${lead.id}`, "_self")}
                     >
                       <ArrowRight className="h-3.5 w-3.5" />
                       Full View

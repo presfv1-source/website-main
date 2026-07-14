@@ -5,7 +5,6 @@ import Link from "next/link";
 import { PageHeader } from "@/components/app/PageHeader";
 import { StatCard } from "@/components/app/StatCard";
 import { GlowCard } from "@/components/app/GlowCard";
-import { LeadDrawer } from "@/components/app/LeadDrawer";
 import { Skeleton } from "@/components/ui/skeleton";
 import {
   Users,
@@ -13,7 +12,6 @@ import {
   Clock,
   CheckCircle2,
   TrendingUp,
-  Inbox,
   Zap,
   MessageSquare,
   CalendarCheck,
@@ -31,6 +29,7 @@ import { cn } from "@/lib/utils";
 import { LeadStatusBadge } from "@/components/app/Badge";
 import { toast } from "sonner";
 import { useLivePoll } from "@/hooks/useLivePoll";
+import { useOpenLead } from "@/lib/ui/lead-route";
 
 interface AgentDashboardProps {
   firstName: string;
@@ -155,11 +154,10 @@ const OUTCOME_OPTIONS = [
 type OutcomeValue = typeof OUTCOME_OPTIONS[number]["value"];
 
 export function AgentDashboard({ firstName }: AgentDashboardProps) {
+  const openLead = useOpenLead();
   const [data, setData] = useState<AgentData | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(false);
-  const [drawerLeadId, setDrawerLeadId] = useState<string | null>(null);
-  const [drawerOpen, setDrawerOpen] = useState(false);
 
   const fetchData = useCallback(async () => {
     try {
@@ -181,8 +179,7 @@ export function AgentDashboard({ firstName }: AgentDashboardProps) {
   useLivePoll(fetchData, 4000);
 
   function openDrawer(leadId: string) {
-    setDrawerLeadId(leadId);
-    setDrawerOpen(true);
+    openLead(leadId);
   }
 
   if (loading) {
@@ -378,15 +375,6 @@ export function AgentDashboard({ firstName }: AgentDashboardProps) {
         )}
       </motion.div>
 
-      <LeadDrawer
-        leadId={drawerLeadId}
-        open={drawerOpen}
-        onClose={() => {
-          setDrawerOpen(false);
-          setDrawerLeadId(null);
-          fetchData();
-        }}
-      />
     </>
   );
 }

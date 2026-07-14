@@ -4,11 +4,9 @@ import { useState, useEffect, useCallback, useRef, useMemo } from "react";
 import {
   Send, X, CheckCircle2, AlertTriangle, AlertCircle, Clock, Check, Circle,
   ThumbsUp, ThumbsDown, Sparkles, Loader2, CalendarCheck,
-  Activity, Phone, MessageSquare, User, Users,
-  ChevronDown, ChevronUp, ChevronRight, MoreHorizontal,
-  XCircle, Pencil, RotateCcw, Search, UserPlus, ExternalLink,
+  Activity, Phone, MessageSquare, User, MoreHorizontal,
+  XCircle, Pencil, RotateCcw, Search,
 } from "lucide-react";
-import Link from "next/link";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
@@ -37,7 +35,6 @@ import {
   SelectContent,
   SelectItem,
   SelectTrigger,
-  SelectValue,
 } from "@/components/ui/select";
 import {
   Dialog,
@@ -81,6 +78,11 @@ import { triggerAiFollowUp } from "@/lib/leads/ai-follow-up-client";
 import { RescheduleDialog } from "@/components/app/RescheduleDialog";
 import { formatSource } from "@/lib/sms/formatters";
 import { buildLeadOperatingState } from "@/lib/leads/operating-state";
+import {
+  leadWorkspaceErrorForStatus,
+  resolveCrmLinkState,
+  type LeadWorkspaceLoadError,
+} from "@/lib/ui/lead-workspace";
 
 interface AgentTask {
   id: string;
@@ -104,6 +106,7 @@ interface LeadDrawerProps {
   onClose: () => void;
   callbackSlaMins?: number;
   focusAssign?: boolean;
+  initialTab?: "overview" | "messages";
 }
 
 
@@ -111,51 +114,6 @@ interface LeadDrawerProps {
 // lib/ui/labels.ts (UI audit 2026-06-11). The drawer, the lead detail
 // page, and owner tools all offer the same statuses with the same words.
 const STATUS_OPTIONS = STATUS_SELECT_OPTIONS;
-
-// Canonical-state pill config — Task #93. Renders only for states that
-// materially differ from the legacy `status` badge (the high-signal ones the
-// broker actually needs to react to). Lower-priority states return null and
-// no pill is rendered.
-const CANONICAL_BADGE_CONFIG: Partial<
-  Record<LeadCanonicalState, { label: string; className: string; title: string; icon: React.ReactNode }>
-> = {
-  AWAITING_COMMITMENT: {
-    label: "Awaiting commitment",
-    className: "border-amber-200 bg-amber-50 text-amber-700",
-    title: "Lead has been offered slots and the AI is waiting for them to choose one",
-    icon: <Clock className="h-3 w-3 mr-1" />,
-  },
-  COMMITTED_UNASSIGNED: {
-    label: "Committed · unassigned",
-    className: "border-rose-200 bg-rose-50 text-rose-700",
-    title: "Lead committed to a slot but has no agent yet — broker action required",
-    icon: <Clock className="h-3 w-3 mr-1" />,
-  },
-  COMMITTED_ASSIGNED: {
-    label: "Next Step Scheduled",
-    className: "border-emerald-200 bg-emerald-50 text-emerald-700",
-    title: "Lead committed to a slot and is assigned to an agent",
-    icon: <Check className="h-3 w-3 mr-1" />,
-  },
-  AGENT_WORKING: {
-    label: "Agent working",
-    className: "border-blue-200 bg-blue-50 text-blue-700",
-    title: "Agent has accepted the lead and is actively engaging",
-    icon: <Check className="h-3 w-3 mr-1" />,
-  },
-  HUMAN_REVIEW: {
-    label: "Human review",
-    className: "border-orange-200 bg-orange-50 text-orange-700",
-    title: "AI flagged this lead for human review",
-    icon: <Clock className="h-3 w-3 mr-1" />,
-  },
-  OPTED_OUT: {
-    label: "Opted out",
-    className: "border-zinc-200 bg-zinc-50 text-zinc-600",
-    title: "Lead has opted out of further communication",
-    icon: <X className="h-3 w-3 mr-1" />,
-  },
-};
 
 const NEEDS_ACTION_REASONS: { value: string; label: string }[] = [
   { value: "no_response", label: "No response" },
@@ -303,17 +261,6 @@ function deriveNbaDisplay(action: NbaAction | null | undefined, reason: string |
   }
 }
 
-const FIELD_PREFILLS: Record<string, string> = {
-  budget: "What's your budget range for this purchase?",
-  timeline: "What's your timeline — are you looking to buy/sell within the next 3, 6, or 12 months?",
-  motivation: "What's motivating your move right now?",
-  location: "Which areas or neighborhoods are you most interested in?",
-  financing: "Have you been pre-approved for financing, or are you paying cash?",
-  property: "What type of property are you looking for?",
-  "price expectation": "What price range are you expecting for your property?",
-};
-
-
 function qualificationPath(scoreBreakdown: ScoreBreakdown | null, meta: Record<string, unknown>): {
   steps: string[];
   currentStep: number;
@@ -340,13 +287,21 @@ function qualificationPath(scoreBreakdown: ScoreBreakdown | null, meta: Record<s
   return { steps, currentStep: 0 };
 }
 
-export function LeadDrawer({ leadId, open, onClose, callbackSlaMins = 30, focusAssign = false }: LeadDrawerProps) {
+export function LeadDrawer({
+  leadId,
+  open,
+  onClose,
+  callbackSlaMins = 30,
+  focusAssign = false,
+  initialTab = "overview",
+}: LeadDrawerProps) {
   const [lead, setLead] = useState<Lead | null>(null);
   const [messages, setMessages] = useState<Message[]>([]);
   const [tasks, setTasks] = useState<AgentTask[]>([]);
   const [handoffPacket, setHandoffPacket] = useState<HandoffPacket | null>(null);
   const [leadEvents, setLeadEvents] = useState<LeadEventRow[]>([]);
   const [loading, setLoading] = useState(false);
+  const [loadError, setLoadError] = useState<LeadWorkspaceLoadError | null>(null);
   const [body, setBody] = useState("");
   const [sending, setSending] = useState(false);
   const [agents, setAgents] = useState<{ id: string; name: string }[]>([]);
@@ -389,7 +344,7 @@ export function LeadDrawer({ leadId, open, onClose, callbackSlaMins = 30, focusA
     try {
       const res = await fetch(`/api/v2/leads/${id}/state`, { credentials: "include" });
       const data = await res.json();
-      if (data.success && data.data) {
+      if (res.ok && data.success && data.data) {
         const enrichedLead = {
           ...data.data.lead,
           ownershipState: data.data.ownershipState ?? data.data.lead?.ownershipState,
@@ -402,9 +357,16 @@ export function LeadDrawer({ leadId, open, onClose, callbackSlaMins = 30, focusA
         setTasks(data.data.tasks as AgentTask[]);
         setHandoffPacket((data.data.handoffPacket ?? null) as HandoffPacket | null);
         setLeadEvents((data.data.events ?? []) as LeadEventRow[]);
+        setLoadError(null);
+        return true;
       }
+      setLead(null);
+      setLoadError(leadWorkspaceErrorForStatus(res.status));
+      return false;
     } catch {
       setLead(null);
+      setLoadError(leadWorkspaceErrorForStatus("network"));
+      return false;
     }
   }, []);
 
@@ -441,7 +403,8 @@ export function LeadDrawer({ leadId, open, onClose, callbackSlaMins = 30, focusA
       setMessages([]);
       setTasks([]);
       setHandoffPacket(null);
-      setActiveTab("overview");
+      setLoadError(null);
+      setActiveTab(initialTab);
       setEditingName(false);
       setNameDraft("");
       setSavingName(false);
@@ -450,7 +413,7 @@ export function LeadDrawer({ leadId, open, onClose, callbackSlaMins = 30, focusA
         fetchAgents(),
       ]).finally(() => setLoading(false));
     }
-  }, [open, leadId, fetchState, fetchAgents]);
+  }, [open, leadId, fetchState, fetchAgents, initialTab]);
 
   // Honor "focus assign" intent from callers (e.g. Exception Inbox "Assign"
   // CTA). Auto-open the assign picker once the drawer mounts for this lead.
@@ -620,24 +583,6 @@ export function LeadDrawer({ leadId, open, onClose, callbackSlaMins = 30, focusA
     toast.success("Lead marked as dead");
   }
 
-  async function handleReturnToAi() {
-    if (!leadId) return;
-    try {
-      const res = await fetch(`/api/v2/leads/${leadId}/return-to-ai`, {
-        method: "POST",
-        credentials: "include",
-      });
-      if (res.ok) {
-        toast.success("Lead returned to AI");
-        fetchState(leadId);
-      } else {
-        toast.error("Failed to return to AI");
-      }
-    } catch {
-      toast.error("Failed to return to AI");
-    }
-  }
-
   /**
    * Trigger the real AI follow-up action (Task #170). Picks the right kind
    * of message server-side based on the lead's canonical state, surfaces a
@@ -741,29 +686,6 @@ export function LeadDrawer({ leadId, open, onClose, callbackSlaMins = 30, focusA
 
   const qualPath = useMemo(() => qualificationPath(scoreBreakdown, leadMeta), [scoreBreakdown, leadMeta]);
 
-
-  function handlePrimaryAction() {
-    if (!nbaDisplay || !leadId) return;
-    switch (nbaDisplay.primaryAction) {
-      case "re_engage_ai":
-        handleReturnToAi();
-        break;
-      case "mark_dead":
-        handleMarkDead();
-        break;
-      case "qualify":
-        handleMarkQualified();
-        break;
-      case "call":
-        if (lead?.phone) window.open(`tel:${lead.phone}`, "_self");
-        break;
-      case "escalate":
-        handleNeedsAttention();
-        break;
-      default:
-        break;
-    }
-  }
 
   // Canonical state — single source of truth for "where is this lead right now?"
   // (Task #93). The legacy `status` select above remains as the broker's manual
@@ -914,6 +836,14 @@ export function LeadDrawer({ leadId, open, onClose, callbackSlaMins = 30, focusA
       ? "Messaging is paused because this lead is closed. Reopen the lead before sending another message."
       : null;
 
+  const retryLoad = useCallback(async () => {
+    if (!leadId) return;
+    setLoading(true);
+    setLoadError(null);
+    await Promise.all([fetchState(leadId), fetchAgents()]);
+    setLoading(false);
+  }, [fetchAgents, fetchState, leadId]);
+
   return (
     <Sheet open={open} onOpenChange={(v) => !v && onClose()}>
       <SheetContent
@@ -925,12 +855,64 @@ export function LeadDrawer({ leadId, open, onClose, callbackSlaMins = 30, focusA
         // is what was rendering the drawer "blank").
         className="w-full sm:max-w-lg md:max-w-xl lg:max-w-[640px] h-dvh max-h-dvh p-0 flex flex-col gap-0 overflow-hidden"
       >
-        {loading || !lead ? (
-          <div className="flex-1 flex items-center justify-center">
-            <div className="animate-pulse space-y-4 w-full px-6">
+        {loading ? (
+          <div className="relative flex flex-1 items-center justify-center" role="status" aria-live="polite">
+            <SheetHeader className="sr-only">
+              <SheetTitle>Loading lead workspace</SheetTitle>
+              <SheetDescription>Lead details are loading.</SheetDescription>
+            </SheetHeader>
+            <Button
+              variant="ghost"
+              size="icon"
+              className="absolute left-3 top-3 h-11 w-11 min-h-tap min-w-tap"
+              onClick={onClose}
+              aria-label="Close lead workspace"
+            >
+              <X className="h-4 w-4" />
+            </Button>
+            <div className="animate-pulse space-y-4 w-full px-6" aria-hidden="true">
               <div className="h-6 bg-muted rounded w-1/2" />
               <div className="h-4 bg-muted rounded w-1/3" />
               <div className="h-32 bg-muted rounded" />
+            </div>
+          </div>
+        ) : loadError || !lead ? (
+          <div className="relative flex flex-1 items-center justify-center px-6" role="alert">
+            <SheetHeader className="sr-only">
+              <SheetTitle>{loadError?.title ?? "Lead details are unavailable"}</SheetTitle>
+              <SheetDescription>
+                {loadError?.description ?? "Close the workspace and try again."}
+              </SheetDescription>
+            </SheetHeader>
+            <Button
+              variant="ghost"
+              size="icon"
+              className="absolute left-3 top-3 h-11 w-11 min-h-tap min-w-tap"
+              onClick={onClose}
+              aria-label="Close lead workspace"
+            >
+              <X className="h-4 w-4" />
+            </Button>
+            <div className="w-full max-w-sm text-center">
+              <div className="mx-auto flex h-11 w-11 items-center justify-center rounded-xl bg-amber-50 text-amber-700">
+                <AlertTriangle className="h-5 w-5" aria-hidden="true" />
+              </div>
+              <h2 className="mt-4 text-base font-semibold text-slate-950">
+                {loadError?.title ?? "Lead details are unavailable"}
+              </h2>
+              <p className="mt-1 text-sm leading-relaxed text-slate-600">
+                {loadError?.description ?? "Close the workspace and try again."}
+              </p>
+              <div className="mt-5 flex flex-col justify-center gap-2 sm:flex-row">
+                {loadError?.canRetry && (
+                  <Button onClick={retryLoad} className="min-h-11 rounded-xl">
+                    Try again
+                  </Button>
+                )}
+                <Button variant="outline" onClick={onClose} className="min-h-11 rounded-xl">
+                  Back to lead queue
+                </Button>
+              </div>
             </div>
           </div>
         ) : (
@@ -1058,20 +1040,6 @@ export function LeadDrawer({ leadId, open, onClose, callbackSlaMins = 30, focusA
                     )}
                   </SheetDescription>
                 </div>
-                {/* "Open full page" — promotes the drawer view into a
-                    shareable / bookmarkable URL. Lives next to the
-                    status pill so it's reachable without scrolling and
-                    is consistent on every drawer surface. */}
-                {leadId && (
-                  <Link
-                    href={`/app/leads/${leadId}`}
-                    className="hidden sm:inline-flex items-center gap-1 text-[11px] text-muted-foreground hover:text-blue-700 transition-colors shrink-0"
-                    title="Open this lead on its own page"
-                  >
-                    <ExternalLink className="h-3 w-3" />
-                    Open full page
-                  </Link>
-                )}
                 {/* One consolidated status pill — new V2 vocabulary
                     (New / Contacting / Qualifying / Waiting on agent /
                     Booked / Won / Lost) with an "· Overdue Nd" suffix
@@ -1308,6 +1276,8 @@ export function LeadDrawer({ leadId, open, onClose, callbackSlaMins = 30, focusA
                       </p>
                     </div>
                   )}
+
+                  <CrmLinkStatus lead={lead} events={leadEvents} />
 
                   {/* 2. WHAT'S NEXT — headline-only summary card (Task
                       #198). The CTA was removed because the header
@@ -1812,7 +1782,9 @@ function AssignAgentPicker({
   const [query, setQuery] = useState("");
 
   useEffect(() => {
-    if (!open) setQuery("");
+    if (open) return;
+    const timer = window.setTimeout(() => setQuery(""), 0);
+    return () => window.clearTimeout(timer);
   }, [open]);
 
   const filtered = useMemo(() => {
@@ -2023,6 +1995,47 @@ export interface LeadEventRow {
   actor: string;
   metadata: Record<string, unknown>;
   createdAt: string;
+}
+
+function CrmLinkStatus({ lead, events }: { lead: Lead; events: LeadEventRow[] }) {
+  const externalLeadId = (lead as unknown as { externalLeadId?: string | null }).externalLeadId;
+  const normalizedSource = (lead.source ?? "").replace(/[\s_-]+/g, "").toLowerCase();
+  const provider = [
+    lead.metadata?.crmProvider,
+    lead.metadata?.integrationProvider,
+    lead.metadata?.externalProvider,
+  ].find((value): value is string => typeof value === "string");
+  const normalizedProvider = (provider ?? "").replace(/[\s_-]+/g, "").toLowerCase();
+  const isFollowUpBoss =
+    normalizedSource === "followupboss" || normalizedProvider === "followupboss";
+  if (!isFollowUpBoss && !externalLeadId) return null;
+  const integrationName = isFollowUpBoss ? "Follow Up Boss" : "Connected CRM";
+
+  const state = resolveCrmLinkState(events, Boolean(externalLeadId), formatRelativePast);
+
+  return (
+    <div
+      className="flex min-h-11 items-center justify-between gap-3 rounded-xl border border-slate-200 bg-white px-3 py-2"
+      aria-label={`${integrationName}: ${state.label}`}
+    >
+      <div className="min-w-0">
+        <p className="text-[10px] font-semibold uppercase tracking-wider text-slate-500">
+          {integrationName}
+        </p>
+        <p className="mt-0.5 truncate text-xs font-medium text-slate-800">{state.label}</p>
+      </div>
+      <span
+        className={cn(
+          "h-2.5 w-2.5 shrink-0 rounded-full",
+          state.tone === "success" && "bg-emerald-500",
+          state.tone === "neutral" && "bg-slate-400",
+          state.tone === "waiting" && "bg-amber-400",
+          state.tone === "attention" && "bg-red-500",
+        )}
+        aria-hidden="true"
+      />
+    </div>
+  );
 }
 
 interface ActivityEvent {

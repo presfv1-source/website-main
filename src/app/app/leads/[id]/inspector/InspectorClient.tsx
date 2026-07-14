@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { ArrowLeft, RefreshCw, Shield, TrendingUp, ListChecks, History, AlertTriangle, CheckCircle2, Clock, User, Zap } from "lucide-react";
 import Link from "next/link";
+import { leadFullPageHref } from "@/lib/ui/lead-route-paths";
 
 interface StateSnapshot {
   id: string;
@@ -182,7 +183,7 @@ export function InspectorClient({ leadId, role }: { leadId: string; role: string
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-3">
             <Link
-              href={`/app/leads/${leadId}`}
+              href={leadFullPageHref(leadId, { returnTo: `/app/leads/${leadId}/inspector` })}
               className="flex items-center gap-1.5 text-sm text-[#666] hover:text-[#111] transition-colors"
             >
               <ArrowLeft className="h-4 w-4" />

@@ -6,6 +6,7 @@ import { cn } from "@/lib/utils";
 import type { ActivityItem } from "@/lib/types";
 import { TYPO } from "@/lib/ui";
 import { Inbox, MessageSquare, CalendarDays, UserPlus, type LucideIcon } from "lucide-react";
+import { leadFullPageHref } from "@/lib/ui/lead-route-paths";
 
 const TYPE_META: Record<
   ActivityItem["type"],
@@ -122,7 +123,7 @@ export function RecentActivity({
                 <p className={cn(TYPO.bodySmall, "font-semibold text-foreground")}>
                   {item.leadId ? (
                     <Link
-                      href={`/app/leads/${item.leadId}`}
+                      href={leadFullPageHref(item.leadId, { returnTo: "/app/dashboard" })}
                       className="text-blue-600 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 rounded py-2 -my-2 px-1 -mx-1 inline-flex items-center"
                     >
                       {item.leadName ?? "Lead"}

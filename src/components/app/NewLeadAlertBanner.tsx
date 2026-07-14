@@ -4,6 +4,7 @@ import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { MessageSquare } from "lucide-react";
+import { leadFullPageHref } from "@/lib/ui/lead-route-paths";
 
 export interface NewLeadAlertItem {
   name: string;
@@ -39,7 +40,12 @@ export function NewLeadAlertBanner({ alerts = DEMO_ALERTS }: NewLeadAlertBannerP
             ))}
           </div>
           <Button asChild size="sm" className="shrink-0 min-h-[44px] sm:min-h-[36px]">
-            <Link href={items[0]?.leadId ? `/app/leads?id=${items[0].leadId}` : "/app/leads"} className="gap-2">
+            <Link
+              href={items[0]?.leadId
+                ? leadFullPageHref(items[0].leadId, { returnTo: "/app/dashboard" })
+                : "/app/leads"}
+              className="gap-2"
+            >
               <MessageSquare className="h-4 w-4" />
               View
             </Link>

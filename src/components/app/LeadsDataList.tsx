@@ -17,6 +17,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
+import { leadFullPageHref } from "@/lib/ui/lead-route-paths";
 import {
   Select,
   SelectContent,
@@ -59,7 +60,7 @@ const columns: ColumnDef<Lead>[] = [
     enableSorting: true,
     cell: ({ row }) => (
       <Link
-        href={`/app/leads/${row.original.id}`}
+        href={leadFullPageHref(row.original.id, { returnTo: "/app/leads" })}
         className="font-medium text-primary hover:underline"
       >
         {row.original.name}
@@ -248,7 +249,7 @@ export function LeadsDataList({ leads }: LeadsDataListProps) {
                 <TableRow
                   key={row.id}
                   className="cursor-pointer hover:bg-accent/50 transition-colors"
-                  onClick={() => router.push(`/app/leads/${row.original.id}`)}
+                  onClick={() => router.push(leadFullPageHref(row.original.id, { returnTo: "/app/leads" }))}
                 >
                   {row.getVisibleCells().map((cell) => (
                     <TableCell
@@ -280,7 +281,7 @@ export function LeadsDataList({ leads }: LeadsDataListProps) {
           rows.map((row) => (
             <Link
               key={row.id}
-              href={`/app/leads/${row.original.id}`}
+              href={leadFullPageHref(row.original.id, { returnTo: "/app/leads" })}
               className="block min-h-[44px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 rounded-lg"
             >
               <Card className="overflow-hidden hover:bg-accent/50 transition-colors">

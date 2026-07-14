@@ -14,7 +14,6 @@ import {
   DialogFooter,
 } from "@/components/ui/dialog";
 import { statusDotClass } from "@/lib/ui/labels";
-import { LeadDrawer } from "@/components/app/LeadDrawer";
 import {
   DropdownMenu,
   DropdownMenuTrigger,
@@ -47,8 +46,8 @@ import type { Lead, Agent } from "@/lib/types";
 import { cn } from "@/lib/utils";
 import { avatarColor } from "@/lib/ui";
 import { AnimatePresence, motion } from "framer-motion";
-import { computeStaleness, STALENESS_STYLES } from "@/lib/leads/staleness";
 import { formatSource } from "@/lib/sms/formatters";
+import { appReturnTo, leadFullPageHref, useOpenLead } from "@/lib/ui/lead-route";
 import {
   buildLeadOperatingState,
   tabLabel,
@@ -122,8 +121,11 @@ function MobileCarrierReviewBanner() {
   const [dismissed, setDismissed] = useState(false);
   const [hydrated, setHydrated] = useState(false);
   useEffect(() => {
-    try { setDismissed(window.localStorage.getItem("lh.mobile.carrierReview.dismissed") === "1"); } catch {}
-    setHydrated(true);
+    const timer = window.setTimeout(() => {
+      try { setDismissed(window.localStorage.getItem("lh.mobile.carrierReview.dismissed") === "1"); } catch {}
+      setHydrated(true);
+    }, 0);
+    return () => window.clearTimeout(timer);
   }, []);
   if (!hydrated || dismissed) return null;
   return (
@@ -172,22 +174,6 @@ function matchesQueueTab(lead: Lead, tab: IsaQueueTab): boolean {
   return state.queueTab === tab;
 }
 
-function operatingToneClass(state: LeadOperatingState): string {
-  switch (state.tone) {
-    case "success":
-      return "border-emerald-200 bg-emerald-50 text-emerald-700";
-    case "warn":
-      return "border-amber-200 bg-amber-50 text-amber-700";
-    case "danger":
-      return "border-rose-200 bg-rose-50 text-rose-700";
-    case "ai":
-    case "info":
-      return "border-blue-200 bg-blue-50 text-blue-700";
-    default:
-      return "border-slate-200 bg-slate-50 text-slate-700";
-  }
-}
-
 function slaToneClass(status: LeadOperatingState["slaStatus"]): string {
   switch (status) {
     case "blocked":
@@ -201,60 +187,11 @@ function slaToneClass(status: LeadOperatingState["slaStatus"]): string {
   }
 }
 
-function attentionLabel(level: LeadOperatingState["attentionLevel"]): string {
-  switch (level) {
-    case "blocked":
-      return "Blocked";
-    case "urgent":
-      return "Urgent";
-    case "watch":
-      return "Watch";
-    default:
-      return "Healthy";
-  }
-}
-
 function statusValueLabel(value: string): string {
   return value
     .split("_")
     .map((part) => part.charAt(0).toUpperCase() + part.slice(1))
     .join(" ");
-}
-
-function queueCopy(tab: IsaQueueTab): { title: string; body: string } {
-  switch (tab) {
-    case "ai_working":
-      return {
-        title: "AI Working",
-        body: "Active conversations where the assistant is still qualifying or following up.",
-      };
-    case "needs_info":
-      return {
-        title: "Needs Info",
-        body: "Leads missing required buyer or seller facts. Callback offers stay blocked.",
-      };
-    case "committed":
-      return {
-        title: "Committed",
-        body: "Leads with a callback, appointment, or selected next-step window.",
-      };
-    case "agent_follow_up":
-      return {
-        title: "Agent Follow-Up",
-        body: "Handoffs where the agent must own, confirm, or complete follow-up.",
-      };
-    case "all":
-      return {
-        title: "All Leads",
-        body: "Every lead with operating state, next action, owner, and qualification progress.",
-      };
-    case "now":
-    default:
-      return {
-        title: "Now Queue",
-        body: "The highest-priority leads where action or review protects conversion.",
-      };
-  }
 }
 
 function maskPhone(phone?: string | null): string {
@@ -309,6 +246,7 @@ export function LeadsPageClient({
   callbackSlaMins = 30,
 }: LeadsPageClientProps) {
   const router = useRouter();
+  const openLead = useOpenLead();
   // Audit 2026-05-19: keep this screen reactive to URL changes so
   // unread deep-links (`?filter=unread`), notification deep-links
   // (`?id=<leadId>`), and the old `?status=` chip links all stay in
@@ -325,7 +263,6 @@ export function LeadsPageClient({
   // retired in favour of this single Leads view. When the flag is on,
   // the list narrows to leads with unread inbound messages.
   const [unreadOnly, setUnreadOnly] = useState(false);
-  const [selectedLeadId, setSelectedLeadId] = useState<string | null>(null);
   const [newLeadOpen, setNewLeadOpen] = useState(false);
   const [newLeadSubmitting, setNewLeadSubmitting] = useState(false);
   const [newLeadForm, setNewLeadForm] = useState({
@@ -346,18 +283,28 @@ export function LeadsPageClient({
     setQueueFilter(validTab ?? (status ? "all" : view === "isa_inbox" ? "now" : DEFAULT_QUEUE_TAB));
     setStatusFilter(status ?? "all");
     setUnreadOnly(searchParams.get("filter") === "unread");
-    // `?id=<leadId>` opens the lead drawer — used by notification clicks
-    // and the LeadDrawer's "Open in leads" shortcut. We only adopt the
-    // URL value when it actually points at a known lead so a stale
-    // deep-link doesn't render an empty drawer.
+    // Old `?id=<leadId>` bookmarks are upgraded to the canonical route.
+    // The target route owns authorization and its useful not-found state.
     const urlId = searchParams.get("id");
-    if (urlId && initialLeads.some((l) => l.id === urlId)) {
-      setSelectedLeadId(urlId);
+    if (urlId) {
+      const extras = new URLSearchParams(searchParams.toString());
+      extras.delete("id");
+      const focusAssign = extras.get("action") === "assign";
+      const tab = extras.get("tab") === "messages" ? "messages" : undefined;
+      extras.delete("action");
+      extras.delete("tab");
+      router.replace(
+        leadFullPageHref(urlId, {
+          focusAssign,
+          tab,
+          returnTo: appReturnTo("/app/leads", extras.toString()),
+        }),
+      );
     }
-  }, [searchParams, initialLeads]);
+  }, [router, searchParams]);
 
-  const [sortField, setSortField] = useState<SortField>("date");
-  const [sortDir, setSortDir] = useState<SortDir>("desc");
+  const [sortField] = useState<SortField>("date");
+  const [sortDir] = useState<SortDir>("desc");
   // Bulk actions live behind an explicit select mode so the default queue
   // stays a clean operational inbox (no always-on checkboxes).
   const [selectMode, setSelectMode] = useState(false);
@@ -945,7 +892,7 @@ export function LeadsPageClient({
       <WorkQueuePanel
         leads={filteredLeads}
         activeTab={queueFilter}
-        onOpenLead={(leadId) => setSelectedLeadId(leadId)}
+        onOpenLead={openLead}
         agentMap={agentMap}
         callbackSlaMins={callbackSlaMins}
         selectMode={selectMode}
@@ -969,13 +916,6 @@ export function LeadsPageClient({
         }}
       />
 
-
-      <LeadDrawer
-        leadId={selectedLeadId}
-        open={!!selectedLeadId}
-        onClose={() => setSelectedLeadId(null)}
-        callbackSlaMins={callbackSlaMins}
-      />
 
       <Dialog open={newLeadOpen} onOpenChange={setNewLeadOpen}>
         <DialogContent className="sm:max-w-md rounded-2xl border-border">
@@ -1295,33 +1235,6 @@ function QueueHeader({
   );
 }
 
-function QueueHeaderMetric({
-  label,
-  value,
-  tone,
-}: {
-  label: string;
-  value: number;
-  tone: "danger" | "warn" | "success" | "neutral";
-}) {
-  return (
-    <div className="flex items-center justify-between gap-3 px-4 py-3">
-      <span className="text-xs font-medium text-slate-600">{label}</span>
-      <span
-        className={cn(
-          "text-sm font-semibold tabular-nums",
-          tone === "danger" && "text-rose-600",
-          tone === "warn" && "text-amber-600",
-          tone === "success" && "text-emerald-600",
-          tone === "neutral" && "text-slate-700",
-        )}
-      >
-        {value}
-      </span>
-    </div>
-  );
-}
-
 function QueueTabs({
   active,
   onChange,
@@ -1558,6 +1471,8 @@ function WorkQueueItem({
       <button
         type="button"
         onClick={handleRowClick}
+        aria-label={selectMode ? `Select ${lead.name}` : `Open ${lead.name}`}
+        data-lead-id={lead.id}
         className="flex min-w-0 items-center gap-3 text-left"
       >
         {selectMode && (

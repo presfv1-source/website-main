@@ -67,6 +67,7 @@ let eventsToReturn: Array<{
 }> = [];
 
 vi.mock("@/lib/auth", () => ({
+  getDemoEnabled: vi.fn().mockResolvedValue(false),
   getSession: vi.fn().mockResolvedValue({
     userId: "user-1",
     role: "broker",

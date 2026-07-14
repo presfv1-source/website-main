@@ -9,9 +9,11 @@ import { LeadsPageClient } from "./LeadsPageClient";
 import {
   getLeadsForBrokerage,
   getAgentsForBrokerage,
+  NO_MATCH_AGENT_ID,
   resolveBrokerage,
 } from "@/lib/db/queries";
 import { getEffectivePolicy, DEFAULT_BROKERAGE_POLICY } from "@/lib/db/schema";
+import { resolveAgentLeadReadScope } from "@/lib/leads/read-scope";
 
 async function LeadsContent() {
   const session = await getSession();
@@ -28,34 +30,35 @@ async function LeadsContent() {
       const brokerage = await resolveBrokerage(session!.userId);
       const brokerageId = brokerage.id;
       callbackSlaMins = getEffectivePolicy(brokerage).callbackSlaMins;
+      const agentId = resolveAgentLeadReadScope(session, NO_MATCH_AGENT_ID);
 
       const [dbLeads, dbAgents] = await Promise.all([
-        getLeadsForBrokerage(brokerageId, { limit: 200 }),
+        getLeadsForBrokerage(brokerageId, { limit: 200, agentId }),
         getAgentsForBrokerage(brokerageId),
       ]);
 
-      leads = (dbLeads ?? []).map((l: any) => ({
+      leads = (dbLeads ?? []).map((l) => ({
         id: l.id,
         name: l.name ?? "Unknown",
         phone: l.phone,
         email: l.email ?? "",
         status: l.status,
         source: l.source ?? "unknown",
-        assignedTo: l.assignedAgentId,
+        assignedTo: l.assignedAgentId ?? undefined,
         assignedAgentId: l.assignedAgentId,
         brokerageId: l.brokerageId,
-        qualificationScore: l.aiScore,
+        qualificationScore: l.aiScore ?? undefined,
         aiSummary: l.aiSummary,
         budget: l.budget,
         timeline: l.timeline,
         tags: l.tags ?? [],
         metadata: l.metadata ?? {},
-        createdAt: l.createdAt?.toISOString?.() ?? l.createdAt,
-        updatedAt: l.updatedAt?.toISOString?.() ?? l.updatedAt,
-        assignedAt: l.assignedAt?.toISOString?.() ?? l.assignedAt ?? null,
+        createdAt: l.createdAt?.toISOString(),
+        updatedAt: l.updatedAt?.toISOString(),
+        assignedAt: l.assignedAt?.toISOString() ?? null,
         ownershipState: l.ownershipState ?? "ai_owned",
-        ownershipChangedAt: l.ownershipChangedAt?.toISOString?.() ?? l.ownershipChangedAt ?? null,
-        lastContactAt: l.lastContactAt?.toISOString?.() ?? l.lastContactAt ?? null,
+        ownershipChangedAt: l.ownershipChangedAt?.toISOString() ?? null,
+        lastContactAt: l.lastContactAt?.toISOString() ?? null,
         lastMessageAt: l.lastMessageAt ?? null,
         rescueStatus: l.rescueStatus ?? null,
         activeTaskType: l.activeTaskType ?? null,
@@ -63,7 +66,7 @@ async function LeadsContent() {
         activeTaskDeadline: l.activeTaskDeadline ?? null,
       }));
 
-      agents = (dbAgents ?? []).map((a: any) => ({
+      agents = (dbAgents ?? []).map((a) => ({
         id: a.id,
         name: a.name ?? a.email,
         email: a.email,

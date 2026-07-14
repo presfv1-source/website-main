@@ -1,4 +1,4 @@
-import { eq, and, desc, asc, sql, count, like, or, gte, lte, isNull, ne } from "drizzle-orm";
+import { eq, and, desc, asc, sql, like, or, gte, lte, isNull, ne } from "drizzle-orm";
 import { db, withDbRetry } from "./index";
 import {
   leads, messages, users, brokerages, webhookEvents, routingRules, replyTemplates,
@@ -6,7 +6,6 @@ import {
   ownershipAuditLog, playbooks, agentTasks,
   type RoutingRuleCondition,
 } from "./schema";
-import type { Role } from "@/lib/types";
 import { generateLeadShortId, isShortIdCollisionError } from "@/lib/lead-short-id";
 
 export async function insertLeadWithShortId(values: typeof leads.$inferInsert) {
@@ -164,7 +163,7 @@ export async function getLeadsForBrokerage(
     conditions.push(sql`(${leads.isTest} = false OR ${leads.metadata}->>'isDemo' = 'true')`);
   }
   if (opts?.status) {
-    conditions.push(eq(leads.status, opts.status as any));
+    conditions.push(eq(leads.status, opts.status as typeof leads.$inferSelect.status));
   }
   if (opts?.agentId) {
     conditions.push(eq(leads.assignedAgentId, opts.agentId));
@@ -193,6 +192,9 @@ export async function getLeadsForBrokerage(
       tags: leads.tags,
       metadata: leads.metadata,
       ownershipState: leads.ownershipState,
+      ownershipChangedAt: leads.ownershipChangedAt,
+      assignedAt: leads.assignedAt,
+      rescueStatus: leads.rescueStatus,
       airtableRecordId: leads.airtableRecordId,
       firstContactAt: leads.firstContactAt,
       lastContactAt: leads.lastContactAt,
@@ -216,7 +218,7 @@ export async function getLeadsForBrokerage(
 export async function updateLeadStatus(leadId: string, status: string) {
   return db
     .update(leads)
-    .set({ status: status as any, updatedAt: new Date() })
+    .set({ status: status as typeof leads.$inferInsert.status, updatedAt: new Date() })
     .where(eq(leads.id, leadId));
 }
 

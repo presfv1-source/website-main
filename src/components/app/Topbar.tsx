@@ -1,7 +1,6 @@
 "use client";
 
 import { useState, useEffect, useRef, useCallback } from "react";
-import { useRouter } from "next/navigation";
 import { Bell, Menu, MessageSquare, UserPlus, Zap, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetTrigger } from "@/components/ui/sheet";
@@ -11,7 +10,7 @@ import { cn } from "@/lib/utils";
 import { AnimatePresence, motion } from "framer-motion";
 import type { Role } from "@/lib/types";
 import { useLivePoll } from "@/hooks/useLivePoll";
-import { leadDrawerHref, leadFullPageHref, useShouldUseFullPage } from "@/lib/ui/lead-route";
+import { useOpenLead } from "@/lib/ui/lead-route";
 
 interface NotificationItem {
   id: string;
@@ -37,10 +36,8 @@ interface TopbarProps {
 export function Topbar({
   session,
   demoEnabled,
-  isOwner,
   isSuperAdmin: isSuperAdminProp = false,
   showSuperAdminNav = false,
-  onDemoToggle,
   className,
 }: TopbarProps) {
   const [mobileOpen, setMobileOpen] = useState(false);
@@ -49,11 +46,8 @@ export function Topbar({
   const [badgeCount, setBadgeCount] = useState(0);
   const [loading, setLoading] = useState(false);
   const notifRef = useRef<HTMLDivElement>(null);
-  const router = useRouter();
+  const openLead = useOpenLead();
   const effectiveRole = session?.effectiveRole ?? session?.role ?? "agent";
-  // Mobile/touch recipients land on the full page; desktop keeps the
-  // existing drawer deep-link. Single rule lives in `useShouldUseFullPage`.
-  const useFullPage = useShouldUseFullPage();
 
   const fetchNotifications = useCallback(async () => {
     setLoading(true);
@@ -295,11 +289,7 @@ export function Topbar({
                               if (!notif.read) markAsRead(notif.id);
                               if (notif.leadId) {
                                 setNotifOpen(false);
-                                router.push(
-                                  useFullPage
-                                    ? leadFullPageHref(notif.leadId)
-                                    : leadDrawerHref(notif.leadId),
-                                );
+                                openLead(notif.leadId);
                               }
                             }}
                             className={cn(

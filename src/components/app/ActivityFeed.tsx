@@ -2,6 +2,7 @@ import type { ActivityItem } from "@/lib/types";
 import { Activity, MessageSquare, UserPlus, ArrowRightLeft } from "lucide-react";
 import Link from "next/link";
 import { cn } from "@/lib/utils";
+import { leadFullPageHref } from "@/lib/ui/lead-route-paths";
 
 const ICONS: Record<ActivityItem["type"], React.ComponentType<{ className?: string }>> = {
   lead_created: UserPlus,
@@ -44,7 +45,7 @@ export function ActivityFeed({ items, className }: ActivityFeedProps) {
         const Icon = ICONS[item.type] ?? Activity;
         const leadLink = item.leadId ? (
           <Link
-            href={`/app/leads/${item.leadId}`}
+            href={leadFullPageHref(item.leadId, { returnTo: "/app/dashboard" })}
             className="inline-block min-h-[44px] min-w-0 max-w-full py-2 -my-1 font-medium text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 rounded leading-tight truncate"
           >
             {item.leadName ?? "Lead"}

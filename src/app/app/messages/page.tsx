@@ -1,22 +1,19 @@
 import { redirect } from "next/navigation";
+import { leadFullPageHref } from "@/lib/ui/lead-route-paths";
 
-/**
- * /app/messages was the legacy "messages inbox" surface. It now
- * forwards into the unified Leads view, preserving the `leadId` deep
- * link (mapped to the Leads page's `?id=` param) and any `filter` /
- * `status` query params so existing bookmarks and notification clicks
- * keep working.
- */
-export default function MessagesPage({
+/** Compatibility route for the retired messages inbox. */
+export default async function MessagesPage({
   searchParams,
 }: {
-  searchParams: { leadId?: string; filter?: string; status?: string };
+  searchParams: Promise<{ leadId?: string; filter?: string; status?: string }>;
 }) {
-  const qs = new URLSearchParams();
-  qs.set("view", "isa_inbox");
-  if (searchParams.leadId) qs.set("id", searchParams.leadId);
-  if (searchParams.filter) qs.set("filter", searchParams.filter);
-  if (searchParams.status) qs.set("status", searchParams.status);
-  const suffix = qs.toString();
-  redirect(suffix ? `/app/leads?${suffix}` : "/app/leads");
+  const params = await searchParams;
+  if (params.leadId) {
+    redirect(leadFullPageHref(params.leadId, { tab: "messages" }));
+  }
+
+  const filters = new URLSearchParams({ view: "isa_inbox" });
+  if (params.filter) filters.set("filter", params.filter);
+  if (params.status) filters.set("status", params.status);
+  redirect(`/app/leads?${filters.toString()}`);
 }

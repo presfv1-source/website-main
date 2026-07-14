@@ -13,6 +13,7 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "test:e2e": "playwright test",
+    "cron:run": "tsx scripts/run-scheduled-jobs.ts",
     "test:e2e:flows": "vitest run src/__tests__/lead-flow-scenarios.test.ts src/__tests__/acceptance.test.ts src/__tests__/dashboard-committed-query.test.ts src/__tests__/rescue-funnel-counters.test.ts src/__tests__/rescue-funnel-route.test.ts src/__tests__/simulator-agent-task.test.ts src/__tests__/role-access.test.ts && playwright test e2e/agents-page.spec.ts e2e/trust-center.spec.ts e2e/login-dashboard-leads.spec.ts e2e/role-visibility.spec.ts",
     "db:push": "drizzle-kit push",
     "db:studio": "drizzle-kit studio",

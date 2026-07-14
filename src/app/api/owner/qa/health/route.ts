@@ -6,9 +6,18 @@ import { getSession } from "@/lib/auth";
 import { requireSuperAdmin } from "@/lib/guards";
 import { getCronStaleness } from "@/lib/cron-heartbeat";
 import { getInboundJobBacklog } from "@/lib/inbound/jobs";
+import { PRODUCTION_CRON_JOBS } from "@/lib/cron-manifest";
 
 function has(v: string | undefined | null): boolean {
   return !!v && v.trim().length > 0;
+}
+
+interface HealthCheck {
+  key: string;
+  label: string;
+  ok: boolean;
+  note: string;
+  action?: string | null;
 }
 
 export async function GET() {
@@ -16,7 +25,7 @@ export async function GET() {
   const deny = requireSuperAdmin(session);
   if (deny) return deny;
 
-  const checks = [
+  const checks: HealthCheck[] = [
     {
       key: "twilio",
       label: "Twilio (SMS)",
@@ -104,10 +113,16 @@ export async function GET() {
     const staleness = await getCronStaleness();
     const stale = staleness.filter((j) => j.stale);
     const neverRan = staleness.filter((j) => j.lastRunAt === null);
+    const firstStaleRecovery = stale.length > 0
+      ? PRODUCTION_CRON_JOBS.find((job) => job.name === stale[0].name)?.recovery
+      : null;
     checks.push({
       key: "cron_freshness",
-      label: "Scheduled jobs (cron freshness)",
+      label: "Background jobs",
       ok: stale.length === 0,
+      action: stale.length > 0
+        ? firstStaleRecovery ?? "Verify the production scheduler, then rerun the affected job."
+        : null,
       note:
         stale.length > 0
           ? `Stale: ${stale.map((j) => j.name).join(", ")} — check the scheduler.`

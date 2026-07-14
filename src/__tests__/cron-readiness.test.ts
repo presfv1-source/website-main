@@ -1,5 +1,8 @@
 import { describe, expect, it } from "vitest";
+import { readFileSync, readdirSync } from "node:fs";
+import path from "node:path";
 import { EXPECTED_CRON_JOBS, isCronJobStale } from "@/lib/cron-heartbeat";
+import { PRODUCTION_CRON_JOBS } from "@/lib/cron-manifest";
 
 describe("scheduled-job launch readiness", () => {
   it("fails readiness when a required job has never completed", () => {
@@ -27,5 +30,32 @@ describe("scheduled-job launch readiness", () => {
       "crm-writeback": 5,
       "crm-sync": 60,
     });
+  });
+
+  it("keeps the canonical manifest, deployed cron config, and route inventory in exact parity", () => {
+    const vercel = JSON.parse(readFileSync(path.join(process.cwd(), "vercel.json"), "utf8")) as {
+      crons: Array<{ path: string; schedule: string }>;
+    };
+    const configured = new Map(vercel.crons.map((job) => [job.path, job.schedule]));
+    const manifested = new Map(PRODUCTION_CRON_JOBS.map((job) => [job.path, job.schedule]));
+    expect(configured).toEqual(manifested);
+
+    const routeNames = readdirSync(path.join(process.cwd(), "src/app/api/cron"), { withFileTypes: true })
+      .filter((entry) => entry.isDirectory())
+      .map((entry) => entry.name)
+      .sort();
+    expect(routeNames).toEqual(PRODUCTION_CRON_JOBS.map((job) => job.name).sort());
+  });
+
+  it("requires authentication and a heartbeat on every production job route", () => {
+    for (const job of PRODUCTION_CRON_JOBS) {
+      const source = readFileSync(
+        path.join(process.cwd(), "src/app/api/cron", job.name, "route.ts"),
+        "utf8",
+      );
+      expect(source, `${job.name} must validate CRON_SECRET`).toContain("validateCronSecret");
+      expect(source, `${job.name} must emit a runtime heartbeat`).toContain(`withCronHeartbeat(\"${job.name}\"`);
+      expect(job.recovery.length, `${job.name} needs an operator recovery action`).toBeGreaterThan(20);
+    }
   });
 });

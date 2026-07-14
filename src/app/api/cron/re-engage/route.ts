@@ -6,7 +6,7 @@ import { sendSms } from "@/lib/twilio";
 import { canSendOutbound } from "@/lib/sms/can-send-outbound";
 import { insertMessage } from "@/lib/db/queries";
 import { validateCronSecret } from "@/lib/cron-auth";
-import { withCronHeartbeat } from "@/lib/cron-heartbeat";
+import { isCronOverlapSkipped, withCronHeartbeat } from "@/lib/cron-heartbeat";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;
@@ -62,6 +62,7 @@ export async function GET(req: NextRequest) {
 
   try {
     const result = await withCronHeartbeat("re-engage", () => processReEngagement());
+    if (isCronOverlapSkipped(result)) return NextResponse.json({ success: true, ...result });
     return NextResponse.json({ success: true, ...result });
   } catch (err) {
     console.error("[re-engage] Error:", err);

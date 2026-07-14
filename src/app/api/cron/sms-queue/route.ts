@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { validateCronSecret } from "@/lib/cron-auth";
-import { withCronHeartbeat } from "@/lib/cron-heartbeat";
+import { isCronOverlapSkipped, withCronHeartbeat } from "@/lib/cron-heartbeat";
 import { processRetryQueue } from "@/lib/sms-queue";
 
 export const dynamic = "force-dynamic";
@@ -19,6 +19,7 @@ export async function GET(req: NextRequest) {
   try {
     const start = Date.now();
     const result = await withCronHeartbeat("sms-queue", () => processRetryQueue());
+    if (isCronOverlapSkipped(result)) return NextResponse.json({ success: true, ...result });
     const elapsed = Date.now() - start;
     console.info(
       `[cron/sms-queue] Completed in ${elapsed}ms — processed=${result.processed} sent=${result.succeeded} failed=${result.failed}`,

@@ -3,7 +3,7 @@ import { db } from "@/lib/db";
 import { brokerages, leads, getEffectivePolicy } from "@/lib/db/schema";
 import { eq, and, inArray } from "drizzle-orm";
 import { validateCronSecret } from "@/lib/cron-auth";
-import { withCronHeartbeat } from "@/lib/cron-heartbeat";
+import { isCronOverlapSkipped, withCronHeartbeat } from "@/lib/cron-heartbeat";
 import { sendSms } from "@/lib/twilio";
 import { canSendOutbound } from "@/lib/sms/can-send-outbound";
 import { insertMessage } from "@/lib/db/queries";
@@ -20,6 +20,7 @@ export async function GET(req: NextRequest) {
 
   try {
     const result = await withCronHeartbeat("commitment-timeout", () => processCommitmentTimeouts());
+    if (isCronOverlapSkipped(result)) return NextResponse.json({ success: true, ...result });
     return NextResponse.json({ success: true, ...result });
   } catch (err) {
     console.error("[cron/commitment-timeout] Error:", err);

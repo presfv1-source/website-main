@@ -4,7 +4,7 @@ import { and, eq, gte, inArray, sql } from "drizzle-orm";
 import { db } from "@/lib/db";
 import { messages, smsQueue } from "@/lib/db/schema";
 import { validateCronSecret } from "@/lib/cron-auth";
-import { withCronHeartbeat, getCronStaleness } from "@/lib/cron-heartbeat";
+import { withCronHeartbeat, getCronStaleness, isCronOverlapSkipped } from "@/lib/cron-heartbeat";
 import { getInboundJobBacklog } from "@/lib/inbound/jobs";
 import { sendInternalAlert } from "@/lib/email";
 
@@ -90,6 +90,8 @@ export async function GET(req: NextRequest) {
         deliveryFailuresLastHour: failedDeliveries?.count ?? 0,
       };
     });
+
+    if (isCronOverlapSkipped(result)) return NextResponse.json({ success: true, ...result });
 
     return NextResponse.json({ success: true, ...result });
   } catch (err) {

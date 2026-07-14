@@ -35,7 +35,7 @@ import { sendSms } from "@/lib/twilio";
 import { canSendOutbound } from "@/lib/sms/can-send-outbound";
 import { insertMessage } from "@/lib/db/queries";
 import { validateCronSecret } from "@/lib/cron-auth";
-import { withCronHeartbeat } from "@/lib/cron-heartbeat";
+import { isCronOverlapSkipped, withCronHeartbeat } from "@/lib/cron-heartbeat";
 import { runPostQualificationDownstream } from "@/lib/pipeline/downstream";
 import { recordLeadEvent } from "@/lib/events/lead-events";
 import { createInAppNotificationForBrokerage } from "@/lib/notifications/in-app";
@@ -61,6 +61,7 @@ export async function GET(req: NextRequest) {
 
   try {
     const result = await withCronHeartbeat("commitment-pursuit", () => processCommitmentPursuit());
+    if (isCronOverlapSkipped(result)) return NextResponse.json({ success: true, ...result });
     return NextResponse.json({ success: true, ...result });
   } catch (err) {
     console.error("[cron/commitment-pursuit] Error:", err);

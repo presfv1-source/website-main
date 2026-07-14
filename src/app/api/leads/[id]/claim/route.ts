@@ -37,6 +37,12 @@ export async function POST(
 
     const claimed = await claimLeadAtomic({ leadId: id, agentId: me });
     if (!claimed.claimed) {
+      if (claimed.error === "unauthorized") {
+        return NextResponse.json(
+          { success: false, error: "You are no longer eligible to claim this lead." },
+          { status: 403 },
+        );
+      }
       return NextResponse.json(
         { success: false, error: "already_claimed", data: { leadId: id, claimerName: claimed.claimerName ?? null } },
         { status: 409 }

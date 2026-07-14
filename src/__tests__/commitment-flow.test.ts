@@ -54,6 +54,11 @@ vi.mock("@/lib/calendar/google", () => ({
   createCalendarEvent: (...a: unknown[]) => mockCreateCalendarEvent(...a),
 }));
 
+vi.mock("@/lib/cron-heartbeat", () => ({
+  withCronHeartbeat: async (_job: string, work: () => Promise<unknown>) => work(),
+  isCronOverlapSkipped: () => false,
+}));
+
 // db mock — chainable select/update/insert
 vi.mock("@/lib/db", () => ({
   db: {

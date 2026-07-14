@@ -4,7 +4,7 @@ import { crmConnections } from "@/lib/db/schema";
 import { eq } from "drizzle-orm";
 import { syncAgentRoster, syncTagsFromCrm } from "@/lib/integrations/crm-sync";
 import { validateCronSecret } from "@/lib/cron-auth";
-import { withCronHeartbeat } from "@/lib/cron-heartbeat";
+import { isCronOverlapSkipped, withCronHeartbeat } from "@/lib/cron-heartbeat";
 
 export async function GET(request: NextRequest) {
   const deny = validateCronSecret(request);
@@ -38,6 +38,10 @@ export async function GET(request: NextRequest) {
     }
     return out;
   });
+
+  if (isCronOverlapSkipped(results)) {
+    return NextResponse.json({ success: true, ...results });
+  }
 
   return NextResponse.json({ success: true, synced: results.length, results });
 }

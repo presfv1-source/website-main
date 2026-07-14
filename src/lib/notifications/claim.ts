@@ -1,6 +1,6 @@
 import { db } from "@/lib/db";
 import { randomBytes } from "node:crypto";
-import { leads, users, brokerages, messages, claimTokens } from "@/lib/db/schema";
+import { leads, users, brokerages, messages, claimTokens, ownershipAuditLog } from "@/lib/db/schema";
 import { eq, and, ne, asc, isNull, sql } from "drizzle-orm";
 import { sendEmail, EMAIL_SUPPORT } from "@/lib/email";
 import { createInAppNotification } from "./in-app";
@@ -12,6 +12,7 @@ import { buildHandoffPacket, handoffPacketToEmailSection } from "@/lib/handoff/p
 import { computeLeadScore } from "@/lib/pipeline/scoring";
 import { buildLeadLink, formatPhone, formatSmsInlineLink } from "@/lib/sms/formatters";
 import type { Lead, Message } from "@/lib/types";
+import { getClaimTokenLifecycleError, isClaimActorEligible } from "./claim-policy";
 
 const CLAIM_TOKEN_ALPHABET = "0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ";
 
@@ -41,34 +42,66 @@ export async function createClaimToken(leadId: string, agentId: string): Promise
 
 export type ClaimLeadAtomicResult =
   | { claimed: true; lead: typeof leads.$inferSelect; alreadyMine?: boolean }
-  | { claimed: false; error: "already_claimed" | "not_found"; claimerName?: string | null; claimerId?: string | null };
+  | { claimed: false; error: "already_claimed" | "not_found" | "unauthorized"; claimerName?: string | null; claimerId?: string | null };
 
-export async function claimLeadAtomic(opts: { leadId: string; agentId: string }): Promise<ClaimLeadAtomicResult> {
-  const [lead] = await db.select().from(leads).where(eq(leads.id, opts.leadId)).limit(1);
+type ClaimTransaction = Parameters<Parameters<typeof db.transaction>[0]>[0];
+
+async function claimLeadInTransaction(
+  tx: ClaimTransaction,
+  opts: { leadId: string; agentId: string },
+): Promise<ClaimLeadAtomicResult> {
+  // Lock the lead first. Every claim path uses this same ordering, so two
+  // different tokens for one lead cannot deadlock while first-clicker-wins is
+  // being decided.
+  const [lead] = await tx
+    .select()
+    .from(leads)
+    .where(eq(leads.id, opts.leadId))
+    .limit(1)
+    .for("update");
   if (!lead) return { claimed: false, error: "not_found" };
+
+  // Eligibility is checked at claim time, not only when a notification is
+  // sent. A removed, deactivated, or transferred user must not be able to use
+  // an old public claim link or a stale authenticated session.
+  const [agent] = await tx
+    .select({
+      id: users.id,
+      brokerageId: users.brokerageId,
+      isActive: users.isActive,
+      deletedAt: users.deletedAt,
+    })
+    .from(users)
+    .where(eq(users.id, opts.agentId))
+    .limit(1)
+    .for("update");
+  if (!isClaimActorEligible(agent, lead.brokerageId)) {
+    return { claimed: false, error: "unauthorized" };
+  }
 
   if (lead.assignedAgentId === opts.agentId) {
     return { claimed: true, lead, alreadyMine: true };
   }
 
-  const claimPatch = JSON.stringify({ claimedBy: opts.agentId, claimedAt: new Date().toISOString() });
-  const [claimed] = await db
+  const now = new Date();
+  const claimPatch = JSON.stringify({ claimedBy: opts.agentId, claimedAt: now.toISOString() });
+  const [claimed] = await tx
     .update(leads)
     .set({
       assignedAgentId: opts.agentId,
-      assignedAt: new Date(),
+      assignedAt: now,
       ownershipState: "human_owned",
-      ownershipChangedAt: new Date(),
+      ownershipChangedAt: now,
       status: "assigned",
       needsActionReason: null,
       metadata: sql`COALESCE(${leads.metadata}, '{}'::jsonb) || ${claimPatch}::jsonb`,
-      updatedAt: new Date(),
+      updatedAt: now,
     })
     .where(and(eq(leads.id, opts.leadId), eq(leads.ownershipState, "ai_owned"), isNull(leads.assignedAgentId)))
     .returning();
 
   if (!claimed) {
-    const [fresh] = await db
+    const [fresh] = await tx
       .select({ assignedAgentId: leads.assignedAgentId })
       .from(leads)
       .where(eq(leads.id, opts.leadId))
@@ -77,7 +110,7 @@ export async function claimLeadAtomic(opts: { leadId: string; agentId: string })
       return { claimed: true, lead, alreadyMine: true };
     }
     const [claimer] = fresh?.assignedAgentId
-      ? await db.select({ id: users.id, name: users.name, email: users.email }).from(users).where(eq(users.id, fresh.assignedAgentId)).limit(1)
+      ? await tx.select({ id: users.id, name: users.name, email: users.email }).from(users).where(eq(users.id, fresh.assignedAgentId)).limit(1)
       : [];
     return {
       claimed: false,
@@ -87,11 +120,120 @@ export async function claimLeadAtomic(opts: { leadId: string; agentId: string })
     };
   }
 
-  await ensureLeadCalendarForAgent({ leadId: opts.leadId, agentId: opts.agentId }).catch((err) =>
-    console.warn("[claim] calendar projection failed:", err instanceof Error ? err.message : err),
-  );
+  await tx.insert(ownershipAuditLog).values({
+    leadId: opts.leadId,
+    changedBy: opts.agentId,
+    fromState: lead.ownershipState ?? "ai_owned",
+    toState: "human_owned",
+    notes: "Lead claimed",
+  });
 
   return { claimed: true, lead: claimed };
+}
+
+export async function claimLeadAtomic(opts: { leadId: string; agentId: string }): Promise<ClaimLeadAtomicResult> {
+  const result = await db.transaction((tx) => claimLeadInTransaction(tx, opts));
+
+  if (result.claimed && !result.alreadyMine) {
+    await ensureLeadCalendarForAgent({ leadId: opts.leadId, agentId: opts.agentId }).catch((err) =>
+      console.warn("[claim] calendar projection failed:", err instanceof Error ? err.message : err),
+    );
+  }
+
+  return result;
+}
+
+export type ClaimLeadFromTokenResult =
+  | { claimed: true; lead: typeof leads.$inferSelect; agent: typeof users.$inferSelect; alreadyMine?: boolean }
+  | { claimed: false; error: "not_found" | "expired" | "already_claimed" | "unauthorized"; claimerName?: string | null };
+
+/**
+ * Consume a public claim token and assign its lead as one serialized database
+ * operation. The preliminary token read discovers the lead ID; the transaction
+ * always locks the lead before any token row, which gives every token for that
+ * lead a consistent lock order and exactly one winner.
+ */
+export async function claimLeadFromToken(
+  token: string,
+  now = new Date(),
+): Promise<ClaimLeadFromTokenResult> {
+  const [candidate] = await db
+    .select({ leadId: claimTokens.leadId })
+    .from(claimTokens)
+    .where(eq(claimTokens.token, token))
+    .limit(1);
+  if (!candidate) return { claimed: false, error: "not_found" };
+
+  const result = await db.transaction(async (tx) => {
+    const [lead] = await tx
+      .select()
+      .from(leads)
+      .where(eq(leads.id, candidate.leadId))
+      .limit(1)
+      .for("update");
+    if (!lead) return { claimed: false as const, error: "not_found" as const };
+
+    const [tokenRow] = await tx
+      .select()
+      .from(claimTokens)
+      .where(eq(claimTokens.token, token))
+      .limit(1)
+      .for("update");
+    if (!tokenRow || tokenRow.leadId !== lead.id) {
+      return { claimed: false as const, error: "not_found" as const };
+    }
+    const lifecycleError = getClaimTokenLifecycleError(tokenRow, now);
+    if (lifecycleError === "already_claimed") {
+      const [claimer] = lead.assignedAgentId
+        ? await tx.select({ name: users.name, email: users.email }).from(users).where(eq(users.id, lead.assignedAgentId)).limit(1)
+        : [];
+      return {
+        claimed: false as const,
+        error: "already_claimed" as const,
+        claimerName: claimer?.name ?? claimer?.email ?? null,
+      };
+    }
+    if (lifecycleError === "expired") {
+      return { claimed: false as const, error: "expired" as const };
+    }
+
+    const claim = await claimLeadInTransaction(tx, {
+      leadId: tokenRow.leadId,
+      agentId: tokenRow.agentId,
+    });
+
+    if (!claim.claimed) {
+      if (claim.error === "already_claimed") {
+        await tx
+          .update(claimTokens)
+          .set({ usedAt: now })
+          .where(eq(claimTokens.leadId, lead.id));
+      }
+      return claim;
+    }
+
+    const [agent] = await tx
+      .select()
+      .from(users)
+      .where(eq(users.id, tokenRow.agentId))
+      .limit(1);
+    if (!agent) return { claimed: false as const, error: "unauthorized" as const };
+
+    await tx
+      .update(claimTokens)
+      .set({ usedAt: now })
+      .where(eq(claimTokens.leadId, lead.id));
+
+    return { ...claim, agent };
+  });
+
+  if (result.claimed && !result.alreadyMine) {
+    await ensureLeadCalendarForAgent({ leadId: result.lead.id, agentId: result.agent.id }).catch((err) =>
+      console.warn("[claim-token] calendar projection failed:", err instanceof Error ? err.message : err),
+    );
+  }
+
+  return result;
 }
 
 async function generateBulletsSafe(leadId: string): Promise<string[]> {
@@ -174,6 +316,7 @@ export async function sendClaimNotifications(opts: {
       and(
         eq(users.brokerageId, opts.brokerageId),
         eq(users.isActive, true),
+        isNull(users.deletedAt),
         ne(users.role, "owner")
       )
     );
@@ -265,16 +408,6 @@ export async function processClaimReply(opts: {
   brokerageFromNumber: string;
   claimCode?: string;
 }): Promise<{ claimed: boolean; leadId?: string; leadName?: string; error?: string }> {
-  const [agent] = await db
-    .select()
-    .from(users)
-    .where(eq(users.phone, opts.agentPhone))
-    .limit(1);
-
-  if (!agent) {
-    return { claimed: false, error: "Agent not found for this phone number" };
-  }
-
   const [brokerage] = await db
     .select()
     .from(brokerages)
@@ -285,8 +418,21 @@ export async function processClaimReply(opts: {
     return { claimed: false, error: "Brokerage not found" };
   }
 
-  if (agent.brokerageId !== brokerage.id) {
-    return { claimed: false, error: "Agent does not belong to this brokerage" };
+  const [agent] = await db
+    .select()
+    .from(users)
+    .where(
+      and(
+        eq(users.phone, opts.agentPhone),
+        eq(users.brokerageId, brokerage.id),
+        eq(users.isActive, true),
+        isNull(users.deletedAt),
+      ),
+    )
+    .limit(1);
+
+  if (!agent) {
+    return { claimed: false, error: "No active agent is eligible to claim from this phone number" };
   }
 
   const pendingLeads = await db
@@ -331,6 +477,9 @@ export async function processClaimReply(opts: {
 
   const atomic = await claimLeadAtomic({ leadId: lead.id, agentId: agent.id });
   if (!atomic.claimed) {
+    if (atomic.error === "unauthorized") {
+      return { claimed: false, error: "This agent is no longer eligible to claim leads" };
+    }
     return { claimed: false, error: "This lead has already been claimed" };
   }
 
@@ -389,7 +538,7 @@ export async function processClaimReply(opts: {
   }
 
   const otherAgents = members.filter(
-    (m) => m.id !== agent.id && m.role !== "owner" && m.isActive
+    (m) => m.id !== agent.id && m.role !== "owner" && m.isActive && !m.deletedAt
   );
   const sentTo = existingMeta.claimSentToAgents as string[] | undefined;
   for (const other of otherAgents) {

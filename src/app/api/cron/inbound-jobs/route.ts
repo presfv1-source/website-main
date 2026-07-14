@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { validateCronSecret } from "@/lib/cron-auth";
-import { withCronHeartbeat } from "@/lib/cron-heartbeat";
+import { isCronOverlapSkipped, withCronHeartbeat } from "@/lib/cron-heartbeat";
 import { drainInboundJobs } from "@/lib/inbound/jobs";
 
 export const dynamic = "force-dynamic";
@@ -19,6 +19,7 @@ export async function GET(req: NextRequest) {
   try {
     const start = Date.now();
     const result = await withCronHeartbeat("inbound-jobs", () => drainInboundJobs());
+    if (isCronOverlapSkipped(result)) return NextResponse.json({ success: true, ...result });
     const elapsed = Date.now() - start;
     console.info(
       `[cron/inbound-jobs] Completed in ${elapsed}ms — requeuedStuck=${result.requeuedStuck} processed=${result.processed} completed=${result.completed} failed=${result.failed}`,

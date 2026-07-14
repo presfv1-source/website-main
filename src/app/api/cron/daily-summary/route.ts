@@ -4,7 +4,7 @@ import { brokerages, leads, users, inAppNotifications, notificationLogs } from "
 import { eq, and, gte, sql } from "drizzle-orm";
 import { sendEmail, dailyDigestEmailHtml, EMAIL_SUPPORT } from "@/lib/email";
 import { validateCronSecret } from "@/lib/cron-auth";
-import { withCronHeartbeat } from "@/lib/cron-heartbeat";
+import { isCronOverlapSkipped, withCronHeartbeat } from "@/lib/cron-heartbeat";
 import { getUserNotificationPrefs, resolveOwnerChannels } from "@/lib/notifications/preferences";
 import { createInAppNotification } from "@/lib/notifications/in-app";
 import { sendNotificationSms } from "@/lib/notifications/sms-delivery-log";
@@ -18,6 +18,7 @@ export async function GET(req: NextRequest) {
 
   try {
     const result = await withCronHeartbeat("daily-summary", () => processDailySummaries());
+    if (isCronOverlapSkipped(result)) return NextResponse.json({ success: true, ...result });
     return NextResponse.json({ success: true, ...result });
   } catch (err) {
     console.error("[cron/daily-summary] Error:", err);

@@ -1,6 +1,7 @@
 import { db } from "@/lib/db";
 import { cronRuns } from "@/lib/db/schema";
-import { desc, eq } from "drizzle-orm";
+import { and, desc, eq, isNull, lt, sql } from "drizzle-orm";
+import { PRODUCTION_CRON_JOBS } from "@/lib/cron-manifest";
 
 /**
  * Cron heartbeat: every scheduled job records a cron_runs row per run so the
@@ -11,48 +12,86 @@ import { desc, eq } from "drizzle-orm";
  * REPLIT_CRON_SETUP.md. When a schedule changes there, update it here too —
  * the watchdog alerts at 2× the expected interval.
  */
-export const EXPECTED_CRON_JOBS: { name: string; expectedIntervalMinutes: number }[] = [
-  { name: "escalation", expectedIntervalMinutes: 15 },
-  { name: "re-engage", expectedIntervalMinutes: 30 },
-  { name: "sequences", expectedIntervalMinutes: 60 },
-  { name: "lead-state", expectedIntervalMinutes: 15 },
-  { name: "commitment-timeout", expectedIntervalMinutes: 15 },
-  { name: "commitment-pursuit", expectedIntervalMinutes: 15 },
-  { name: "claim-timeout", expectedIntervalMinutes: 5 },
-  { name: "inbound-jobs", expectedIntervalMinutes: 5 },
-  { name: "sms-queue", expectedIntervalMinutes: 5 },
-  { name: "watchdog", expectedIntervalMinutes: 15 },
-  // Reporting and maintenance jobs. These intervals mirror the production
-  // scheduler; daily/weekly jobs receive the extra slack below.
-  { name: "daily-summary", expectedIntervalMinutes: 60 },
-  { name: "trial-emails", expectedIntervalMinutes: 24 * 60 },
-  { name: "weekly-report", expectedIntervalMinutes: 7 * 24 * 60 },
-  { name: "continuity", expectedIntervalMinutes: 30 },
-  { name: "crm-writeback", expectedIntervalMinutes: 5 },
-  { name: "crm-sync", expectedIntervalMinutes: 60 },
-  { name: "task-escalation", expectedIntervalMinutes: 15 },
-];
+export const EXPECTED_CRON_JOBS: { name: string; expectedIntervalMinutes: number }[] =
+  PRODUCTION_CRON_JOBS.map(({ name, expectedIntervalMinutes }) => ({
+    name,
+    expectedIntervalMinutes,
+  }));
+
+const CRON_LEASE_MINUTES = 10;
+
+export interface CronOverlapSkipped {
+  skipped: true;
+  reason: "already_running";
+}
+
+export function isCronOverlapSkipped(value: unknown): value is CronOverlapSkipped {
+  return !!value && typeof value === "object" && (value as CronOverlapSkipped).skipped === true;
+}
 
 /**
  * Wrap a cron handler body. Records start/finish/ok/duration in cron_runs and
- * rethrows failures so the route's own error handling still applies.
- * Heartbeat write failures never break the job itself.
+ * rethrows failures so the route's own error handling still applies. Lease
+ * acquisition is fail-closed: if runtime evidence cannot be persisted, the job
+ * does not run concurrently without protection.
  */
-export async function withCronHeartbeat<T>(jobName: string, fn: () => Promise<T>): Promise<T> {
+export async function withCronHeartbeat<T>(
+  jobName: string,
+  fn: () => Promise<T>,
+): Promise<T | CronOverlapSkipped> {
   const startedAt = new Date();
-  let runId: string | null = null;
-  try {
-    const inserted = await db
+  const leaseCutoff = new Date(startedAt.getTime() - CRON_LEASE_MINUTES * 60_000);
+
+  // A short transaction-level advisory lock serializes only lease acquisition.
+  // The job itself runs after that transaction releases its connection, so a
+  // burst of different jobs cannot exhaust the pool while holding long locks.
+  const runId = await db.transaction(async (tx) => {
+    await tx.execute(sql`SELECT pg_advisory_xact_lock(120344, hashtext(${jobName}))`);
+
+    const [active] = await tx
+      .select({ id: cronRuns.id })
+      .from(cronRuns)
+      .where(
+        and(
+          eq(cronRuns.jobName, jobName),
+          isNull(cronRuns.finishedAt),
+          sql`${cronRuns.startedAt} >= ${leaseCutoff}`,
+        ),
+      )
+      .orderBy(desc(cronRuns.startedAt))
+      .limit(1);
+    if (active) return null;
+
+    // A process killed before finish leaves an unfinished heartbeat. Close it
+    // visibly, then acquire a fresh lease so the next schedule can recover.
+    await tx
+      .update(cronRuns)
+      .set({
+        finishedAt: startedAt,
+        ok: false,
+        detail: { error: "lease_expired_recovered" },
+      })
+      .where(
+        and(
+          eq(cronRuns.jobName, jobName),
+          isNull(cronRuns.finishedAt),
+          lt(cronRuns.startedAt, leaseCutoff),
+        ),
+      );
+
+    const inserted = await tx
       .insert(cronRuns)
       .values({ jobName, startedAt })
       .returning({ id: cronRuns.id });
-    runId = inserted[0]?.id ?? null;
-  } catch (err) {
-    console.warn(`[cron-heartbeat] Failed to record start for ${jobName}:`, err instanceof Error ? err.message : err);
+    return inserted[0]?.id ?? null;
+  });
+
+  if (!runId) {
+    console.info(`[cron-heartbeat] Skipping overlapping run for ${jobName}`);
+    return { skipped: true, reason: "already_running" };
   }
 
   const finish = async (ok: boolean, detail?: Record<string, unknown>) => {
-    if (!runId) return;
     try {
       await db
         .update(cronRuns)

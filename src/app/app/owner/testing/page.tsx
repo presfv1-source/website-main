@@ -19,6 +19,7 @@ interface HealthCheck {
   label: string;
   ok: boolean;
   note: string;
+  action?: string | null;
 }
 
 interface Brokerage {
@@ -183,6 +184,9 @@ export default function TestingConsolePage() {
                 <div className="min-w-0">
                   <div className="text-sm font-medium">{c.label}</div>
                   <div className="text-xs text-muted-foreground">{c.note}</div>
+                  {!c.ok && c.action ? (
+                    <div className="mt-1 text-xs font-medium text-red-700">Next action: {c.action}</div>
+                  ) : null}
                 </div>
               </div>
             ))}

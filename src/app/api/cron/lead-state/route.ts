@@ -3,7 +3,7 @@ import { db } from "@/lib/db";
 import { brokerages, leads, messages, agentTasks } from "@/lib/db/schema";
 import { eq, and, ne, or, desc, gt, sql } from "drizzle-orm";
 import { validateCronSecret } from "@/lib/cron-auth";
-import { withCronHeartbeat } from "@/lib/cron-heartbeat";
+import { isCronOverlapSkipped, withCronHeartbeat } from "@/lib/cron-heartbeat";
 import { computeNba } from "@/lib/nba/engine";
 import { appendNbaHistory, buildNbaHistoryEntry } from "@/lib/nba/history";
 import type { Lead } from "@/lib/types";
@@ -19,6 +19,7 @@ export async function GET(req: NextRequest) {
   try {
     const start = Date.now();
     const result = await withCronHeartbeat("lead-state", () => processLeadStateUpdates());
+    if (isCronOverlapSkipped(result)) return NextResponse.json({ success: true, ...result });
     const elapsed = Date.now() - start;
     console.info(`[cron/lead-state] Completed in ${elapsed}ms — processed=${result.processed ?? 0}, stale=${result.stale ?? 0}`);
     return NextResponse.json({ success: true, elapsedMs: elapsed, ...result });

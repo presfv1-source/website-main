@@ -3,7 +3,7 @@ import { db } from "@/lib/db";
 import { brokerages, leads, users } from "@/lib/db/schema";
 import { eq, and, gte, sql } from "drizzle-orm";
 import { validateCronSecret } from "@/lib/cron-auth";
-import { withCronHeartbeat } from "@/lib/cron-heartbeat";
+import { isCronOverlapSkipped, withCronHeartbeat } from "@/lib/cron-heartbeat";
 import {
   sendTrialDay3Email,
   sendTrialDay7Email,
@@ -61,7 +61,9 @@ export async function GET(req: NextRequest) {
   if (deny) return deny;
 
   try {
-    return await withCronHeartbeat("trial-emails", () => runTrialEmails());
+    const result = await withCronHeartbeat("trial-emails", () => runTrialEmails());
+    if (isCronOverlapSkipped(result)) return NextResponse.json({ success: true, ...result });
+    return result;
   } catch (err) {
     console.error("[cron/trial-emails] Error:", err);
     return NextResponse.json(

@@ -9,7 +9,7 @@ import { canSendOutbound } from "@/lib/sms/can-send-outbound";
 import { sendSms } from "@/lib/twilio";
 import { createInAppNotification } from "@/lib/notifications/in-app";
 import { validateCronSecret } from "@/lib/cron-auth";
-import { withCronHeartbeat } from "@/lib/cron-heartbeat";
+import { isCronOverlapSkipped, withCronHeartbeat } from "@/lib/cron-heartbeat";
 import { computeLeadScore } from "@/lib/pipeline/scoring";
 import { computeNba } from "@/lib/nba/engine";
 import { appendNbaHistory, buildNbaHistoryEntry } from "@/lib/nba/history";
@@ -26,6 +26,7 @@ export async function GET(req: NextRequest) {
   try {
     const start = Date.now();
     const result = await withCronHeartbeat("task-escalation", () => processTaskEscalations());
+    if (isCronOverlapSkipped(result)) return NextResponse.json({ success: true, ...result });
     const elapsed = Date.now() - start;
     console.info(`[cron/task-escalation] Completed in ${elapsed}ms — escalated=${result.escalated ?? 0}`);
     return NextResponse.json({ success: true, elapsedMs: elapsed, ...result });

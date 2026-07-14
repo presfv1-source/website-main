@@ -12,6 +12,10 @@ const mockCreateInAppNotificationForBrokerage = vi.fn().mockResolvedValue(undefi
 const mockCanSendOutbound = vi.fn().mockResolvedValue({ allowed: true, reason: "ok" });
 
 vi.mock("@/lib/cron-auth", () => ({ validateCronSecret: vi.fn().mockReturnValue(null) }));
+vi.mock("@/lib/cron-heartbeat", () => ({
+  withCronHeartbeat: async (_job: string, work: () => Promise<unknown>) => work(),
+  isCronOverlapSkipped: () => false,
+}));
 vi.mock("@/lib/twilio", () => ({ sendSms: (...a: unknown[]) => mockSendSms(...a) }));
 vi.mock("@/lib/sms/can-send-outbound", () => ({
   canSendOutbound: (...a: unknown[]) => mockCanSendOutbound(...a),

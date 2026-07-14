@@ -3,7 +3,7 @@ import { db } from "@/lib/db";
 import { brokerages, leads, users } from "@/lib/db/schema";
 import { eq, and, isNotNull, sql } from "drizzle-orm";
 import { validateCronSecret } from "@/lib/cron-auth";
-import { withCronHeartbeat } from "@/lib/cron-heartbeat";
+import { isCronOverlapSkipped, withCronHeartbeat } from "@/lib/cron-heartbeat";
 import { createInAppNotification } from "@/lib/notifications/in-app";
 import { sendNotificationSms } from "@/lib/notifications/sms-delivery-log";
 import { routeLead } from "@/lib/pipeline/routing";
@@ -17,6 +17,7 @@ export async function GET(req: NextRequest) {
 
   try {
     const result = await withCronHeartbeat("claim-timeout", () => processClaimTimeouts());
+    if (isCronOverlapSkipped(result)) return NextResponse.json({ success: true, ...result });
     return NextResponse.json({ success: true, ...result });
   } catch (err) {
     console.error("[cron/claim-timeout] Error:", err);

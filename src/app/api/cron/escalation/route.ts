@@ -4,7 +4,7 @@ import { brokerages, leads, users, getEffectivePolicy } from "@/lib/db/schema";
 import { eq, and, isNotNull, sql } from "drizzle-orm";
 import { notifyEscalation } from "@/lib/pipeline/notify";
 import { validateCronSecret } from "@/lib/cron-auth";
-import { withCronHeartbeat } from "@/lib/cron-heartbeat";
+import { isCronOverlapSkipped, withCronHeartbeat } from "@/lib/cron-heartbeat";
 import { recordLeadEvent } from "@/lib/events/lead-events";
 
 export const dynamic = "force-dynamic";
@@ -17,6 +17,7 @@ export async function GET(req: NextRequest) {
   try {
     const start = Date.now();
     const result = await withCronHeartbeat("escalation", () => processEscalations());
+    if (isCronOverlapSkipped(result)) return NextResponse.json({ success: true, ...result });
     const elapsed = Date.now() - start;
     console.info(`[cron/escalation] Completed in ${elapsed}ms — escalated=${result.escalated ?? 0}`);
     return NextResponse.json({ success: true, elapsedMs: elapsed, ...result });

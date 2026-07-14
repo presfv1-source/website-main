@@ -2,6 +2,21 @@
 
 This project secures cron routes with `Authorization: Bearer $CRON_SECRET`.
 
+The canonical job list is `src/lib/cron-manifest.ts`, and the complete failure/recovery contract is in `docs/PRODUCTION_RUNTIME_RUNBOOK.md`. Tests fail if that manifest, `vercel.json`, or the route inventory drift apart.
+
+## Preferred Replit Scheduled Deployments
+
+Create these six schedules from the production commit. The runner calls every route in the cadence group, continues when a sibling fails, and exits non-zero after reporting failures.
+
+- `*/5 * * * *` -> `npm run cron:run -- five-minute`
+- `*/15 * * * *` -> `npm run cron:run -- quarter-hour`
+- `*/30 * * * *` -> `npm run cron:run -- half-hour`
+- `0 * * * *` -> `npm run cron:run -- hourly`
+- `0 14 * * *` -> `npm run cron:run -- daily`
+- `0 14 * * 1` -> `npm run cron:run -- weekly`
+
+Required deployment secrets: `CRON_SECRET` (32+ characters) and `NEXT_PUBLIC_APP_URL` (the published HTTPS origin). Do not configure both these groups and a second copy of the individual routes.
+
 ## Required before scheduling
 
 1. Set `CRON_SECRET` in Replit Secrets.

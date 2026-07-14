@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { validateCronSecret } from "@/lib/cron-auth";
-import { withCronHeartbeat } from "@/lib/cron-heartbeat";
+import { isCronOverlapSkipped, withCronHeartbeat } from "@/lib/cron-heartbeat";
 import { drainCrmWritebackJobs } from "@/lib/integrations/crm-writeback-queue";
 
 export const dynamic = "force-dynamic";
@@ -13,6 +13,7 @@ export async function GET(request: NextRequest) {
 
   try {
     const result = await withCronHeartbeat("crm-writeback", () => drainCrmWritebackJobs());
+    if (isCronOverlapSkipped(result)) return NextResponse.json({ success: true, ...result });
     console.info(
       `[cron/crm-writeback] requeuedStuck=${result.requeuedStuck} processed=${result.processed} completed=${result.completed} failed=${result.failed} dead=${result.dead}`,
     );

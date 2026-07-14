@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { processPendingSequences } from "@/lib/pipeline/sequences";
 import { validateCronSecret } from "@/lib/cron-auth";
-import { withCronHeartbeat } from "@/lib/cron-heartbeat";
+import { isCronOverlapSkipped, withCronHeartbeat } from "@/lib/cron-heartbeat";
 
 export async function GET(request: NextRequest) {
   try {
@@ -9,6 +9,7 @@ export async function GET(request: NextRequest) {
     if (deny) return deny;
 
     const results = await withCronHeartbeat("sequences", () => processPendingSequences());
+    if (isCronOverlapSkipped(results)) return NextResponse.json({ success: true, ...results });
 
     const sent = results.filter(r => r.sent).length;
     const failed = results.filter(r => !r.sent).length;

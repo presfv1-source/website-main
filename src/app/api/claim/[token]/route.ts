@@ -1,8 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
 import { and, eq, ne } from "drizzle-orm";
 import { db } from "@/lib/db";
-import { brokerages, claimTokens, leads, users } from "@/lib/db/schema";
-import { claimLeadAtomic } from "@/lib/notifications/claim";
+import { brokerages, claimTokens, users } from "@/lib/db/schema";
+import { claimLeadFromToken } from "@/lib/notifications/claim";
 import { createInAppNotification } from "@/lib/notifications/in-app";
 import { sendNotificationSms } from "@/lib/notifications/sms-delivery-log";
 import { buildLeadLink, formatPhone, formatSmsInlineLink } from "@/lib/sms/formatters";
@@ -12,50 +12,29 @@ export async function POST(
   { params }: { params: Promise<{ token: string }> },
 ) {
   const { token } = await params;
-  const [tokenRow] = await db
-    .select()
-    .from(claimTokens)
-    .where(eq(claimTokens.token, token))
-    .limit(1);
+  const claim = await claimLeadFromToken(token);
+  if (!claim.claimed) {
+    const status =
+      claim.error === "not_found" ? 404 :
+      claim.error === "expired" ? 410 :
+      claim.error === "unauthorized" ? 403 :
+      409;
+    return NextResponse.json(
+      {
+        success: false,
+        state: claim.error,
+        ...(claim.claimerName ? { claimerName: claim.claimerName } : {}),
+      },
+      { status },
+    );
+  }
 
-  if (!tokenRow) {
-    return NextResponse.json({ success: false, state: "not_found" }, { status: 404 });
-  }
-  if (tokenRow.usedAt) {
-    return NextResponse.json({ success: false, state: "already_claimed" }, { status: 409 });
-  }
-  if (tokenRow.expiresAt.getTime() < Date.now()) {
-    return NextResponse.json({ success: false, state: "expired" }, { status: 410 });
-  }
-
-  const [lead] = await db.select().from(leads).where(eq(leads.id, tokenRow.leadId)).limit(1);
-  const [agent] = await db.select().from(users).where(eq(users.id, tokenRow.agentId)).limit(1);
-  if (!lead || !agent) {
-    return NextResponse.json({ success: false, state: "not_found" }, { status: 404 });
-  }
+  const { lead, agent } = claim;
 
   const [brokerage] = await db.select().from(brokerages).where(eq(brokerages.id, lead.brokerageId)).limit(1);
   if (!brokerage) {
     return NextResponse.json({ success: false, state: "not_found" }, { status: 404 });
   }
-
-  const claim = await claimLeadAtomic({ leadId: lead.id, agentId: agent.id });
-  if (!claim.claimed) {
-    await db
-      .update(claimTokens)
-      .set({ usedAt: new Date() })
-      .where(eq(claimTokens.token, token));
-    return NextResponse.json(
-      { success: false, state: "already_claimed", claimerName: claim.claimerName ?? "A teammate" },
-      { status: 409 },
-    );
-  }
-
-  const now = new Date();
-  await db
-    .update(claimTokens)
-    .set({ usedAt: now })
-    .where(eq(claimTokens.leadId, lead.id));
 
   const leadLink = formatSmsInlineLink(buildLeadLink(claim.lead));
   if (agent.phone && (brokerage.twilioFromNumber || brokerage.twilioMessagingServiceSid)) {
@@ -76,7 +55,8 @@ export async function POST(
     .from(claimTokens)
     .where(and(eq(claimTokens.leadId, lead.id), ne(claimTokens.agentId, agent.id)));
   const siblingIds = new Set(siblingTokens.map((row) => row.agentId));
-  const members = await db.select().from(users).where(eq(users.brokerageId, brokerage.id));
+  const members = (await db.select().from(users).where(eq(users.brokerageId, brokerage.id)))
+    .filter((member) => member.isActive && !member.deletedAt);
 
   for (const other of members) {
     if (!siblingIds.has(other.id) || !other.phone || !(brokerage.twilioFromNumber || brokerage.twilioMessagingServiceSid)) continue;

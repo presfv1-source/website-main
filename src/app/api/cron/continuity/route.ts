@@ -6,7 +6,7 @@ import { sendSms } from "@/lib/sms";
 import { canSendOutbound } from "@/lib/sms/can-send-outbound";
 import { notifyEscalation } from "@/lib/pipeline/notify";
 import { validateCronSecret } from "@/lib/cron-auth";
-import { withCronHeartbeat } from "@/lib/cron-heartbeat";
+import { isCronOverlapSkipped, withCronHeartbeat } from "@/lib/cron-heartbeat";
 
 export const dynamic = "force-dynamic";
 
@@ -19,6 +19,7 @@ export async function GET(req: NextRequest) {
 
   try {
     const result = await withCronHeartbeat("continuity", () => processContinuity());
+    if (isCronOverlapSkipped(result)) return NextResponse.json({ success: true, ...result });
     return NextResponse.json({ success: true, ...result });
   } catch (err) {
     console.error("[cron/continuity] Error:", err);

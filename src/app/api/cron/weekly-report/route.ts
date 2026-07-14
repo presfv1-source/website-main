@@ -4,7 +4,7 @@ import { inAppNotifications } from "@/lib/db/schema";
 import { and, eq, gte, sql } from "drizzle-orm";
 import { sendEmail, EMAIL_SUPPORT } from "@/lib/email";
 import { validateCronSecret } from "@/lib/cron-auth";
-import { withCronHeartbeat } from "@/lib/cron-heartbeat";
+import { isCronOverlapSkipped, withCronHeartbeat } from "@/lib/cron-heartbeat";
 import { createInAppNotification } from "@/lib/notifications/in-app";
 import {
   getActiveBrokeragesForWeeklyReport,
@@ -32,6 +32,7 @@ export async function GET(req: NextRequest) {
 
   try {
     const result = await withCronHeartbeat("weekly-report", () => processWeeklyReports());
+    if (isCronOverlapSkipped(result)) return NextResponse.json({ success: true, ...result });
     return NextResponse.json({ success: true, ...result });
   } catch (err) {
     console.error("[cron/weekly-report] Error:", err);

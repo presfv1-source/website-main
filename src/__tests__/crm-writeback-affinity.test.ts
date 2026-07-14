@@ -27,10 +27,12 @@ describe("durable CRM destination affinity", () => {
 
   it("ships database guards and a non-destructive legacy-job upgrade", () => {
     const migration = readFileSync("drizzle/0051_fub_connection_affinity.sql", "utf8");
+    const journal = readFileSync("drizzle/meta/_journal.json", "utf8");
     expect(migration).toContain("crm_connections_connected_brokerage_provider_uniq");
     expect(migration).toContain("crm_connections_connected_fub_account_uniq");
     expect(migration).toContain("RAISE EXCEPTION");
     expect(migration).toContain("'connectionId'");
     expect(migration).toContain("'accountId'");
+    expect(journal).toContain('"tag": "0051_fub_connection_affinity"');
   });
 });

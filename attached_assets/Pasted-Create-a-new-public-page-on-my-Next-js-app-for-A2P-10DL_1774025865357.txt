@@ -1,0 +1,55 @@
+Create a new public page on my Next.js app for A2P 10DLC compliance verification.
+
+Goal:
+This page is ONLY to serve as a public, verifiable SMS opt-in example for Twilio/TCR campaign review. It must be publicly accessible without login and indexed like a normal page.
+
+Route:
+Create this route:
+ /sms-consent
+
+Page title:
+LeadHandler.ai SMS Consent
+
+Requirements:
+Build a simple, clean page with a centered card layout and minimal professional styling that matches the existing LeadHandler.ai branding.
+
+The page must contain:
+- Heading: "Request Real Estate Information"
+- Short description: "Submit your information to receive conversational text messages regarding your real estate inquiry."
+- Input field: Full Name
+- Input field: Mobile Phone Number
+- Optional input field: Property / Area of Interest
+- Submit button: "Submit Inquiry"
+
+Below the fields, include this exact consent language:
+
+By submitting this form, you agree to receive conversational text messages from LeadHandler.ai and/or a licensed real estate agent regarding your real estate inquiry. Message frequency varies. Message and data rates may apply. Reply STOP to opt out and HELP for help. Consent is not a condition of purchase. View our Privacy Policy and Terms of Service.
+
+Requirements for links:
+- "Privacy Policy" must link to: https://leadhandler.ai/privacy
+- "Terms of Service" must link to: https://leadhandler.ai/terms
+- Open links normally in the same tab unless app convention prefers new tab
+
+Compliance requirements:
+- This exact disclosure text must be visible directly on the page near the submit button
+- Do not hide the disclosure behind accordions, modals, or tooltips
+- The page must be accessible without authentication
+- The page should be deployable and publicly viewable so Twilio reviewers can verify consent flow
+
+Form behavior:
+- For now, no backend submission is required
+- On submit, prevent page refresh and show a simple success state message:
+  "Thanks — your inquiry has been received."
+- Keep it static and simple unless existing project patterns make a lightweight API route easy
+
+Technical constraints:
+- Use existing app stack and UI components already in the codebase
+- Match current site styling
+- Make the implementation production-ready and clean
+- Do not overcomplicate it
+- Make sure mobile layout looks good
+
+Also:
+- Add metadata title and description for the page
+- Make sure this route is included in the deployed app build
+- After creating it, tell me the exact file paths created/edited

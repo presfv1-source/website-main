@@ -1,0 +1,681 @@
+You are working inside the existing LeadHandler.ai app. Do not rebuild the backend. Do not rewrite the product. This is a full UI/UX clarity overhaul.
+
+Goal:
+Make LeadHandler feel like a premium, broker-friendly lead accountability command center.
+
+The app should not feel like a developer dashboard, CRM table, or raw state machine. Every page should clearly answer:
+- What is happening?
+- Who owns this lead?
+- What needs to happen next?
+- Is anything at risk?
+- What should I click?
+
+Important product framing:
+LeadHandler is an AI lead operating system for real estate brokerages. It contacts leads, qualifies them, secures callback windows, assigns accountability to agents, tracks follow-up, and escalates if leads are dropped.
+
+Do not use internal technical language on broker/agent-facing pages.
+
+==================================================
+GLOBAL UX RULES
+==================================================
+
+1. Replace internal/system language with human product language.
+
+Avoid broker/agent-facing terms like:
+- next gate
+- handoff blocking
+- agent q pending
+- NBA
+- pipeline engine
+- Twilio
+- Retell
+- A2P
+- 10DLC
+- webhook
+- API
+- JSON
+- SID
+- cron
+- RAG
+- embeddings
+- provider error
+- payload
+- TCPA
+- POST request
+
+Use human terms:
+- Missing info
+- Needs review
+- Waiting on agent
+- Callback not secured
+- Texting approval
+- Texting permission
+- Lead intake link
+- Lead source connection
+- Voice assistant
+- Text messaging
+- Message delivery issue
+- Automated follow-up
+- AI is following up
+- Ready for agent
+- Callback secured
+
+Technical terms may only appear inside:
+- Platform Admin
+- Advanced Setup
+- Developer Details
+- Debug panels
+
+2. Use consistent user-facing lead statuses:
+
+New
+AI Contacting
+Qualifying
+Ready for Callback
+Callback Secured
+Assigned to Agent
+Waiting on Agent
+Needs Review
+Overdue
+Opted Out
+Closed
+
+Map existing backend statuses/canonical states into these UI labels. Do not break backend state machine.
+
+3. Every important screen should have a “next action” hierarchy:
+- top summary
+- status/owner/deadline
+- suggested action
+- supporting details
+- history/timeline
+
+4. Use clean cards, whitespace, and strong hierarchy.
+Premium SaaS style:
+- white/off-white background
+- blue primary accent
+- soft cards
+- rounded corners
+- clear section headers
+- minimal clutter
+- fewer tiny pills
+- fewer gray labels
+- mobile responsive
+
+5. Role-specific UX:
+Broker/owner sees operational control and accountability.
+Agent sees only assigned work and next actions.
+Platform admin sees diagnostics and technical tools.
+
+==================================================
+LEAD DETAIL PANEL REDESIGN
+==================================================
+
+This is the highest priority.
+
+The current lead detail panel is too fragmented and uses internal language. Redesign it so the top of the panel instantly answers:
+
+- Who is this lead?
+- What do they want?
+- Who owns it?
+- What is the next step?
+- When is it due?
+- What is missing?
+- Is AI or a human responsible?
+
+Create a new top section called:
+
+“Lead Command Summary”
+
+Layout:
+
+Header:
+- Lead name
+- phone/email
+- source
+- status pill
+- assigned agent/avatar or “Unassigned”
+- risk indicator if any
+
+Primary action card:
+Title examples:
+- “AI is still qualifying this lead”
+- “Callback secured — waiting on agent”
+- “Lead needs broker review”
+- “Missing info before handoff”
+- “Agent follow-up overdue”
+
+Show:
+- Current owner: AI / Agent / Broker / Unassigned
+- Next step: plain English
+- Due by: time/deadline if applicable
+- Suggested action button
+
+Examples:
+If qualifying:
+“AI is still qualifying this lead”
+“Missing: location, timeline, budget/financing, callback window”
+Button: “Send follow-up”
+
+If committed assigned:
+“Callback secured”
+“Preston Male needs to call by Thu 11:00 AM”
+Button: “View handoff”
+
+If committed unassigned:
+“Callback secured but no agent assigned”
+“Assign an agent now so this lead is not dropped”
+Button: “Assign agent”
+
+If needs review:
+“Lead needs human review”
+“AI is paused because it needs broker input”
+Button: “Review conversation”
+
+Replace “WHAT’S BLOCKING HANDOFF” with:
+“Still needed before agent handoff”
+
+Replace “NEXT BEST ACTION” with:
+“Recommended next step”
+
+Replace “LEAD SNAPSHOT” with:
+“Lead profile”
+
+Replace “Agent Q Pending” with:
+“Agent question pending” or better, “Lead asked a question”
+
+Lead profile should show:
+- Type: Buyer/Seller/Investor/Renter/Unknown
+- Area
+- Budget
+- Timeline
+- Financing
+- Source
+- Consent/Texting permission
+- Assigned agent
+
+Missing info should be grouped cleanly:
+“Missing info”
+- Location
+- Timeline
+- Budget/financing
+- Callback window
+
+Conversation section:
+- Show last few messages
+- Button: “Open full conversation”
+- Avoid raw internal tags
+
+Timeline section:
+Show human-friendly events:
+- Lead received from Zillow
+- AI sent first text
+- Lead replied
+- Qualification updated
+- Callback window offered
+- Callback secured
+- Assigned to Preston
+- Agent notified
+- Follow-up overdue
+
+Agent assignment section:
+- If unassigned, make assignment highly visible
+- Select agent
+- Context note
+- Button: “Assign and notify agent”
+- Explain what happens: “The agent will receive the lead summary and callback deadline.”
+
+==================================================
+LEADS LIST REDESIGN
+==================================================
+
+The leads table should not feel like a database.
+
+Improve columns:
+- Lead
+- Source
+- Stage
+- Next step
+- Owner
+- Due / Age
+- Score
+
+Use human labels.
+
+Examples:
+Stage:
+- AI Contacting
+- Qualifying
+- Callback Secured
+- Waiting on Agent
+- Needs Review
+
+Next step:
+- “Ask for location”
+- “Secure callback window”
+- “Agent call due 11:00 AM”
+- “Assign agent”
+- “Manual review”
+
+Owner:
+- AI
+- Preston Male
+- Broker
+- Unassigned
+
+Add quick filters:
+- Needs attention
+- Callback secured
+- Unassigned
+- Overdue
+- AI working
+- Opted out
+- Test leads
+
+Make row click target obvious.
+
+Avoid confusing combinations like:
+- “new” + “AI Working”
+- “appointment” + “Waiting for Agent”
+
+Instead present one primary stage and one next step.
+
+==================================================
+BROKER DASHBOARD REDESIGN
+==================================================
+
+Dashboard should answer:
+“What needs my attention today?”
+
+Top section:
+“Today’s Lead Operations”
+
+Cards:
+1. New Leads
+2. AI Following Up
+3. Ready for Callback
+4. Callback Secured
+5. Waiting on Agent
+6. Needs Review
+7. Overdue Follow-Up
+8. Message Delivery Issues
+
+Each card should use broker-friendly text and have a click/filter action.
+
+Main priority panel:
+“Needs Your Attention”
+
+Group items by reason:
+- Callback secured but no agent assigned
+- Agent follow-up overdue
+- AI needs broker review
+- Texting permission missing
+- Message delivery issue
+
+Each item should show:
+- Lead name
+- Source
+- Reason
+- Owner
+- Age
+- CTA
+
+Add a “Recent wins” section:
+- Qualified leads
+- Callback windows secured
+- Agent follow-ups completed
+- Rescued leads
+
+Add “System readiness” mini-card:
+- Lead sources
+- Text messaging
+- Team assignment
+- Follow-up protection
+- Reports
+
+Make “Test leads hidden” actually obvious. If test leads are excluded, counts should reflect that. If counts include test data, label it clearly.
+
+==================================================
+AGENT DASHBOARD / AGENT VIEW
+==================================================
+
+Agent view should be simple.
+
+Agent dashboard should show:
+- Calls due now
+- New assigned leads
+- Overdue follow-ups
+- Recently updated leads
+
+Agent lead card should answer:
+- Who is the lead?
+- What do they want?
+- What did AI learn?
+- What do I need to do?
+- When is it due?
+
+Agent actions:
+- Call lead
+- Text lead
+- Mark contacted
+- No answer
+- Appointment set
+- Reschedule
+- No show
+- Lost
+- Closed
+
+Do not show agents:
+- Billing
+- Routing settings
+- platform admin
+- raw technical diagnostics
+- other agents’ leads
+- lead source setup
+- internal AI/debug details
+
+If agent tries forbidden route, show a clean message:
+“This area is for brokerage owners. Go back to your assigned leads.”
+
+Do not show a crash.
+
+==================================================
+AGENTS / TEAM PAGE REDESIGN
+==================================================
+
+The Agents page should answer:
+“Is my team ready to receive leads?”
+
+Top readiness card:
+- Active agents
+- Routing eligible agents
+- Agents missing phone/email
+- Overloaded agents
+- Unassigned committed leads
+
+Agent rows:
+- Name
+- Active toggle
+- Phone/email readiness
+- Current assigned leads
+- Overdue tasks
+- Last active
+- Handoff acceptance
+- Routing status
+
+Invite agent modal:
+Current modal is okay but improve copy.
+
+Fields:
+- Full name
+- Email
+- Mobile number
+- Role
+- Routing eligible toggle
+
+Button:
+“Send invite”
+
+After invite:
+Show confirmation:
+“Invite sent. The agent will create an account or sign in with this email.”
+
+Do not use /sign-in anywhere. Use /login or /signup.
+
+If agent has no phone:
+Show warning:
+“Agent can receive in-app tasks, but SMS handoffs require a mobile number.”
+
+==================================================
+ROUTING PAGE FIX + REDESIGN
+==================================================
+
+Current /app/routing showed “Something went wrong.” Fix this.
+
+Routing page should explain routing in broker terms.
+
+Options:
+1. Round robin
+“Leads rotate evenly across active agents.”
+
+2. Broker review
+“Broker reviews qualified leads before assigning.”
+
+3. Rules-based
+“Route certain leads by area, price range, source, or language.”
+
+4. Team queue / claim mode
+“Agents can claim leads from a shared queue. Broker is alerted if nobody claims.”
+
+Show:
+- Current mode
+- Active agents
+- Who can receive leads
+- What happens if no agent is available
+- Escalation timing
+
+Add test panel:
+“Test routing”
+- Choose fake lead source/area/budget
+- Shows which agent would receive it
+- No real lead created
+
+==================================================
+SETTINGS / LEAD SOURCE CONNECTION REDESIGN
+==================================================
+
+Current settings still feels too technical.
+
+Rename visible concepts:
+- “Advanced: Manual API Integration” → “Advanced developer setup”
+- “POST request” → hide inside Advanced developer setup
+- “Import consent compliance” → “Texting permission for imported leads”
+- “TCPA requires...” → “Only text leads when you have permission to contact them.”
+
+Lead Source Connection page should have:
+
+1. Lead Sources
+“Connect where your leads already go today.”
+
+Cards:
+- Website leads
+- CRM leads
+- Lead intake link
+- Manual import
+- Inbound texts
+- Voice calls
+
+2. Texting Permission
+“Tell LeadHandler which imported leads are safe to text.”
+
+Options:
+- Website form consent
+- CRM consent field
+- Portal inquiry consent
+- Manual confirmation
+- Unknown / review first
+
+3. Test lead
+Button: “Send test lead”
+Result: clearly states if created, duplicate, or blocked.
+
+4. Advanced setup
+Collapsed by default:
+- Lead Intake Link
+- Secure Intake Key
+- Example lead data
+- Developer instructions
+
+Do not show JSON/API/webhook language unless expanded.
+
+==================================================
+TRUST CENTER / LAUNCH READINESS
+==================================================
+
+If Trust Center exists, redesign with broker-friendly statuses.
+
+Sections:
+- Lead Sources
+- Text Messaging
+- Voice Assistant
+- Team Assignment
+- Follow-Up Protection
+- Texting Permission
+- Reports
+
+Statuses:
+- Ready
+- Needs setup
+- Needs attention
+- Paused
+- Test mode
+
+Each section should show:
+- Status
+- Why it matters
+- What to do next
+- CTA
+
+Example:
+“Text Messaging — Needs attention”
+“Automated outbound texts are pending carrier approval. Leads can still be saved and reviewed.”
+Button: “View texting setup”
+
+Do not show raw vendor details unless Advanced.
+
+==================================================
+OWNER / PLATFORM ADMIN UX
+==================================================
+
+Platform admin can show technical detail, but should still be organized.
+
+Owner dashboard should have:
+- Brokerages
+- MRR
+- active leads
+- launch readiness
+- system issues
+- test/demo tools
+
+Add/verify Launch Readiness Center if requested:
+- /app/owner/launch-readiness currently 404s
+- Either implement it or remove any references
+- Only super_admin/owner can access
+- Can generate/reset test data safely
+- All test data marked
+- No real SMS/Retell/Stripe calls
+
+QA Workspace:
+Make it clearer:
+- “Test AI conversation”
+- “No real messages are sent”
+- Show pipeline output clearly
+- Add buyer/seller presets
+- Add sample messages
+
+==================================================
+COPY TONE
+==================================================
+
+Voice:
+- premium
+- calm
+- operational
+- broker-friendly
+- no hype
+- no developer jargon
+
+Examples:
+
+Bad:
+“AI needs help — please review and decide next step”
+
+Better:
+“This lead needs review before we hand it to an agent.”
+
+Bad:
+“Still qualifying — next gate: Location”
+
+Better:
+“AI is missing the lead’s preferred area.”
+
+Bad:
+“Appointment not secured”
+
+Better:
+“Callback window not secured yet.”
+
+Bad:
+“Import consent compliance”
+
+Better:
+“Texting permission for imported leads”
+
+Bad:
+“Manual API Integration”
+
+Better:
+“Advanced developer setup”
+
+Bad:
+“Agent Q Pending”
+
+Better:
+“Lead asked a question — agent review recommended”
+
+==================================================
+MOBILE RESPONSIVENESS
+==================================================
+
+Redesign major pages for mobile:
+- dashboard
+- leads
+- lead detail drawer
+- inbox
+- agents
+- settings
+
+Mobile requirements:
+- no horizontal overflow
+- cards stack cleanly
+- lead detail drawer is readable
+- main action buttons are reachable
+- tables become cards or horizontally scroll intentionally
+- agent view works well on mobile
+
+==================================================
+IMPLEMENTATION RULES
+==================================================
+
+Do not break:
+- backend pipeline
+- Twilio/Retell behavior
+- lead state machine
+- permissions
+- database schema unless necessary
+- existing tests
+
+Do:
+- reuse existing components where possible
+- centralize status label mapping
+- centralize copy mapping for technical → human language
+- add comments where internal states are mapped to user-facing labels
+- keep advanced/admin technical views available for platform admins
+
+Add or update tests:
+- routing page no longer crashes
+- agent cannot access owner pages
+- broker-facing pages do not show forbidden technical words except advanced sections
+- lead detail renders correct summary for:
+  - qualifying lead
+  - committed assigned lead
+  - committed unassigned lead
+  - needs review lead
+  - opted-out lead
+- dashboard cards render human labels
+- invite link uses /login or /signup, not /sign-in
+
+Definition of done:
+A broker can open the app and understand the state of their leads in under 10 seconds.
+An agent can open the app and know exactly who to call, why, and by when.
+A platform admin can still access technical diagnostics.
+No broker-facing page feels like a developer tool.

@@ -1,0 +1,62 @@
+CONTEXT
+This is the marketing site (leadhandler.ai), not the app. Apply all changes to the marketing site codebase only.
+
+FIX 1 — Make Twilio number the PRIMARY demo CTA
+In src/components/marketing/try-it-live.tsx:
+The phone number and QR code should be the MAIN action, not secondary to the simulator. Restructure the layout so:
+
+Big bold heading: "Text this number now"
+The actual phone number displayed large (from NEXT_PUBLIC_DEMO_PHONE)
+QR code right beside it (see Fix 2 for local QR generation)
+One line under it: "Pretend you're a lead. The AI will text you back in seconds."
+Quick message buttons below: "I want to buy", "I want to sell", "Just browsing" — styled as SMS-style tap-to-copy chips
+The chat simulator below that as a secondary "or try it here" fallback — not the main event
+
+
+FIX 2 — Replace external QR generator with local package
+Currently using api.qrserver.com for QR generation. Replace with the qrcode.react package.
+Install: npm install qrcode.react
+In try-it-live.tsx, replace the external QR image with:
+tsximport { QRCodeSVG } from 'qrcode.react';
+
+// Replace the <img> tag pointing to api.qrserver.com with:
+<QRCodeSVG 
+  value={`sms:${DEMO_PHONE}`}
+  size={140}
+  bgColor="transparent"
+  fgColor="#ffffff"
+  level="M"
+/>
+No external dependency. Works offline. Faster load.
+
+FIX 3 — Simplify AI mode switching
+In try-it-live.tsx, the Direct / Conversational / Concierge mode switcher is creating friction.
+
+Set conversational as the default and only mode visible initially
+Move the mode switcher to a small collapsed "Compare AI styles →" toggle below the simulator
+When expanded it shows the three modes
+This reduces visual noise on first load while keeping the feature accessible
+
+
+FIX 4 — Add trust language near demo and pricing CTAs
+In the demo section (try-it-live.tsx) add a small trust strip directly below the phone number / QR code:
+✓ Real SMS conversations  ✓ Broker reviews before handoff  ✓ After-hours lead capture  ✓ Opt-out handling built in
+Style as small muted pills/badges, one line, nothing loud.
+In the pricing section (src/components/marketing/Pricing.tsx or pricing page), add below the plan cards:
+✓ Fair Housing aware  ✓ Full conversation audit trail  ✓ Routing rules you control  ✓ Cancel anytime
+Same muted treatment — not a feature list, just reassurance signals near the buy button.
+
+FIX 5 — Internal dev indicator for demo fallback
+In try-it-live.tsx, the fallbackRespond() function fires when the API fails. Add a small indicator visible ONLY when NODE_ENV === 'development' or when a ?debug=1 query param is present:
+tsx// Show only in dev or debug mode
+{isDebug && lastResponseWasFallback && (
+  <span className="text-xs text-amber-400 opacity-60">⚠ fallback response</span>
+)}
+Track lastResponseWasFallback as a boolean state — set to true when fallbackRespond() is used, false when real API responds. This lets you test internally without guessing if the real model is responding.
+
+DO NOT
+
+Do not change any app code (app.leadhandler.ai)
+Do not change pricing amounts
+Do not redesign the page layout — surgical fixes only
+Do not add new pages

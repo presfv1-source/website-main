@@ -1,0 +1,49 @@
+Edit A2P Campaign Details
+
+Close modal
+This Campaign was failed upon review. Please review the failed issues and fix them. Once you fix theses issues, resubmit for verification.
+
+Campaign description
+LeadHandler.ai powers SMS lead response for real estate brokerages. When a consumer submits an inquiry through a brokerage's lead capture form (website, listing page, or ad), they provide their phone number and consent via an unchecked checkbox with clear SMS disclosure. The platform then sends conversational SMS for lead qualification, appointment scheduling, and agent routing. Messages are only sent after the consumer initiates contact or submits their information through a consent form. This campaign does not send unsolicited marketing messages.
+Describe what you will be using this campaign for.
+The campaign submission has been reviewed and rejected due to issues verifying the Call to Action (CTA) provided for the campaign. 
+Learn more
+Sample message #1
+LeadHandler: Hi {{name}}, thanks for reaching out about real estate in {{city}}. Are you looking to buy or sell?
+Provide an example of a message that you will be sending with this campaign. This message sample will be used by carriers to help identify your traffic.
+Sample message #2
+LeadHandler: Got it — what price range are you considering? Reply STOP to opt out.
+Provide an example of a message that you will be sending with this campaign. This message sample will be used by carriers to help identify your traffic.
+Sample message #3
+LeadHandler: Thanks! A local agent will reach out shortly. Reply HELP for help or STOP to unsubscribe.
+Provide an example of a message that you will be sending with this campaign. This message sample will be used by carriers to help identify your traffic.
+Sample message #4
+LeadHandler: Hi {{name}}, just checking in — are you still interested in speaking with an agent?
+Provide an example of a message that you will be sending with this campaign. This message sample will be used by carriers to help identify your traffic.
+Sample message #5
+LeadHandler: You’re now connected with {{agent_name}}. They’ll assist you from here. Reply STOP to opt out.
+Provide an example of a message that you will be sending with this campaign. This message sample will be used by carriers to help identify your traffic.
+Message contents
+Messages will include embedded links.
+Messages will include phone numbers.
+Messages include content related to direct lending or other loan arrangement.
+Messages include age-gated content as defined by Carrier and CTIA guidelines
+How do end-users consent to receive messages? (40-2048 characters)
+End users provide consent by entering their phone number on a LeadHandler.ai-powered real estate lead capture form and selecting an unchecked consent checkbox. The checkbox includes disclosure language: "I agree to receive SMS messages from [Brokerage Name] regarding my real estate inquiry. Message frequency varies. Msg & data rates may apply. Reply STOP to opt out." The checkbox is unchecked by default and must be actively selected before the form can be submitted. Messages are only sent after the consumer initiates contact. A sample of this consent flow is documented at https://leadhandler.ai/sms-consent
+
+Opt-in Message-   Thanks for reaching out! You'll receive SMS updates about your real estate inquiry. Reply STOP anytime to opt out.
+
+Opt-in Keywords- START, YES, 
+
+Call to Action (CTA) https://leadhandler.ai/sms-consent
+This field should describe how end users opt-in to the campaign, therefore giving consent to the sender to receive their messages. If multiple opt-in methods can be used for the same campaign, they must all be listed. 
+Learn more
+The campaign submission has been reviewed and it was rejected because of provided Opt-in information. 
+Learn more
+Privacy Policy URL
+https://leadhandler.ai/privacy
+Enter a direct link to your privacy policy. This document must detail what data you collect, how it’s used, and confirm that information won’t be shared with third parties or for marketing purposes.
+Terms and Conditions URL
+https://leadhandler.ai/terms
+Provide a direct link to your terms and conditions. Ensure it includes the program name, description, message/data rates, message frequency, support contact info, and opt-out instructions (HELP and STOP in bold). For more details, see Twilio Support Article.
+I agree the above information is correct.Learn more about the vetting fee

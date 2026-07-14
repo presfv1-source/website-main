@@ -1,0 +1,144 @@
+REPLIT BUILD SCRIPT — FOLLOW UP BOSS NATIVE INTEGRATION FIRST (kvCORE READY LATER)
+
+Goal
+Ship ONE native CRM integration now (Follow Up Boss) with true self-onboarding:
+Broker clicks Connect → logs in/approves → LeadHandler auto-ingests leads (no Zapier, no manual mapping).
+Architect everything so kvCORE (and others) can be added later without refactoring UI or backend.
+
+Constraints / keep existing
+- Keep current universal webhook (/api/webhooks/lead) + secret + intakeLogs + dedupe + consent gating + computeNextField/isFullyQualified + sendCrmLeadOutreach.
+- Native integrations must feed into the SAME ingestion function used by the webhook route.
+
+----------------------------------------------------------------------
+1) DATA MODEL (future-proof for kvCORE)
+Create/ensure a generic crmConnections table (even if only FUB used now):
+
+crmConnections:
+- id uuid pk
+- brokerageId uuid fk
+- provider varchar(30) NOT NULL  // "followupboss" now; "kvcore" later
+- status varchar(20) NOT NULL default "connected"  // connected|error|disconnected
+- accessToken text nullable (encrypted)
+- refreshToken text nullable (encrypted)
+- tokenExpiresAt timestamp nullable
+- webhookId varchar(255) nullable
+- lastSyncAt timestamp nullable
+- lastError text nullable
+- createdAt/updatedAt timestamps
+
+Add encryption helpers using ENV INTEGRATION_ENCRYPTION_KEY.
+Do NOT expose tokens to client after saving.
+
+----------------------------------------------------------------------
+2) SHARED INGESTION FUNCTION (single pipeline)
+Create one internal server function:
+ingestLeadFromImport({ brokerageId, source, externalLeadId, name, phone, email, message, sourceDetail, metadataFields..., consentStatus, consentSource, triggerAi })
+
+This function must:
+- merge-update missing fields only
+- enforce idempotency/dedupe rules
+- log to intakeLogs
+- enforce consent gate for triggerAi
+- call sendCrmLeadOutreach when triggerAi allowed
+
+IMPORTANT: both /api/webhooks/lead AND all native connectors must call this same function.
+
+----------------------------------------------------------------------
+3) FOLLOW UP BOSS — SELF CONNECT (OAuth) + AUTO WEBHOOK REGISTRATION
+Implement routes:
+
+A) GET /api/integrations/followupboss/start
+- owner/admin only, brokerage-scoped
+- build signed state (includes brokerageId + csrf)
+- redirect to FUB OAuth authorize URL with client_id + redirect_uri + state
+
+B) GET /api/integrations/followupboss/callback
+- validate state
+- exchange code for token (store encrypted)
+- upsert crmConnections row { provider:"followupboss", status:"connected", token... }
+- immediately register FUB webhook subscription pointing to:
+  APP_URL + "/api/integrations/followupboss/webhook"
+  (Include brokerageId in querystring OR store in webhook config if supported)
+- store returned webhookId in crmConnections
+- redirect back to onboarding step 5 with success toast
+
+C) POST /api/integrations/followupboss/webhook
+- receive FUB events
+- resolve brokerageId securely (prefer: webhook config includes brokerageId; fallback: map by webhookId)
+- normalize payload -> ingestLeadFromImport(...)
+  - source="followupboss"
+  - externalLeadId = FUB lead/contact id
+  - map fields to what buildKnownFields expects (intent/area/financing/property_address/etc.)
+- triggerAi behavior:
+  - default false OR controlled by brokerage setting "autoTextNewCrmLeads"
+  - still must pass consent gate
+
+D) POST /api/integrations/followupboss/disconnect
+- delete webhook subscription in FUB (if endpoint available) and mark connection disconnected
+- remove tokens from db or keep but disabled
+
+ENV needed:
+- APP_URL
+- FUB_CLIENT_ID
+- FUB_CLIENT_SECRET
+- FUB_REDIRECT_URI
+- INTEGRATION_ENCRYPTION_KEY
+
+Also: rate limit webhook endpoint + log all events to intakeLogs.
+
+----------------------------------------------------------------------
+4) ONBOARDING STEP 5 UI (format built to add kvCORE later)
+In Step 5 “Connect Leads”:
+
+- Title: Connect Leads
+- Subtitle: Connect your CRM so we respond instantly and skip questions you already have.
+
+Connection cards (format is provider-agnostic):
+- Follow Up Boss (Recommended)
+  Button: Connect
+  Status: Not connected / Connected ✓ / Error (View)
+  Secondary: Disconnect (when connected)
+
+- kvCORE (Coming soon)
+  Disabled card with “Coming soon” badge
+  DO NOT remove later; keep the same card layout so adding kvCORE is just enabling it.
+
+- Other CRM
+  Button: Connect another CRM
+  Opens Advanced modal with:
+    - Lead delivery link (copy)
+    - Security key (masked/reveal/copy)
+    - Zapier/Make steps (mention Zapier only inside this modal)
+
+Add “Send test lead” button (uses existing test-webhook) and show last 3 intakeLogs statuses.
+
+Avoid words “webhook” and “JSON” on the main page; keep them in Advanced.
+
+Files:
+- onboarding step component should render from an array of providers:
+  providers = [{id:"followupboss", label:"Follow Up Boss", status}, {id:"kvcore", label:"kvCORE", comingSoon:true}, {id:"other", ...}]
+So kvCORE later is plug-in.
+
+----------------------------------------------------------------------
+5) SETTINGS PAGE (same provider-agnostic layout)
+Add section “Integrations” with provider cards using same component as onboarding:
+- Follow Up Boss connect/disconnect + status + last sync
+- kvCORE coming soon (placeholder)
+- Other CRM (webhook + secret + logs)
+
+This prevents future formatting refactors.
+
+----------------------------------------------------------------------
+Acceptance tests
+1) Broker clicks Connect Follow Up Boss → OAuth → returns Connected ✓
+2) New lead created in FUB triggers webhook → creates intakeLogs row → creates/updates lead
+3) If triggerAi enabled AND consent passes → sends one SMS asking NEXT_FIELD_TO_ASK
+4) Duplicate webhook deliveries do not send duplicate SMS (externalLeadId dedupe)
+5) UI already has kvCORE card placeholder and generic provider layout so enabling kvCORE later is minimal
+
+Build order
+1) crmConnections + encryption + shared ingestLeadFromImport
+2) FUB OAuth + webhook register/receive + disconnect
+3) Onboarding step 5 provider-agnostic UI + kvCORE placeholder
+4) Settings integrations section using same UI components
+Done.

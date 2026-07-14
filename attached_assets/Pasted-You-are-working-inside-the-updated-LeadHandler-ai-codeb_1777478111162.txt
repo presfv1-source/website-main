@@ -1,0 +1,133 @@
+You are working inside the updated LeadHandler.ai codebase. Do not add new features. This is a final stabilization pass for the commitment/SMS/accountability spine.
+
+Main goal:
+After a lead commits by replying "1", "2", or a free-form time, the system should create exactly one commitment task, exactly one lead-facing confirmation message, exactly one agent handoff, and exactly one calendar event if calendar verified.
+
+Fix these issues:
+
+1. Eliminate duplicate lead-facing confirmation texts.
+
+Current problem:
+- handleRescheduleSlotSelection / handleAwaitingCommitmentFreeForm calls runPostCommitmentFlow.
+- runPostCommitmentFlow sends the official lead confirmation SMS.
+- then the SMS pipeline sends the returned string from the handler, causing the lead to potentially receive two confirmation texts.
+
+Desired behavior:
+- runPostCommitmentFlow remains the single owner of the official lead confirmation SMS.
+- SMS handlers should not send a second confirmation after runPostCommitmentFlow succeeds.
+- Update the handler return type if needed, for example:
+  { handled: true, reply?: string, outboundAlreadySent?: boolean }
+- processInboundSms must respect outboundAlreadySent and skip sending another SMS.
+- Still insert/log the inbound reply.
+
+2. Log the official lead confirmation SMS into messages.
+
+In runPostCommitmentFlow:
+- capture sendSms result SID.
+- insert an outbound messages row for the official confirmation SMS.
+- include metadata like:
+  {
+    type: "commitment_confirmation",
+    taskId,
+    commitmentDetail,
+    verified,
+    idempotent: true
+  }
+- if the SMS is simulated, preserve simulated metadata.
+- do not insert duplicates if leadConfirmationSentAt already existed or claim was lost.
+
+3. Add failure visibility for pre-status-callback send failures.
+
+If sendSms throws before Twilio returns a SID:
+- record lead_events row:
+  type: "sms.failed" or "sms.send_failed"
+  metadata: { site: "lead_confirmation", taskId, error }
+- set a visible lead risk/needsActionReason if the lead is committed or agent-working.
+- do not silently swallow the failure.
+
+Do the same for agent handoff send/email failure:
+- record "agent_handoff.failed" event if SMS/email/in-app handoff fails.
+- do not spam retries.
+
+4. Add DB-level protection for active commitment tasks.
+
+Add a migration with a partial unique index enforcing:
+one active commitment-related task per lead.
+
+Condition:
+status IN ('pending', 'overdue')
+AND task_type IN ('callback', 'consult', 'assignment_required', 'claim_required')
+
+Use a safe PostgreSQL partial unique index.
+
+Before creating the index, reconcile existing duplicates if needed:
+- keep newest active task
+- mark older duplicate active commitment tasks as canceled
+- do not touch completed/canceled/no_show/rescheduled history.
+
+5. Make unassigned committed leads raw-status safe.
+
+In ensureCommittedLeadAccountability:
+- do not store unassigned committed leads as ordinary "qualified" if that causes old raw-status queries to miss them.
+- Prefer:
+  status = "committed"
+  conversationState = "committed"
+  needsActionReason = "no_assigned_agent"
+  assignedAgentId = null
+- canonical state should still display COMMITTED_UNASSIGNED.
+- Update dashboard/API queries if they currently only rely on raw status.
+
+6. Clarify Messaging Service architecture.
+
+LeadHandler architecture should be:
+- twilioFromNumber = the actual assigned brokerage sender number
+- twilioMessagingServiceSid = optional sending mechanism/campaign service
+- every brokerage using SMS should still have twilioFromNumber stored
+
+Update trust center/settings copy and checks accordingly:
+- SMS is not launch-ready unless an assigned sender number exists.
+- Messaging Service alone is not enough for inbound routing/STOP/START unless a number is also stored.
+- Do not let the UI imply Messaging Service SID replaces the brokerage number.
+
+7. Patch remaining number-only paths enough for MVP.
+
+Find places that still require twilioFromNumber and decide:
+- if this path truly needs assigned number, show a clear launch-readiness warning
+- if it can use messagingServiceSid safely, support both
+
+Check at least:
+- src/app/api/webhooks/twilio/sms/route.ts
+- src/lib/db/queries.ts getBrokerageByTwilioNumber
+- src/app/api/webhooks/twilio/status/route.ts owner notify
+- src/app/api/cron/commitment-timeout/route.ts
+- src/app/api/v2/rescue/route.ts
+- src/app/api/owner/test-lead/route.ts
+- src/lib/commitment/confirmation.ts agent handoff SMS
+
+8. Add tests for the actual duplicate lead-text bug.
+
+Add tests proving:
+- slot reply "1" causes only one lead-facing outbound SMS total
+- free-form time reply causes only one lead-facing outbound SMS total
+- the official confirmation SMS is inserted into messages
+- runPostCommitmentFlow called twice still creates only one outbound confirmation message
+- Twilio send failure creates sms.failed or sms.send_failed lead_event
+- unassigned committed lead has raw status committed + canonical COMMITTED_UNASSIGNED
+- partial unique index/migration exists for active commitment tasks
+
+9. Run:
+- npm run typecheck
+- npm test
+- npm run build
+
+Report:
+- files changed
+- migrations changed
+- tests added
+- commands passed/failed
+- any manual setup required
+
+Do not redesign UI.
+Do not touch marketing pages.
+Do not add new features.
+This is only final reliability cleanup before real broker testing.

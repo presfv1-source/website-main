@@ -1,0 +1,23 @@
+## Principle 1 – Vertical Integration First
+
+I think in full systems, not pieces — like how Elon builds everything in-house so nothing is left to chance. Leadhandler is already doing this: we start with instant lead response but log every conversation to feed the next layers (qualification → routing → CRM push → future AI negotiation). By explaining this vision in the project files, Replit (and any future AI helper or collaborator) will prioritize features that connect the dots instead of building isolated tools — keeping us on the path to owning the entire real estate deal lifecycle.
+
+## Principle 2 – Grunt Work Elimination as the North Star
+
+My whole drive is hating wasted human time on repetitive crap — I want agents to stop texting back at 2 a.m. or manually qualifying leads that are never going to buy. The product already attacks this head-on with 24/7 <60-second AI replies, auto-scoring, stale-lead rescue, and FUB auto-push. Putting this principle in the codebase reminds every line of code we write: if it doesn't remove grunt work, question why we're building it. Replit seeing this bias means suggestions and auto-completions will lean toward more automation, not more dashboards humans have to babysit.
+
+## Principle 3 – Data Layer Supremacy
+
+I’ve always believed the real gold is in owning the data no one else controls — conversations are raw buyer psychology at scale, and right now it's scattered across phones and CRMs with zero central brain. Leadhandler captures every message, extracts intent/budget/timeline/motivation, and stores it from day one — that's the moat. Documenting this vision inside the project tells Replit (and future scaling) to treat data logging, querying, and enrichment as sacred — so even small changes protect and grow this proprietary layer instead of treating it as an afterthought.
+
+## Principle 4 – Speed & Exponential Mindset
+
+I move fast and think 10× bigger than what looks reasonable — small incremental wins bore me; I want hockey-stick ramps and insane leverage. The 3-seat scarcity launch, aggressive pricing jumps after proof, and plan to reinvest every dollar into growth + multi-family real estate come straight from this mindset. Having Replit read this keeps the project aggressive: quick deploys, minimal perfectionism, ruthless prioritization of what compounds fastest — so we don't slowly code ourselves into mediocrity.
+
+## Principle 5 – Proof Before Scale
+
+I hate hype without numbers — ideas are cheap, proof is expensive and rare. That's why pilots come first, then case studies, then price hikes and referrals. The product is already built for this (ROI tracking via conversation logs, FUB integration for visible wins). Explaining this in the files forces Replit (and me) to question every shiny new feature: “Where's the evidence this actually moves appointments or closes?” — killing bloat early and forcing us to ship what converts, not what sounds cool.
+
+## Principle 6 – Structured Ruthlessness
+
+My brain generates a million ideas per hour — without hard rails I’d chase every shiny thing and build nothing. These principles + weekly reviews are my cage. By writing them into the project itself, Replit becomes part of the structure: it sees the mission filter and can help me (or remind me) to kill distractions, focus on one quarterly priority, and weekly ask “did this move the needle toward owning the pipeline?” — turning chaos into directed rocket fuel.

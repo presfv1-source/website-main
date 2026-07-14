@@ -1,0 +1,218 @@
+Rebuild the homepage ROI calculator and redesign that section from scratch.
+
+Goal:
+The current calculator feels too flashy, too noisy, and not credible enough. I want it to feel like a premium, trustworthy revenue model for broker owners — simple, elegant, conservative, and easy to believe.
+
+Important:
+This is for real estate brokerages using online/inbound leads like Zillow, Facebook, PPC, website leads, etc.
+Do not make it feel like generic SaaS fluff.
+Do not make the numbers feel inflated or fake.
+Do not use overly bright neon colors or too many glowing boxes.
+The final result should feel like Stripe + Linear + luxury SaaS, but tailored to broker owners.
+
+Design direction:
+- Dark premium theme matching the existing homepage
+- Much cleaner spacing
+- Fewer cards
+- Better hierarchy
+- Inputs on the left, outputs on the right on desktop
+- Single column stacked layout on mobile
+- Soft borders, subtle gradients, low visual noise
+- Bigger typography for the main ROI number
+- Remove clutter and unnecessary stat spam
+- Make the whole section feel calmer, more trustworthy, and more expensive
+
+Section copy:
+Eyebrow:
+Revenue impact calculator
+
+Headline:
+Estimate what slow follow-up is costing your brokerage
+
+Subheadline:
+For inbound internet leads only. Adjust your lead volume, response time, close rate, and average commission to see a conservative estimate of the revenue LeadHandler could help recover.
+
+Main layout:
+Create a 2-column card layout inside one premium section container.
+
+Left column:
+“Your numbers”
+Include these inputs:
+1. Monthly inbound leads
+   - preset chips: 50, 150, 500, 2000
+   - custom number field
+2. Current average response time
+   - options: under 5 min, 1 hour, 6 hours, 24 hours, 47 hours+
+3. Current lead-to-close rate (%)
+4. Average commission per closing ($)
+5. Monthly LeadHandler cost ($)
+
+Under that, include a small “Advanced assumptions” accordion with:
+- current estimated contact rate
+- projected contact rate with LeadHandler
+- projected close-rate lift
+These should be editable, but prefilled with conservative defaults.
+
+Right column:
+“Estimated impact”
+Show these result cards in this order:
+1. Additional closings / month
+2. Additional gross commission / month
+3. Net revenue after LeadHandler cost
+4. Annualized revenue impact
+5. ROI multiple
+
+Also include a compact before vs after summary:
+- current estimated monthly commission
+- projected monthly commission with LeadHandler
+
+Calculator logic:
+Use a conservative model.
+Do not hardcode inflated outputs.
+
+Recommended defaults:
+Response time presets map to default current contact rates:
+- under 5 min = 0.70
+- 1 hour = 0.50
+- 6 hours = 0.35
+- 24 hours = 0.22
+- 47 hours+ = 0.15
+
+Projected contact rate with LeadHandler default:
+- 0.72
+
+Projected close-rate lift default:
+- 1.20x current close rate
+
+Formulas:
+current_closings = monthly_leads * current_contact_rate * current_close_rate
+projected_closings = monthly_leads * projected_contact_rate * (current_close_rate * close_rate_lift)
+additional_closings = max(projected_closings - current_closings, 0)
+
+current_monthly_commission = current_closings * avg_commission_per_closing
+projected_monthly_commission = projected_closings * avg_commission_per_closing
+additional_gross_commission = additional_closings * avg_commission_per_closing
+net_monthly_revenue_impact = additional_gross_commission - monthly_software_cost
+annualized_revenue_impact = net_monthly_revenue_impact * 12
+roi_multiple = additional_gross_commission / monthly_software_cost
+
+Safety rules:
+- Clamp weird values
+- Never show negative additional closings
+- If monthly software cost is 0, handle ROI multiple gracefully
+- Inputs should sanitize properly
+- Numbers should animate subtly, not aggressively
+
+Trust / credibility area:
+Under the calculator, add a small muted note:
+“This model is directional and intended for internet lead programs where speed-to-lead materially affects contact and conversion. Results depend on lead quality, agent follow-up, market, and brokerage process.”
+
+Also add a “How this estimate works” expandable text block that explains in plain English:
+“LeadHandler improves speed-to-lead, which can increase contact rates and create more qualified conversations. This calculator estimates the downstream commission impact using your lead volume, close rate, and average commission.”
+
+UX requirements:
+- Make the current selected preset obvious
+- Make the inputs feel premium, not like default browser fields
+- Show % fields and currency formatting cleanly
+- Use subtle helper text, not loud labels
+- Use one dominant highlight color only
+- Eliminate the current crowded stat box grid
+- Replace the current proof-stat area with a much cleaner trust note or tiny research strip
+- No cheesy marketing wording like “recovered commission” everywhere
+
+Rename output labels to:
+- Additional closings
+- Additional gross commission
+- Net monthly impact
+- Annual impact
+- Estimated ROI
+
+Component requirements:
+- Keep this as a reusable marketing component
+- Use clean, readable TypeScript
+- Keep formulas easy to edit
+- Separate assumptions/constants from display logic
+- Preserve responsiveness
+- Preserve accessibility
+- Match the rest of the homepage style system
+
+Also redesign the surrounding homepage flow around this section:
+I want the homepage to feel more premium, more credible, and more broker-owner focused.
+
+Homepage direction:
+- Sell the immediate practical wedge, not the entire long-term empire vision
+- Focus on: faster response, better qualification, smarter routing, visibility, and fewer wasted leads
+- Make the homepage feel less generic AI and more operational / revenue-focused
+
+Update the homepage copy and section order to this:
+
+1. Hero
+Headline:
+Stop losing internet leads to slow follow-up
+
+Subheadline:
+LeadHandler responds in seconds, qualifies inbound leads by text, and routes serious opportunities to the right agent — without adding ISA payroll or more admin work.
+
+Primary CTA:
+Start free trial
+
+Secondary CTA:
+See how it works
+
+2. Trust strip
+Short line:
+Built for brokerages that rely on inbound online leads
+Then a few small trust/value chips like:
+- Replies in seconds
+- Qualifies automatically
+- Routes to the right agent
+- Full visibility for brokers
+
+3. ROI calculator section
+Use the redesigned version above
+
+4. How it works
+Use a clean 3-step operational flow:
+- Lead comes in
+- AI responds and qualifies
+- Agent gets the right opportunity fast
+
+5. Product proof section
+Replace vague feature spam with more concrete operational proof:
+- live conversation example
+- owner dashboard snapshot
+- agent notification example
+- qualification summary example
+
+6. Why broker owners care
+A section focused specifically on:
+- speed-to-lead
+- agent accountability
+- visibility into lead flow
+- less wasted ad spend
+- no ISA payroll required
+
+7. Pricing preview
+Keep simple and clean
+
+8. Final CTA
+Headline:
+See what your inbound lead flow looks like when no lead waits
+Subheadline:
+Start your free trial and launch a live AI texting assistant for your brokerage in minutes.
+
+Important copy rules:
+- no buzzword-heavy filler
+- no “revolutionize your workflow” type copy
+- no overclaiming
+- sound sharp, grounded, and expensive
+- write like the buyer is a broker owner who cares about revenue, lead waste, and accountability
+
+Deliverables:
+1. Rebuild the ROI calculator component
+2. Redesign that section visually
+3. Improve the homepage copy around it
+4. Adjust homepage section order if needed
+5. Keep everything production-ready and cohesive with the current site
+
+Before writing code, quickly inspect the existing marketing page and reuse the current design system where possible instead of creating random new styles.

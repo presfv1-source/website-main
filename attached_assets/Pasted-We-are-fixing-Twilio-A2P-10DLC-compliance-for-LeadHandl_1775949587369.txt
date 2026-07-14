@@ -1,0 +1,62 @@
+We are fixing Twilio A2P 10DLC compliance for LeadHandler LLC.
+
+Goal:
+Create one public, reviewable demo opt-in flow on leadhandler.ai that Twilio reviewers can verify, then use that same flow as the copy-paste blueprint for future real brokerage campaigns.
+
+Why this is needed:
+Twilio rejected the current campaign because the opt-in / CTA explanation was too vague and not easily verifiable. The campaign currently references broad sources like Zillow, IDX portals, and brokerage websites. For this demo approval, we need a single, public, self-contained LeadHandler LLC opt-in flow with a separate SMS consent checkbox, clear business context, Terms, Privacy Policy, and all required SMS disclosures.
+
+What to build now:
+1. Create a public page at /demo-inquiry
+2. Create or update public pages at /terms and /privacy
+3. Make sure all three pages are publicly accessible without login
+4. The /demo-inquiry page must have business context around the form so it is not just a bare lead capture page
+
+Requirements for /demo-inquiry:
+- Show business name clearly: LeadHandler LLC
+- Headline example: “Submit a Real Estate Inquiry”
+- Short explanation that LeadHandler LLC follows up with consumers about their real estate inquiry and appointment coordination
+- Include contact info such as support@leadhandler.ai
+- Include a form with:
+  - Full name
+  - Mobile phone number
+  - Email
+  - Are you looking to buy, sell, or both?
+  - Preferred area
+  - Timeline
+  - Optional notes
+- Include a separate, unchecked SMS consent checkbox directly above the submit button
+- The checkbox must NOT be preselected
+- The form must still be submittable if the checkbox is NOT checked
+- If the checkbox is not checked, do not treat the user as opted in to SMS
+- Add visible links to Privacy Policy and Terms & Conditions near the checkbox
+- Add text on page: “Message frequency varies. Message and data rates may apply. Reply STOP to opt out and HELP for help.”
+- Keep the page professional and simple, with real business context, not a fake broker
+
+Use this exact checkbox text:
+“I agree to receive conversational text messages from LeadHandler LLC about my real estate inquiry, including follow-up questions and appointment coordination. Message frequency varies. Message and data rates may apply. Reply STOP to opt out and HELP for help. Consent is not a condition of purchase.”
+
+Requirements for /terms:
+Add a section called “LeadHandler Real Estate Inquiry Updates”
+Include:
+- Program name: LeadHandler Real Estate Inquiry Updates
+- Description: By opting in, you agree to receive conversational SMS messages from LeadHandler LLC related to your real estate inquiry, follow-up questions, appointment coordination, and customer support.
+- Message frequency varies
+- Message and data rates may apply
+- Reply STOP to unsubscribe
+- Reply HELP for help
+- Contact: support@leadhandler.ai
+
+Requirements for /privacy:
+Add a clear statement that:
+- LeadHandler LLC collects contact and inquiry information to respond to real estate inquiries and coordinate follow-up
+- Mobile numbers and SMS opt-in data are not sold or shared with third parties or affiliates for marketing purposes
+- Users can opt out any time by replying STOP
+
+Implementation notes:
+- Make these pages indexable and public
+- Do not put this behind auth
+- Do not use placeholder lorem ipsum
+- Do not mention Zillow, IDX, or outside broker sites on this demo page
+- Keep all branding as LeadHandler LLC
+- Make sure the visible page content matches the Twilio submission language exactly

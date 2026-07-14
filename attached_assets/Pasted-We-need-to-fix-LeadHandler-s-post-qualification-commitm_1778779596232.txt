@@ -1,0 +1,291 @@
+We need to fix LeadHandler’s post-qualification commitment and scheduling system. The current SMS test exposed several critical bugs:
+
+1. The AI offers strange times like 1:14 PM, 4:14 PM, 1:16 PM, 4:16 PM.
+2. The AI confirms the wrong date/time after the user accepts a callback.
+3. The confirmation message leaks internal fields like “callback_window”.
+4. The AI keeps asking qualification questions after the user already accepted a callback time.
+5. The RESCHEDULE flow just generates new weird times instead of using real availability.
+6. Brokerage availability settings are being treated too broadly. Availability should ONLY affect post-qualification callback/consult/commitment scheduling times. It should NOT affect instant AI replies, qualification messages, SMS sending, or general lead conversation timing.
+
+Goal:
+Build a clean scheduling + commitment system where the AI can qualify a lead, offer realistic callback times, lock in a selected time, create a commitment/task, send a clean confirmation, and then switch to confirmation-only mode.
+
+Core behavior rules:
+
+1. AI replies 24/7
+LeadHandler must answer inbound leads instantly at any time, regardless of brokerage availability.
+
+Brokerage availability should only be used when offering or confirming callback/consult times after the lead is qualified enough for handoff.
+
+2. Qualification comes before commitment
+For buyer leads, the AI should collect enough info before scheduling:
+- buy/sell/both
+- area
+- timeline
+- rough budget
+- financing status if natural, especially lender/cash/preapproval
+
+But do not over-qualify. Once the lead is reasonably qualified and interested, move to commitment.
+
+3. Once the lead accepts a callback time, stop qualifying
+If the user says something like:
+- “1:15 works”
+- “that works”
+- “yes”
+- “tomorrow at 2”
+- “call me then”
+- “sounds good”
+
+Then the system must:
+- parse the accepted time
+- create/update the commitment
+- create/update an agent task
+- send a clean confirmation
+- set lead state to committed or callback_scheduled
+- set conversation mode to confirmation_only
+
+After that, the AI should not ask more qualification questions unless the user explicitly volunteers new info or asks a question.
+
+4. Confirmation-only mode
+Once committed, the AI can only handle:
+- confirm time
+- reschedule
+- cancel
+- answer simple logistics
+- say the agent/broker will follow up
+- update the task if needed
+
+It should NOT keep selling, qualifying, or asking additional buyer/seller questions.
+
+5. Fix time generation
+Never offer random minute times based on the current minute.
+
+Bad:
+- 1:14 PM
+- 4:14 PM
+- 1:16 PM
+- 4:16 PM
+
+Good:
+- 1:15 PM
+- 1:30 PM
+- 2:00 PM
+- 2:30 PM
+- 4:00 PM
+- 4:15 PM
+
+Use clean increments only:
+- default to 15-minute increments
+- preferably offer two options
+- avoid times less than 15 minutes from now
+- avoid impossible overnight times unless brokerage availability allows it
+
+6. Availability settings scope
+Brokerage availability settings should only be used by the scheduling engine when generating callback/consult time options.
+
+Do not use availability settings to suppress SMS replies.
+Do not use availability settings to delay AI responses.
+Do not use availability settings to control qualification flow.
+
+7. Date/time consistency
+The time offered, the time accepted, the time saved in the database, the agent task deadline, and the customer confirmation message must all match.
+
+Example:
+AI: “Would Thursday, May 14 at 1:15 PM work, or is 4:15 PM better?”
+Lead: “1:15 PM works”
+Confirmation must say:
+“Perfect — you’re set for a callback Thursday, May 14 at 1:15 PM. Preston from Test Brokerage 2 will reach out then. Reply RESCHEDULE if you need a different time or CANCEL to cancel.”
+
+Do not confirm a different day.
+Do not convert to 5:00 AM.
+Do not show raw internal field names.
+Do not say “callback_window:” to the customer.
+
+8. Timezone handling
+Audit and fix all scheduling timezone logic.
+
+Use the brokerage timezone as the source of truth for callback scheduling.
+Default to America/Chicago if no brokerage timezone exists.
+Store UTC in the database if needed, but always display customer-facing times in the brokerage’s local timezone.
+Make sure parsing, saving, task creation, and confirmation all use the same timezone.
+
+Add or confirm a brokerage.timezone field if needed.
+
+9. Commitment object / fields
+Create or normalize the commitment fields on the lead and/or agent task:
+
+lead.status:
+- new
+- qualifying
+- qualified
+- commitment_pending
+- committed
+- reschedule_requested
+- canceled
+
+lead.conversationMode:
+- qualifying
+- commitment_scheduling
+- confirmation_only
+
+commitment fields:
+- committedAt
+- callbackScheduledFor
+- callbackTimezone
+- callbackStatus: scheduled / reschedule_requested / canceled / completed / no_show
+- assignedAgentId if available
+- commitmentSource: sms / voice / manual
+
+agent task:
+- type: callback
+- dueAt: exact scheduled callback time
+- status: pending
+- leadId
+- assignedAgentId
+- brokerageId
+- notes including qualification summary
+
+10. Clean customer confirmation template
+Replace the current confirmation message with a clean human version.
+
+Use this structure:
+
+“Perfect — you’re set for a callback [day/date] at [time]. [Agent/Brokerage] will reach out then.
+
+Reply RESCHEDULE if you need a different time or CANCEL to cancel.”
+
+If assigned agent name exists:
+“[AgentName] from [BrokerageName] will reach out then.”
+
+If no assigned agent:
+“Someone from [BrokerageName] will reach out then.”
+
+Never say:
+- callback_window
+- task
+- lead
+- internal status
+- Friday 5:00 AM unless that is actually the selected customer-facing time
+
+11. RESCHEDULE behavior
+When the lead texts RESCHEDULE after a commitment:
+- set callbackStatus = reschedule_requested
+- set lead.status = reschedule_requested
+- keep conversationMode = confirmation_only
+- offer two new valid callback times from availability
+- do not ask buyer/seller qualification questions
+
+Example:
+“No problem — would Thursday at 2:00 PM or 4:30 PM work better? Or send me a time that works for you.”
+
+If user gives a custom time:
+- parse it
+- validate against availability if possible
+- if valid, update callbackScheduledFor and agent task dueAt
+- send new confirmation
+- if outside availability, offer closest available alternatives
+
+12. CANCEL behavior
+When the lead texts CANCEL:
+- set callbackStatus = canceled
+- cancel or close the agent task
+- keep the lead but mark commitment canceled
+- send:
+“Got it — I canceled the callback. If you want to reconnect later, just text us here.”
+
+13. Google Calendar integration plan
+Do not fully depend on Google Calendar yet unless already implemented.
+
+First, make internal scheduling reliable.
+
+Then add Google Calendar as an optional sync layer:
+- connect Google Calendar in brokerage settings
+- read busy/free blocks for assigned agents or brokerage calendar
+- create callback event after commitment
+- update event on reschedule
+- delete/cancel event on CANCEL
+- fallback to internal availability if Google Calendar is not connected
+
+Availability priority:
+1. Agent Google Calendar free/busy if connected
+2. Brokerage Google Calendar if connected
+3. LeadHandler brokerage availability settings
+4. Default business hours fallback
+
+14. Fix prompt/state instructions
+Update the AI system prompt or conversation orchestration logic so the AI knows:
+
+- You are an AI assistant for the brokerage.
+- Qualify the lead naturally.
+- Once the lead accepts a callback time, immediately stop qualifying.
+- Do not ask further qualification questions after commitment.
+- Only handle confirm/reschedule/cancel after commitment.
+- Never expose internal variables.
+- Scheduling options must come from the scheduling engine, not freeform LLM guesses.
+
+Important: The LLM should not invent callback times by itself. It should request or receive available time options from the scheduling engine, then phrase them naturally.
+
+15. Add tests
+Create tests for this exact scenario:
+
+Conversation:
+AI: are you looking to buy, sell, or both?
+User: looking to buy
+AI: what area?
+User: Webster
+AI: when hoping to move?
+User: sometime in the summer
+AI: rough budget?
+User: around 600k
+AI: asks callback options Thursday May 14 1:15 PM or 4:15 PM
+User: 1:15 PM works
+
+Expected:
+- lead.status = committed
+- conversationMode = confirmation_only
+- callbackScheduledFor = Thursday May 14 1:15 PM in brokerage timezone
+- agent task dueAt matches callbackScheduledFor
+- confirmation message says Thursday May 14 at 1:15 PM
+- no lender/cash question is asked after commitment
+
+Second test:
+User replies RESCHEDULE
+
+Expected:
+- callbackStatus = reschedule_requested
+- AI offers two clean valid alternative times
+- no qualification question is asked
+
+Third test:
+User replies CANCEL
+
+Expected:
+- callbackStatus = canceled
+- agent task canceled
+- clean cancellation message sent
+
+16. Fix current test data issue
+Search the codebase for:
+- callback_window
+- callbackScheduledFor
+- appointment
+- commitment
+- agent_tasks
+- reschedule
+- availability
+- timezone
+- businessHours
+- dueAt
+
+Find where the bad “Friday, May 15, 5:00 AM” value is generated. Fix the conversion/parsing bug so selected local time does not shift incorrectly.
+
+17. UX/settings requirement
+In settings, label availability clearly:
+
+“Callback Availability”
+“Controls the times LeadHandler offers for agent callbacks after a lead is qualified. This does not affect instant AI replies or lead qualification.”
+
+Do not call it general “AI availability” because that makes it sound like the AI only works during those hours.
+
+Final expected behavior:
+LeadHandler answers instantly 24/7, qualifies naturally, offers clean callback times from real availability, locks the selected time exactly, creates the task, sends a clean confirmation, and then switches to confirmation-only mode. No raw internal fields. No weird 1:14/1:16 times. No wrong 5:00 AM confirmation. No more qualification after commitment.

@@ -1,0 +1,540 @@
+
+C:\Users\Preston\Downloads\LeadHandler-Brain-Final-Form-Vault
+/
+Claude finished the response
+Uploaded image
+1779142002985_image.png
+Uploaded image
+1779142007003_image.png
+this is how the messages are structed when your an agent and you recive a new lead that was quialifed and commited this is what your sent i did do it twice once when assgined and i nuged the agent within leadhandler but reguarless how should it look cuase i feel like this looks kinda bad
+
+You're right — it looks bad. Let me break down why and show what it should look like.
+
+What's wrong with the current version
+
+Two separate texts for one event feels spammy and cheap. The agent gets bombarded.
+
+"Latest: [AI's last message]" buries the lede. The agent doesn't need to read the AI's verbatim scheduling proposal — they need to know what was committed.
+
+"Source: sms" and "Score: 64/100" are internal plumbing. Brokers/agents don't know what 64/100 means without context, and "sms" tells them nothing about how this lead came in.
+
+Phone number is unformatted (+14092043334 instead of (409) 204-3334).
+
+No clear next action. The agent reads it and thinks "okay… and?" There's no deadline, no "your job now is X."
+
+Two "Tap to Load Preview" link cards stacked make it look like a broken automation, not a premium product.
+
+The lead's actual identity is split across two messages — name in one, intent/area/budget in the other.
+
+What it should look like (one message, premium feel)
+
+New qualified lead — Preston
+Buying · Webster · $600k cash · Summer
+
+AI proposed: Thu May 14 · 1:16 PM or 4:16 PM
+Status: Awaiting lead confirmation
+
+Your next step: Stand by — we'll text you
+when the callback time is locked.
+
+(409) 204-3334
+leadhandler.ai/l/abc123
+Then a second, separate message fires only after the lead picks a time:
+
+Callback locked — Preston
+Thu May 14 · 1:16 PM
+
+Buying in Webster · $600k cash · Summer
+Confirm by 6 PM today.
+
+(409) 204-3334
+leadhandler.ai/l/abc123
+The bigger design call
+
+You're notifying the agent twice for the same event right now. The PQCS system in your vault says routing happens before commitment, and after commitment the AI flips to confirmation-only mode. That suggests two distinct agent notifications, not one repeated one:
+
+Routed (pre-commitment): "You own this lead. AI is closing on a callback time. Stand by."
+Committed (post-commitment): "Callback locked for X. Confirm by Y."
+If you only want one SMS, fire it on commitment, not assignment. Assignment can be a quieter in-app notification. SMS is the loud channel — save it for the moment that requires the agent to act.
+
+A few rules to bake in
+
+No raw phone format. Format to (409) 204-3334 so iOS makes it tappable and it reads human.
+
+No score number without a label brokers understand. Either drop it from the SMS (keep it in-app) or label it: Hot lead (64) / Warm lead (64).
+
+Replace "Source: sms" with the actual source — Online form, Zillow, Website chat, etc. The internal channel doesn't matter to the agent.
+
+One link per message. Either "Open" or "View" — pick one verb (I'd use Open).
+
+Drop the "Latest: [last AI message]" field entirely. Replace with a one-line status of what the AI is doing or what was committed.
+
+Want me to write the Replit prompt to rebuild the agent-notification SMS templates with the above? I'd structure it as two templates (leadRouted and leadCommitted), kill the duplicate send on manual nudge, and add the phone-formatting + source-mapping helpers.
+
+can you create a replit script so it knows what to do
+
+I'll save it to the vault under 07-Replit-Code/Prompts/ so you have it on hand, and paste it here too so you can copy directly into Replit.
+
+
+Created a file
+Created a file
+View the prompt
+
+Here it is inline, ready to paste into Replit:
+
+Replit Prompt — Rebuild Agent SMS Notifications
+Goal
+Replace the current agent-notification SMS system with two clean, distinct templates and kill duplicate sends. Agent SMS should look premium and force a clear next action.
+
+Current problem (do not ship as-is)
+When a lead is qualified, routed, and committed, the assigned agent receives:
+
+A long Lead assigned to you: SMS with the full AI scheduling proposal pasted into it
+A separate New lead / Intent: ... SMS
+This fires twice on a single state transition, AND the manual nudge button fires the same long template, so agents can get the same wall of text 2–3 times. The text also leaks internal plumbing (Source: sms, raw E.164 phone +14092043334, unlabeled Score: 64/100, last AI message dumped verbatim).
+
+What to build
+1. Three SMS templates (single send each)
+agentLeadRouted — fires once when a lead is routed BEFORE the callback commitment is locked.
+
+New qualified lead — {leadFirstName}
+{intent} · {area} · {budgetFormatted} · {timelineShort}{cashFlag}
+
+AI is locking in a callback time.
+Status: Awaiting lead confirmation
+
+{phoneFormatted}
+{leadLink}
+agentCommitmentLocked — fires once when the AI confirms a callback time with the lead.
+
+Callback locked — {leadFirstName}
+{committedDateTimeFormatted}
+
+{intent} · {area} · {budgetFormatted}{cashFlag}
+Confirm by {confirmDeadlineFormatted}.
+
+{phoneFormatted}
+{leadLink}
+agentNudgeReminder — fires only on manual broker nudge. Short, distinct.
+
+Reminder — {leadFirstName} ({committedDateTimeFormatted})
+{nextStepShort}
+
+{phoneFormatted}
+{leadLink}
+2. Helpers
+Find existing formatter utilities; otherwise create lib/sms/formatters.ts.
+
+formatPhone(e164) — +14092043334 → (409) 204-3334. Non-US falls back to original.
+formatSource(s) — sms→Text inbound, form→Online form, zillow→Zillow, idx→Website (IDX), webhook→Online lead. Unknown → Online lead.
+formatBudget(n) — 600000 → $600k, 1250000 → $1.25M.
+formatTimelineShort(raw) — "sometime in the summer" → Summer.
+formatCommittedDateTime(iso, tz) — Thu May 14 · 1:16 PM.
+formatConfirmDeadline(commitISO) — same-day cutoff like 6 PM today.
+cashFlag(lead) — return  · Cash if paymentMethod === 'cash', else empty.
+3. Trigger consolidation
+Audit every site that sends an agent SMS:
+
+Routing/assignment logic
+Commitment-confirmed event handler
+Manual broker nudge endpoint
+Rules:
+
+agentLeadRouted fires ONCE on assignment, even across retries.
+agentCommitmentLocked fires ONCE when commitment flips to committed.
+agentNudgeReminder fires only on manual nudge, uses the short template.
+If routed AND committed in the same flow, send agentCommitmentLocked only and skip agentLeadRouted.
+Add idempotency: persist last-sent template + timestamp on the lead-agent assignment so the same notification cannot fire twice within 60 seconds.
+
+4. Strip from all agent SMS
+The Source: sms line
+The numeric Score: 64/100 line (in-app only)
+The Latest: line dumping the AI's last message
+Any second link / duplicate preview card
+Raw E.164 phone numbers
+5. Link format
+One URL per SMS: https://leadhandler.ai/l/{shortId}. If short-link route doesn't exist, fall back to https://app.leadhandler.ai/leads/{id} and flag in the report.
+
+Acceptance criteria
+Intake → qualify → route → commit results in exactly TWO agent SMS, not three, no duplicates.
+Manual nudge produces exactly ONE agentNudgeReminder.
+Phone numbers all render as (XXX) XXX-XXXX.
+No agent SMS contains Source, Score: N/100, or Latest:.
+Exactly one tappable link per SMS.
+Typecheck passes. Build passes if applicable.
+Test checklist
+ Seed test lead via SMS source → agentLeadRouted arrives once, formatted as spec.
+ Confirm callback time → agentCommitmentLocked arrives once.
+ Hit manual nudge → agentNudgeReminder arrives once.
+ Seed lead via non-sms source → formatSource doesn't leak sms.
+ Lead with paymentMethod: cash → · Cash appears.
+ Lead with paymentMethod: financed → no Cash flag.
+ Simulate webhook retry firing agentLeadRouted twice in 30s → only one SMS sent.
+Do NOT break
+Lead intake / webhook handlers
+Lead detail page rendering
+Routing / assignment logic
+STOP / opt-out handling and consent tracking
+The first-touch AI-identity SMS to the lead
+Twilio infrastructure or A2P metadata
+Anything in the Post-Qualification Commitment System
+Preserve working logic
+This task changes only: agent-facing SMS text, the trigger/dedupe layer, and new formatter helpers. Do not rewrite the routing engine, qualification logic, or PQCS state machine. Flag unrelated bugs in the report, don't fix them.
+
+Report back
+Exact files changed (full paths)
+New helpers added (names + 1-line purpose)
+Old templates / send-sites removed or modified
+Typecheck result
+Build result
+Anything skipped or unconfirmed, with why
+Paste that straight into Replit. When it reports back, send me the report and I'll spot-check the changes against the acceptance criteria.
+
+now the mail is structed the same way its just text i always see emails have a white backround and everything like idk what that is buti feel likeleahanler needs propor emails aswells rn its the same bootleg as the meassagin  just was do you need imagies of what i loks like on mail
+
+Yes — send screenshots. I need to see what's currently going out so I can name exactly what's wrong and write the Replit prompt against the real templates, not my guess of what they look like.
+
+Send me:
+
+One agent-facing email (the "new lead assigned" one if it exists)
+One broker-facing email (digest / daily summary / whatever you have)
+Any transactional ones you can grab — demo booking confirmation, signup, password reset, etc.
+Screenshots from your actual inbox are perfect. Mobile or desktop, doesn't matter.
+
+While you grab those, here's where this is heading
+
+You're using Resend in your stack, so the right path is React Email (the official Resend template framework). Templates become reusable React components, rendered server-side, sent through Resend. Lets us theme per-brokerage later without rewriting anything.
+
+Standard premium SaaS email anatomy — this is the pattern Stripe, Linear, Notion all use:
+
+Neutral gray page background (
+#F4F4F5 or similar)
+White card centered, ~560px wide, rounded corners, soft shadow
+LeadHandler wordmark at top (small, left-aligned, not a giant logo)
+One clear status line / headline
+Snapshot block (the lead details, formatted like the SMS but with more room to breathe)
+ONE primary CTA button — solid color, branded, single action ("Open lead" / "Confirm callback")
+Footer: brokerage name, unsubscribe (where required), LeadHandler attribution in small gray text
+The agent SMS we just designed and the agent email should feel like the same product. SMS is the short alert; email is the same info with more breathing room and a real button to tap.
+
+Email types LeadHandler probably needs (we'll confirm against your screenshots)
+
+Agent-facing: new lead routed, callback locked, lead replied, callback in 1 hour.
+Broker-facing: daily digest, weekly digest, lead-stuck-no-response alert, overdue agent task.
+Transactional: demo booked, demo reminder, signup welcome, billing receipts, password reset.
+
+Send the screenshots and I'll write the Replit prompt to rebuild the lot using React Email + a shared <EmailShell> component, so every email shares the same header, card, button, and footer styling.
+
+Uploaded image
+1779142430146_image.png
+Uploaded image
+1779142432820_image.png
+Uploaded image
+1779142436551_image.png
+Uploaded image
+1779142440436_image.png
+this is what it currently looks ike
+
+Okay, real talk — your emails are not bootleg. They're actually solid. The SMS is the weak link, not these.
+
+Look at what these already have right: dark navy branded header with the LeadHandler wordmark, contextual right-side label ("Launch Day!" / "CONTACT FORM" / "OPS ALERT"), white card on neutral background, color-coded ops alerts (red header — smart), real CTA button on the launch email, clean footer attribution. That's the premium SaaS email anatomy I described in the last message — you already built it.
+
+So we're not rebuilding from scratch. We're polishing what's there and filling in the gaps.
+
+What to polish in the existing three
+
+Launch email — this one is genuinely good. Status checklist with green checks is a nice touch. Trust Mode Active callout is great. I wouldn't touch it.
+
+Contact form email — two real issues:
+
+Phone 8326435476 should render as (832) 643-5476. Unformatted phone numbers are the single biggest tell that an email was thrown together quickly.
+The message block is doing too much: it's mashing phone + interest into one bar. Break it into proper fields. Name, Email, Brokerage, Phone, Interest — each as its own row. Then if there's a longer free-text message, that gets the bordered callout.
+Subject could be more useful: New contact: Angel Male — Texas Realty Group instead of Contact Form: Angel Male. Brokerage in the subject helps you triage from the inbox list.
+Consider adding a "View in dashboard" CTA button at the bottom, matching the launch email's style.
+Ops alert email — this is an internal email for you, so technical detail is correct. Two adds:
+
+A "Recommended action" line under the error block ("Carrier filtering likely — verify number is reachable. Check delivery dashboard for trend.")
+A link to the affected lead if known, so you can jump to context.
+The actual gap — what's missing
+
+You don't have agent-facing emails yet. The SMS we just designed (new lead routed, callback locked, nudge reminder) — those should have email versions too, using the same templates. SMS for the alert, email for the same info with more breathing room and a real "Open lead" button.
+
+You probably also don't have:
+
+Broker daily digest (the broker visibility layer the vault keeps mentioning)
+Lead-facing booking confirmation when a callback is locked
+Demo booking confirmation for new brokerage signups
+So the real question for you: what do you want to tackle first?
+
+Three options, ordered by impact for launch:
+
+Build the agent email system (new lead routed / callback locked / nudge reminder), matching the SMS templates. Highest leverage — agents need both channels.
+Polish the existing three (phone formatting, contact form fields, ops "recommended action"). Quick wins, hour of work.
+Build the broker daily digest. Big lift, but it's the visibility layer the vault treats as core.
+Tell me which one (or which order) and I'll write the Replit prompt for it.
+
+just give me a replit prompt to polish everything cuase eventhough i only sent you a few types of emials i think  there are emails for every action idk for sure you can check but i think that were chillng
+
+I'll write it as a "find everything, polish everything" prompt. Tells Replit to first audit all email templates, then apply a consistent polish pass across whatever it finds. Saving to your vault now.
+
+
+Created a file
+Created a file
+View the prompt
+
+Here it is inline to paste straight into Replit:
+
+Replit Prompt — Polish All LeadHandler Emails
+Goal
+Bring every email LeadHandler sends up to a consistent premium polish level. The existing emails already have the right anatomy — branded header, white card, footer attribution. This is polish, not rebuild.
+
+Step 1 — Audit first
+Scan the codebase for every email template. Likely locations: emails/, lib/emails/, lib/email/templates/, anything importing from resend or returning email HTML/JSX.
+
+Output a list grouped by audience: broker, agent, lead, internal/ops, marketing/transactional. Include file path + current subject line for each. Report this list at the top of your write-up.
+
+Step 2 — Consolidate the shared shell
+If a shared <EmailShell> exists, use it. If each template has its own copy-pasted header/footer, extract into one shared component. Props:
+
+variant: 'default' | 'ops' | 'success' — controls header color (navy / dark red / green).
+eyebrow — small-caps right-side label ("CONTACT FORM", "OPS ALERT", etc.).
+preheader — hidden 80–100 char inbox preview snippet.
+cta — optional { label, href } primary button.
+footerNote — optional footer override.
+Keep existing palette. Every email goes through this shell. No exceptions.
+
+Step 3 — Polish checklist (apply to every template)
+Phone numbers. Use formatPhone(e164) → (XXX) XXX-XXXX. Reuse the helper from the SMS rebuild — if it doesn't exist yet, put it in lib/formatters/phone.ts and import from both paths. No raw E.164 or digit strings in user-facing bodies.
+
+Subjects. Lead with action/context. Include relevant entity (brokerage, lead name) for inbox triage. Under 60 chars where possible.
+
+Contact Form: Angel Male → New contact: Angel Male — Texas Realty Group
+[LeadHandler Ops] Twilio SMS Delivery Failed — fine, keep ops prefix
+Structured fields. Stop mashing data into one block. Phone + interest jammed with a | becomes proper labeled rows: Name, Email, Brokerage, Phone, Interest. Long free-text messages from users get the bordered callout — short field values do not.
+
+CTAs. Every actionable email gets one primary CTA via the shell's cta prop:
+
+Contact form → Open in dashboard
+Agent emails → Open lead
+Broker digest → View dashboard
+Ops alerts → View affected lead if a lead ID is in the event
+Ops "Recommended action". On variant: 'ops' emails, add a Recommended action: line under the error block, mapped by error code:
+
+Twilio 30034 → Carrier filtering likely. Verify number is reachable and check A2P registration status.
+Twilio 30003 → Number unreachable. Mark lead for manual outreach.
+Twilio 30007 → Message filtered by carrier. Review opt-in proof and template content.
+Twilio 21610 → Recipient has opted out. Do not retry.
+Unknown → Check Twilio delivery logs and verify destination number.
+Preheader text. Every email needs one. Hidden snippet immediately inside <body>:
+
+html
+<div style="display:none;max-height:0;overflow:hidden">{preheader}</div>
+Footers. One of two patterns only:
+
+Tenant: {Brokerage Name} via LeadHandler.ai (+ address + unsubscribe where required)
+Internal: Internal alert — LeadHandler.ai Ops
+Marketing emails get standard CAN-SPAM footer.
+Timestamps. Human-readable in brokerage timezone: May 8, 2026 at 1:52 PM. Not 5/8/2026, 1:52:32 PM. No seconds unless it's ops debug.
+
+Colors / typography. Do not change brand colors, header colors, or fonts. Current palette is good. Structural polish only.
+
+Acceptance criteria
+Every template goes through <EmailShell>.
+No raw phone digits in user-facing bodies.
+Every actionable email has one CTA button.
+Every ops alert has Recommended action:.
+Every email has a preheader.
+Every subject and footer matches spec.
+Visible timestamps are human-readable in brokerage TZ.
+Typecheck passes. Build passes.
+Test checklist
+ Send a test of each template to your inbox. Compare to spec.
+ Mobile: white card centered, no horizontal scroll.
+ Desktop: card 560–600px wide, centered on neutral background.
+ Preheader appears in inbox list view.
+ Phone numbers render as (XXX) XXX-XXXX.
+ CTA buttons are min 44px tall (tappable on mobile).
+ Dark mode in Apple Mail and Gmail: no broken cards. Use explicit backgrounds.
+Do NOT break
+Resend infrastructure, API keys, from-address routing
+Deliverability — SPF / DKIM / DMARC / from-address / reply-to
+Webhook handlers that trigger emails
+Per-tenant subject overrides if they exist
+The launch email's status checklist and Trust Mode Active callout — both good, keep
+Preserve working logic
+Changes only: template markup, the shell component, subject strings, formatter imports. Do NOT change trigger events, recipient logic, or business rules. Flag unrelated bugs in the report, don't fix them.
+
+Report back
+Full list of email templates found, grouped by audience, with paths + old subjects
+Files changed
+New / consolidated components added
+Subject rewrites (old → new)
+Templates already polished — list them and confirm verified against checklist
+Typecheck result
+Build result
+Anything skipped, with why
+Paste it into Replit. The audit step at the top is the important part — that's how we find out whether you really do have emails for every action or whether there are gaps. When the report comes back, send it over and I'll spot-check.
+
+
+Act without asking is on. Claude works, uses connectors, and controls apps on your computer without pausing for approval. See safe use tips
+
+
+
+Opus uses your limit faster. Try another model for longer conversations.
+
+
+
+Claude is AI and can make mistakes. Please double-check responses.
+Email polish prompt · MD
+
+Google Drive
+
+Replit Prompt — Polish All LeadHandler Emails
+Goal
+Bring every email LeadHandler sends up to a consistent premium polish level. The existing emails (launch, contact form, ops alerts) already have the right anatomy — branded header, white card on neutral background, footer attribution. This task is polish, not rebuild. Fix the small things that make emails feel rushed, standardize on one shared shell, and make sure every template follows the same rules.
+
+Step 1 — Audit first, then polish
+Before changing anything, scan the codebase for every email template. Likely locations: emails/, lib/emails/, lib/email/templates/, app/api/.../email, or any file that imports from resend or returns email HTML/JSX.
+
+Output a list of every email template found, grouped by audience:
+
+Broker / brokerage owner facing (launch, billing, weekly digest, etc.)
+Agent facing (lead routed, callback locked, nudge, etc. — may or may not exist yet)
+Lead facing (booking confirmation, AI identity, etc.)
+Internal / ops (delivery failures, system alerts, etc.)
+Marketing / transactional (signup, password reset, demo booked, etc.)
+Include the file path and the subject line for each. Report this list at the top of your final write-up so we both know the surface area.
+
+Step 2 — Consolidate the shared shell
+If there's already a shared <EmailShell> / <EmailLayout> component, use it. If each template has its own copy-pasted header/footer markup, extract into one shared component (emails/components/EmailShell.tsx or equivalent). The shell takes:
+
+variant: 'default' | 'ops' | 'success' — controls header color (navy default, dark red for ops, green for success/launch if needed).
+eyebrow: optional small-caps right-side label (e.g. "CONTACT FORM", "OPS ALERT", "LAUNCH DAY").
+preheader: the hidden preview-text snippet that shows in inbox list view.
+children: the body content.
+footerNote: optional footer line override (e.g. "Internal alert — LeadHandler.ai Ops").
+cta: optional { label, href } for the primary action button.
+Header color tokens (use the existing palette if already defined):
+
+Default navy: keep the existing dark navy currently used on launch + contact form emails.
+Ops red: keep the existing dark red currently used on the ops alert email.
+Success green: only if a success variant is needed.
+Every email goes through this shell. No exceptions.
+
+Step 3 — Apply the polish checklist to every template
+Phone numbers
+Every phone number rendered in any email must use formatPhone(e164) → (XXX) XXX-XXXX. Reuse the helper from lib/sms/formatters.ts (added in the agent SMS rebuild). Do NOT duplicate it. If that helper does not yet exist, create it in lib/formatters/phone.ts and import it from both the SMS and email paths.
+
+Raw +14092043334 or 8326435476 strings must not appear in any user-facing email body.
+
+Subject lines
+Audit every subject. Subjects should:
+
+Lead with the action or context, not the template name
+Include the relevant entity (brokerage, lead name, etc.) where it helps inbox triage
+Stay under 60 characters where possible
+Examples:
+
+Contact Form: Angel Male → New contact: Angel Male — Texas Realty Group
+Test Brokerage 2 is Live on LeadHandler! — fine as-is
+[LeadHandler Ops] Twilio SMS Delivery Failed — fine as-is (ops prefix is a feature)
+Structured fields
+Where a template currently mashes multiple data points into a single message block (the contact form email does this — phone + interest jammed together with a |), split them into proper labeled rows:
+
+Name        Angel Male
+Email       angelcan704@gmail.com
+Brokerage   Texas Realty Group
+Phone       (832) 643-5476
+Interest    Interested
+If there's an actual long-form message from the user, THAT gets the bordered callout block. Short field values do not.
+
+CTA buttons
+Every actionable email needs a primary CTA button using the shell's cta prop. Examples:
+
+Contact form email → Open in dashboard button to the contact / lead detail page
+Agent emails → Open lead button
+Broker digest → View dashboard button
+Ops alert → View affected lead if a lead ID is present in the event
+Internal-only emails with no actionable destination can skip the CTA.
+
+Ops alerts — add "Recommended action"
+On OPS ALERT variant emails, add a Recommended action: line directly under the technical error block. Map common error codes to short remediation hints:
+
+Twilio 30034 (undelivered) → Carrier filtering likely. Verify number is reachable and check A2P registration status.
+Twilio 30003 (unreachable) → Number unreachable or out of service. Mark lead for manual outreach.
+Twilio 30007 (carrier filter) → Message filtered by carrier. Review opt-in proof and template content.
+Twilio 21610 (opt-out) → Recipient has opted out. Do not retry.
+Generic / unknown → Check Twilio delivery logs and verify destination number.
+If the affected lead ID is available in the event payload, render it as a tappable link to the lead detail page.
+
+Preheader text
+Every email needs a preheader — the hidden 80–100 char snippet inboxes show next to the subject. Currently missing on most templates. Examples:
+
+Contact form: New submission from Angel Male at Texas Realty Group.
+Ops alert: Twilio delivery failed for SM6af58bc... Error 30034.
+Launch: Your brokerage is set up and ready to receive leads.
+Hidden preheader pattern: <div style="display:none;max-height:0;overflow:hidden">{preheader}</div> immediately inside <body>.
+
+Footer consistency
+Every email's footer should follow one of these two patterns and nothing else:
+
+Brokerage-attributed (lead-facing or broker-facing for a specific tenant):
+
+{Brokerage Name} via LeadHandler.ai
+{Address line if available}
+Unsubscribe link (where legally required)
+Internal / system:
+
+Internal alert — LeadHandler.ai Ops
+Marketing emails get the standard CAN-SPAM footer (physical address, unsubscribe).
+
+Timestamps
+Render any visible timestamp in the brokerage's timezone with a human-readable format: May 8, 2026 at 1:52 PM — not 5/8/2026, 1:52:32 PM and not seconds-level precision unless it's an ops debug email.
+
+Color and typography
+Do not change brand colors, header colors, or font families. The current palette and type ramp are good. This task is structural polish, not a redesign.
+
+Acceptance criteria
+Every email template found in the audit goes through the shared <EmailShell>.
+No raw E.164 or unformatted phone digits appear in any user-facing email body.
+Every actionable email has exactly one CTA button.
+Every ops alert has a Recommended action: line.
+Every email has a preheader.
+Every subject line passes the audit guidelines above.
+Every footer matches one of the three approved patterns.
+All visible timestamps are formatted human-readably in brokerage timezone.
+Typecheck passes. Build passes (if a build script exists).
+Test checklist
+ Send a test of each template (contact form, launch, ops alert, plus any others found in the audit) to your own inbox. Compare against the spec.
+ On mobile, confirm the white card renders centered with no horizontal scroll.
+ On desktop, confirm the card is ~560–600px wide and centered on a neutral background.
+ Confirm preheader text appears in inbox list view before opening.
+ Confirm phone numbers render as (XXX) XXX-XXXX.
+ Confirm CTA buttons are tappable on mobile (min 44px tall).
+ Confirm dark mode email clients (Apple Mail dark, Gmail dark) don't break the card. Use explicit background colors, not relying on defaults.
+Do NOT break
+Existing email sending infrastructure (Resend client config, API keys, from-address routing).
+Email deliverability — keep current SPF/DKIM/DMARC, from-address, and reply-to behavior.
+Webhook handlers that trigger emails.
+Subject-line locales or per-tenant overrides if they exist.
+The launch email's status checklist or Trust Mode Active callout — both are good, keep them.
+Preserve working logic
+This task changes only:
+
+Email template markup / JSX
+The shared shell component
+Subject line strings
+Formatter helper imports
+Do NOT change which events trigger which emails, which addresses they go to, or the underlying business logic. If you find unrelated bugs (wrong email going to wrong recipient, missed event hookup), leave them and flag in the report.
+
+Report back
+Full list of email templates found, grouped by audience (broker / agent / lead / ops / marketing) with file paths and old subject lines
+Files changed
+New / consolidated components added (paths + 1-line purpose)
+Subject lines that were rewritten (old → new)
+Any templates that were already polished and required no changes — list them and confirm they were verified against the checklist
+Typecheck result
+Build result
+Anything skipped or unconfirmed, with why
+
+

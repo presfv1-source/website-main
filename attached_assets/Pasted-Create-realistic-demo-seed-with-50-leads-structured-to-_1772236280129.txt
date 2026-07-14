@@ -1,0 +1,213 @@
+Create realistic demo seed with ~50 leads (structured to prove LeadHandler works)
+
+Goal: Seed the database with ~50 demo leads that make the product look alive, organized, and high-performing — not random or messy.
+
+High-level rules:
+
+Total leads: ~50
+
+Spread across realistic statuses
+
+AI is last responder for most active conversations
+
+Metrics (response time, qualification rate) look strong and believable
+
+Timestamps look recent and staggered
+
+1) Status distribution (IMPORTANT)
+
+Do NOT randomize evenly. Use this exact-ish distribution:
+
+New: 6
+
+Qualifying: 14
+
+Qualified: 12
+
+Assigned: 10
+
+Needs Action: 5
+
+Dead: 3
+
+This makes the pipeline look healthy and active.
+
+2) Message patterns per status
+New (6 leads)
+
+Purpose: show instant AI response working.
+
+Each lead should have:
+
+1 inbound lead text
+1 AI reply within 10–45 seconds
+
+CRITICAL:
+
+last message = AI
+
+status = "new" or "qualifying" (depending on your model)
+
+aiScore low-mid
+
+Qualifying (14 leads)
+
+Purpose: show active AI conversation.
+
+Each lead:
+
+4–8 total messages
+
+alternating inbound/outbound
+
+AI asking one question at a time
+
+last message = AI
+
+AI should have collected partial data (maybe timeline but no budget yet, etc).
+
+Qualified (12 leads)
+
+Purpose: prove the model works.
+
+Each lead:
+
+clear intent detected
+
+at least 2 of: budget, timeline, area
+
+aiScore high
+
+aiSummary populated
+
+status = "qualified"
+
+Message pattern:
+
+AI qualification message near the end
+
+last message = AI handoff OR agent intro (your choice)
+
+Assigned (10 leads)
+
+Purpose: prove routing + agent flow.
+
+Each lead:
+
+assignedAgentId populated
+
+status = "assigned"
+
+agent has at least one outbound message
+
+Message pattern:
+
+AI qualifies
+
+AI handoff message
+
+agent message appears
+
+This is HUGE for credibility.
+
+Needs Action (5 leads)
+
+Purpose: show human escalation.
+
+Inbound examples:
+
+“Can I see this today?”
+
+“I want to submit an offer”
+
+“Is this still available for showing?”
+
+Requirements:
+
+needsHuman = true
+
+status = "needs_action"
+
+owner/agent notification would have fired
+
+last message = inbound lead OR AI escalation notice
+
+Dead (3 leads max)
+
+Purpose: show filtering.
+
+Examples:
+
+wrong number
+
+spammy lead
+
+unresponsive after multiple follow-ups
+
+Do NOT overuse.
+
+3) Timing realism (VERY IMPORTANT)
+
+For each lead:
+
+firstInboundAt staggered over:
+
+some today
+
+some this week
+
+some earlier this month
+
+AI response time:
+
+10–60 seconds typical
+
+NEVER minutes in demo
+
+This will fix your avg response metric automatically.
+
+4) Metrics targets (design the data to hit these)
+
+After seeding, dashboard should roughly show:
+
+Avg response time: 15s–60s
+
+Qualification rate: 25–40%
+
+Active conversations > 20
+
+Unanswered leads: 0 or near 0
+
+If needed, compute qualification rate using:
+
+qualified / (qualified + assigned + needs_action + qualifying)
+
+Do NOT include dead or opted-out in denominator.
+
+5) Inbox preview behavior
+
+Ensure in demo:
+
+conversation preview shows latest message
+
+for New/Qualifying → preview is AI text
+
+for Assigned → preview is agent text
+
+for Needs Action → preview shows urgency
+
+This makes the system feel alive instantly.
+
+6) Optional but powerful
+
+Add small tag in demo environment:
+
+isDemo: true on seeded leads
+
+So later you can:
+
+hide demo data in production
+
+reset demo easily
+
+filter in analytics if needed

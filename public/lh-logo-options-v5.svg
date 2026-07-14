@@ -1,0 +1,61 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 760" role="img" aria-labelledby="title desc">
+  <title id="title">LeadHandler safer compact LH logo options</title>
+  <desc id="desc">Four rounded, compact, uppercase LH monogram directions designed to avoid harsh extremist or rune-like geometry.</desc>
+  <style>
+    .page { fill: #f6f7f9; }
+    .panel { fill: #ffffff; stroke: #dde2ea; stroke-width: 1; }
+    .ink { fill: #161a22; }
+    .soft { fill: #2d333d; }
+    .silver { fill: #cbd1d9; }
+    .label { fill: #2f3642; font: 700 17px Arial, Helvetica, sans-serif; }
+    .note { fill: #7a8492; font: 500 12px Arial, Helvetica, sans-serif; }
+    .stroke { fill: none; stroke: #161a22; stroke-width: 30; stroke-linecap: round; stroke-linejoin: round; }
+  </style>
+
+  <rect class="page" width="1200" height="760"/>
+  <text x="60" y="48" class="label">LeadHandler.ai - safer compact LH directions</text>
+  <text x="60" y="70" class="note">Keeps C's compactness, removes sharp stencil/rune energy. Monochrome graphite/silver only.</text>
+
+  <rect class="panel" x="60" y="104" width="520" height="270" rx="12"/>
+  <text x="92" y="146" class="label">A / rounded architecture</text>
+  <g class="ink" transform="translate(190 166)">
+    <rect x="0" y="0" width="34" height="168" rx="12"/>
+    <rect x="0" y="134" width="112" height="34" rx="12"/>
+    <rect x="90" y="0" width="34" height="168" rx="12"/>
+    <rect x="156" y="0" width="34" height="168" rx="12"/>
+    <rect x="90" y="70" width="100" height="34" rx="12"/>
+  </g>
+
+  <rect class="panel" x="620" y="104" width="520" height="270" rx="12"/>
+  <text x="652" y="146" class="label">B / soft continuous line</text>
+  <g transform="translate(748 170)">
+    <path class="stroke" d="M0 0v160h100"/>
+    <path class="stroke" d="M100 160V0"/>
+    <path class="stroke" d="M100 80h88"/>
+    <path class="stroke" d="M188 0v160"/>
+  </g>
+
+  <rect class="panel" x="60" y="420" width="520" height="270" rx="12"/>
+  <text x="92" y="462" class="label">C / compact graphite</text>
+  <g class="soft" transform="translate(184 484)">
+    <rect x="0" y="0" width="38" height="176" rx="14"/>
+    <rect x="0" y="136" width="120" height="40" rx="14"/>
+    <rect x="94" y="0" width="38" height="176" rx="14"/>
+    <rect x="166" y="0" width="38" height="176" rx="14"/>
+    <rect x="94" y="70" width="110" height="40" rx="14"/>
+    <rect class="silver" x="38" y="136" width="56" height="16" rx="8"/>
+  </g>
+
+  <rect class="panel" x="620" y="420" width="520" height="270" rx="12"/>
+  <text x="652" y="462" class="label">D / refined capsule mark</text>
+  <g transform="translate(778 474)">
+    <rect x="0" y="0" width="220" height="188" rx="42" fill="#161a22"/>
+    <g fill="#ffffff" transform="translate(38 30)">
+      <rect x="0" y="0" width="24" height="128" rx="8"/>
+      <rect x="0" y="104" width="76" height="24" rx="8"/>
+      <rect x="58" y="0" width="24" height="128" rx="8"/>
+      <rect x="116" y="0" width="24" height="128" rx="8"/>
+      <rect x="58" y="52" width="82" height="24" rx="8"/>
+    </g>
+  </g>
+</svg>

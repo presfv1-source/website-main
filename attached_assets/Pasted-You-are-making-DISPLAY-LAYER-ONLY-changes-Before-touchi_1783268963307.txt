@@ -1,0 +1,55 @@
+You are making DISPLAY-LAYER-ONLY changes. Before touching anything, create a checkpoint/backup
+and tell me its name so I can roll back in one click.
+
+HARD RULES — read first
+- You may NOT modify: any file under /api/webhooks/, /api/demo/, the SMS/voice send helpers
+  (sms.ts, twilio.ts, can-send-outbound.ts, outbound.ts), the conversation engine's decision
+  logic (conversation-engine.ts, llm.ts, retell-llm-ws.ts), the database schema, or any
+  migration. No db:push. No new packages.
+- If a fix seems to require touching a forbidden file, STOP and report it instead of doing it.
+- Additive changes only: create new display helpers and call them at render/email-build time.
+  Do not rename or delete existing functions, enums, or DB fields.
+- Preserve all working logic. Run typecheck and build; both must pass before you finish.
+
+GOAL
+Internal codes and technical dumps are leaking into things humans see. Fix the presentation.
+Real examples from production today:
+- A notification email contained the raw code conversation_loop_detected.
+- Lead page overview shows: [AGENT Q PENDING] conversation_loop_detected. AI continuing qualification. ...
+- Trust Center "Texting Approval" renders a raw provider error: Twilio API 404: {"code":20404,...}
+- Lead detail pages show TECHNICAL DETAILS and DEV TOOLS sections (conversation_state,
+  ownership_state, raw webhook JSON, "Reset for testing") to any viewer.
+- Reason strings like "policy_reengaged: agent silent beyond SLA" and
+  "route_failed:duplicate_messaging_service" can surface in UI.
+
+REQUIRED CHANGES
+1. Create ONE display-layer module, e.g. src/lib/humanize-status.ts, mapping every internal
+   code that can reach UI or email to plain English with honest severity:
+   - conversation_loop_detected -> "The conversation was going in circles, so the AI paused
+     and asked a person to step in."
+   - policy_reengaged: agent silent beyond SLA -> "No agent replied in time, so the AI stepped
+     back in to keep the lead warm."
+   - route_failed:* -> "We received a text but couldn't match it to your account — support has
+     been notified."
+   - Any UNMAPPED code must render "Something here needs a quick look — we've flagged it." —
+     never the raw code.
+   Sweep the codebase for other snake_case codes / bracket tags rendered to users and add them.
+2. Route all UI status/summary lines AND all email templates through this map.
+   - Broker/agent-facing emails and screens: zero raw codes, ever.
+   - Internal admin alert emails (to preston@): human sentence first, then one final line
+     "Ref: <raw code>" for debugging.
+3. Gate the lead-detail TECHNICAL DETAILS and DEV TOOLS sections to super_admin ONLY.
+   Brokers and agents must not see them at all. (UI conditional only — do not change the API.)
+4. Trust Center: when the provider status check fails, display "We couldn't reach the texting
+   provider just now — showing the last verified status." and log the raw error server-side
+   only. Do NOT change how the status check calls Twilio in this phase — copy only.
+5. Leave /api/owner/twilio-debug exactly as is.
+
+ACCEPTANCE CRITERIA
+- No snake_case codes, "[AGENT Q PENDING]" tags, or raw provider JSON in any rendered page or email.
+- Broker/agent roles: no technical details/dev tools on lead pages. super_admin: unchanged.
+- Typecheck + build pass. Zero changes to send/receive/routing behavior.
+
+REPORT BACK
+Checkpoint name; every file changed with a one-line reason; the full humanize map;
+typecheck/build output; explicit confirmation that no forbidden file was modified.

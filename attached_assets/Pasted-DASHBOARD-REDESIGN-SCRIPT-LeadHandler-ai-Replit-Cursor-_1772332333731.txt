@@ -1,0 +1,325 @@
+DASHBOARD REDESIGN SCRIPT — LeadHandler.ai (Replit/Cursor)
+
+GOAL
+Redesign ONLY the main dashboard (“Overview”) so it feels like an operational command center for brokerages.
+Fewer widgets, higher signal, no nested scroll areas, and every action is fast and correct.
+All “analytics-style” charts currently on dashboard get moved later to a Performance page (Pro plan).
+
+NON-NEGOTIABLE UX RULES
+1) No nested scrolling containers on the Overview page.
+   - The browser window scroll is fine, but the Overview should fit above the fold on normal laptops (1366x768+).
+2) Overview must answer in <5 seconds:
+   - What came in today?
+   - What needs attention right now?
+   - What qualified today?
+   - Is routing + messaging healthy?
+3) Clicking a row should open a Lead Drawer (right-side panel). No full-page navigation required for basic actions.
+4) Everything must be broker-readable. No vendor/infra terms in the UI (no “Twilio” mentions). Use plain language like “Messaging pending approval”.
+
+PLANS (IMPORTANT)
+Essential plan:
+- Overview (new dashboard)
+- Leads + Conversations basic access
+- Basic routing (Round Robin) + manual assign
+- Agents management (basic)
+- No analytics charts on Overview
+
+Pro plan:
+- Everything in Essential
+- Performance page with analytics charts (Lead Activity, Response Distribution, Lead Source ROI, Activity feed)
+- Advanced routing (weighted, capacity rules) if implemented cleanly
+- Any “benchmark” or deeper breakdown belongs in Performance
+
+========================
+OVERVIEW PAGE — NEW LAYOUT (NO SCROLL)
+========================
+
+STRUCTURE: 3 ZONES, ALL ABOVE FOLD
+
+ZONE 1: Top Stat Strip (4 tiles, clickable)
+Replace current tiles with:
+1) New leads today
+   - Big number
+   - Small delta vs yesterday (optional)
+   - Click => go to Leads page filtered: status=new, date=today
+
+2) Needs attention
+   - Big number
+   - Warning styling
+   - Click => Leads filtered: status=needs_action (or needs_attention flag)
+
+3) Qualified today
+   - Big number
+   - Click => Leads filtered: status=qualified, date=today
+
+4) Avg time to qualify (not response time)
+   - Show avg seconds/minutes
+   - (Optional) show median as small subtext
+   - Click => Performance page (Pro) OR show tooltip “Pro feature” on Essential
+
+ZONE 2: Action Lists (the money zone)
+Two side-by-side panels, max 6 rows each. No internal scroll; if more items, show “View all” link.
+
+LEFT PANEL: “Needs Attention” (max 6)
+Each row includes:
+- Lead name
+- Reason badge (No response / Asked for call / Invalid number / Scheduling request / Other)
+- Time since last activity (“12m ago”, “2h ago”)
+- Small priority dot (hot/warm/cold OR high/med/low)
+
+Row click => open Lead Drawer on the right (see below)
+
+RIGHT PANEL: “Recently Qualified” (max 6)
+Each row includes:
+- Lead name
+- Heat label (Hot/Warm/Cold) OR (optional) score
+- Assigned agent name
+- Qualified time (“8m ago”)
+
+Row click => open Lead Drawer
+
+ZONE 3: System Health (compact, bottom row)
+Two compact cards:
+
+A) Routing Status
+- Routing mode: Round Robin / Manual / Weighted (Pro)
+- Active agents: X
+- Unassigned qualified leads: X (if >0, show red)
+- Last route event time
+
+B) Messaging Health
+- Messaging status: OK / Pending approval / Errors last 24h
+- Delivery success % last 24h (optional)
+- Last inbound message time
+
+NO CHARTS on Overview.
+Charts and deep breakdowns move to Performance page (Pro) later.
+
+========================
+LEAD DRAWER (REUSED ACROSS APP)
+========================
+Use a right-side drawer that opens from Overview lists.
+This makes the dashboard feel fast and connected.
+
+Drawer sections:
+Header:
+- Lead name + contact
+- Status dropdown (New / Qualifying / Needs attention / Qualified / Closed)
+- Assigned agent dropdown
+- Quick actions: “Mark qualified” (guarded), “Needs attention”, “Close”
+
+Tabs:
+1) Summary (default)
+- Intent (buy/sell/rent/unknown)
+- Timeline
+- Budget range
+- Area
+- Financing / pre-approval
+- Source
+- Last activity
+- Needs attention reason if applicable
+
+2) Conversation
+- Embedded chat view with pinned composer at bottom
+- Internal scroll only inside message timeline is allowed
+
+3) Activity (optional)
+- Status changes
+- Assignment events
+- Key routing events
+
+GUARDS:
+- “Mark qualified” should be disabled unless required fields exist:
+  required fields example:
+    - intent known
+    - timeline known
+    - at least one contact method valid
+  If missing, show tooltip “Missing: timeline, intent”
+
+========================
+FRONTEND IMPLEMENTATION NOTES
+========================
+
+PERFORMANCE TARGETS
+- Overview perceived load: <500ms
+- Use skeleton loaders for tiles + lists
+- Use one API call for Overview aggregator (see below)
+- Refresh strategy: polling every 10–15s OR realtime later
+
+NO NESTED SCROLL
+- Do NOT wrap lists in scroll containers
+- Show max 6 rows and “View all” link
+
+EMPTY STATES
+- Needs Attention empty: “All caught up — no leads need attention.”
+- Recently Qualified empty: “No qualified leads yet today.”
+- New leads today empty: show 0 but keep layout consistent
+
+PLAN GATING UI
+- Essential users should not see charts in Overview at all.
+- If you want upsell without clutter:
+  Add a small text link under the stat strip:
+  “See performance analytics (Pro)” -> goes to Performance page with locked state.
+
+========================
+BACKEND / DATA CONTRACTS
+========================
+
+CREATE ONE AGGREGATOR ENDPOINT
+GET /api/overview
+
+Return payload:
+{
+  "stats": {
+    "new_leads_today": number,
+    "needs_attention": number,
+    "qualified_today": number,
+    "avg_time_to_qualify_seconds": number,
+    "median_time_to_qualify_seconds": number (optional)
+  },
+  "lists": {
+    "needs_attention": [
+      {
+        "lead_id": string,
+        "name": string,
+        "reason": "no_response" | "asked_for_call" | "invalid_number" | "schedule_request" | "other",
+        "last_activity_at": iso,
+        "priority": "hot" | "warm" | "cold",
+        "assigned_agent_name": string | null
+      }
+    ],
+    "recent_qualified": [
+      {
+        "lead_id": string,
+        "name": string,
+        "qualified_at": iso,
+        "priority": "hot" | "warm" | "cold",
+        "assigned_agent_name": string | null
+      }
+    ]
+  },
+  "health": {
+    "routing": {
+      "mode": "round_robin" | "manual" | "weighted",
+      "active_agents": number,
+      "unassigned_qualified": number,
+      "last_routed_at": iso | null
+    },
+    "messaging": {
+      "status": "ok" | "pending_approval" | "degraded" | "down",
+      "last_inbound_at": iso | null,
+      "delivery_success_24h": number | null,
+      "last_error": string | null
+    }
+  },
+  "plan": {
+    "tier": "essential" | "pro"
+  }
+}
+
+IMPORTANT:
+- This should be fast: a few indexed queries and/or cached rollups.
+- Avoid N+1 queries.
+
+DATABASE REQUIREMENTS (MIN)
+Leads table must support:
+- status enum: new, qualifying, needs_attention, qualified, closed
+- needs_attention_reason enum nullable
+- last_activity_at timestamp
+- qualified_at timestamp nullable
+- assigned_agent_id nullable
+- priority (hot/warm/cold) OR score -> translated to hot/warm/cold
+
+Routing settings:
+- mode enum
+- active agents count
+- unassigned qualified leads query
+
+Messaging health:
+- store provider/campaign state in a simple config table OR environment state
+- store last inbound time from messages table
+
+QUERY LOGIC (EXACT)
+stats.new_leads_today:
+- count leads where created_at is today
+
+stats.needs_attention:
+- count leads where status = needs_attention
+
+stats.qualified_today:
+- count leads where qualified_at is today
+
+avg_time_to_qualify:
+- avg(qualified_at - created_at) for leads qualified in last 7d or today (choose one, but be consistent)
+- median optional
+
+lists.needs_attention:
+- latest 6 by last_activity_at desc where status=needs_attention
+
+lists.recent_qualified:
+- latest 6 by qualified_at desc where qualified_at not null and (qualified_at today OR last 24h)
+
+health.routing.unassigned_qualified:
+- count leads where status=qualified AND assigned_agent_id is null
+
+health.messaging.status:
+- if messaging approval pending => pending_approval
+- if recent errors above threshold => degraded
+- else ok
+
+========================
+DONE CORRECTLY CHECKLIST (ACCEPTANCE TESTS)
+========================
+
+VISUAL/UX
+- Overview fits above fold on a normal laptop without scrolling.
+- No cards contain scrollbars.
+- Two lists show max 6 items with “View all” link.
+- Clicking a row opens Lead Drawer instantly.
+- Lead Drawer actions update UI immediately and persist.
+
+FUNCTIONAL
+- Needs Attention count always matches leads with needs_attention status.
+- Unassigned qualified leads number is correct and turns red when >0.
+- Mark Qualified cannot be triggered unless required fields are present.
+- Messaging Health shows pending approval state without vendor naming.
+
+PLAN GATING
+- Essential: no charts anywhere on Overview.
+- Pro: Performance page exists later and hosts charts (not part of this task).
+
+========================
+IMPLEMENTATION TASKS (WHAT TO CHANGE)
+========================
+
+1) Replace current Overview components with:
+- OverviewStatStrip (4 tiles)
+- OverviewNeedsAttentionList (max 6)
+- OverviewRecentQualifiedList (max 6)
+- OverviewRoutingHealthCard
+- OverviewMessagingHealthCard
+
+2) Build reusable LeadDrawer component:
+- opens from Overview lists
+- fetches /api/leads/:id for summary data
+- fetches /api/leads/:id/messages for conversation tab
+- supports PATCH /api/leads/:id to update status/assignment/reason
+
+3) Add /api/overview endpoint:
+- aggregates stats + lists + health
+- returns plan tier for frontend gating
+
+4) Ensure indexes:
+- leads(status, last_activity_at)
+- leads(qualified_at)
+- leads(created_at)
+- leads(assigned_agent_id, status)
+
+5) Add skeleton loading states and error fallback UI.
+
+OUT OF SCOPE (DO NOT DO NOW)
+- Move charts to Performance page (Pro) later
+- Deep analytics, ROI, response distribution on Overview
+- Advanced weighted routing unless Pro + fully implemented
+
+END

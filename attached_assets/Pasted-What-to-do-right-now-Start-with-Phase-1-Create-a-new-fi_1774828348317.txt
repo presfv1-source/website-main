@@ -1,0 +1,57 @@
+What to do right now (Start with Phase 1)
+Create a new file in Replit called voice-handler.js and paste this code:
+JavaScriptconst express = require('express');
+const app = express();
+app.use(express.urlencoded({ extended: true }));
+
+// ==================== YOUR EXISTING QUALIFICATION LOGIC ====================
+// Replace this with your real qualification function
+async function qualifyLead(conversationHistory) {
+  // ← PUT YOUR ACTUAL QUALIFICATION CODE HERE
+  return {
+    status: "qualified",
+    summary: "Buyer looking in Katy, $450k-$550k budget, 45-day timeline",
+    budget: "450k-550k",
+    timeline: "45 days",
+    area: "Katy",
+    readiness: "high"
+  };
+}
+
+// ==================== POST-QUALIFICATION COMMITMENT SYSTEM ====================
+async function handlePostQualification(leadData) {
+  const twiml = `
+    <Response>
+      <Say voice="Polly.Joanna">Got it — you're looking in ${leadData.area}, around $${leadData.budget}, and hoping to move in the next ${leadData.timeline}.</Say>
+      <Pause length="1"/>
+      <Say>The best next step is a quick 15-minute consult with your dedicated agent. I can help set that up right now.</Say>
+      <Pause length="1"/>
+      <Say>Would tomorrow at 11am or 2pm work better for you?</Say>
+    </Response>`;
+  return twiml;
+}
+
+// ==================== VOICE ENDPOINT ====================
+app.post('/voice-inbound', async (req, res) => {
+  const from = req.body.From;
+  console.log(`📞 Incoming voice call from ${from}`);
+
+  const qualificationResult = await qualifyLead(req.body);
+  const twimlResponse = await handlePostQualification(qualificationResult);
+
+  res.type('text/xml');
+  res.send(twimlResponse);
+});
+
+app.listen(3000, () => {
+  console.log('✅ Voice handler is running');
+});
+How to connect it:
+
+In Twilio Console → Phone Numbers → your toll-free number
+Under Voice & Fax → A call comes in → set Webhook to:
+https://your-repl-name.replit.app/voice-inbound
+Save.
+
+Call the toll-free number from your phone and tell me what you hear.
+Once this works, we’ll plug in your real qualification code and make the commitment actually save t

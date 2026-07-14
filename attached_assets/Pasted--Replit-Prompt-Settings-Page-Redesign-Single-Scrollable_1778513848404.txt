@@ -1,0 +1,205 @@
+# Replit Prompt: Settings Page Redesign — Single Scrollable Page
+
+## Goal
+
+Rebuild the `/app/settings` page from scratch. Replace the current 6-tab horizontal layout (Profile, Availability, Notifications, AI Assistant, Lead Source Connection, Integrations) with a **single scrollable page** containing **3 clear sections**. The page should feel like iPhone Settings — one scroll, everything visible, no tab hunting.
+
+The broker should open settings and immediately see three things top-to-bottom:
+1. Where are my leads coming from?
+2. When am I available and how do I get notified?
+3. How does the AI sound?
+
+## What to delete
+
+- The entire horizontal tab bar navigation (`Profile | Availability | Notifications | AI Assistant | Lead Source Connection | Integrations`). Remove it completely.
+- The **Integrations tab** and all its content. Brokers should never see "Stripe: Connected" or "Text Messaging: Connected." That is internal plumbing.
+- The **notification matrix table** (the SMS / Email / In-App grid with 8+ event rows and 24 toggles). Replace with simplified notifications described below.
+- The **"Advanced Configuration"** collapsible accordion in the old Profile section.
+- The **"Import consent compliance"** card from Lead Source Connection — this belongs in an onboarding flow, not buried in settings. Remove it from settings entirely (do not delete the backend logic, just remove from the settings UI).
+- The **"Example Lead Data"** collapsible from Lead Source Connection.
+- The old `Brokerage Notifications` card (Qualified lead email, Urgent lead alert, Daily summary, Weekly report toggle cards). Replaced by the simplified version below.
+- Any reference to `Stripe` in the settings page.
+
+## New page structure
+
+### Page header (compact)
+
+```
+Settings
+Manage your brokerage, connections, and AI assistant.
+```
+
+No tabs. No horizontal scrolling navigation. Just the title and one-line subtitle.
+
+### Top bar: Brokerage identity (inline, not a section)
+
+A single compact row or small card at the very top showing:
+- Brokerage name (editable inline or click-to-edit)
+- Market area (editable)
+- Timezone (dropdown)
+- Business texting number (read-only, with copy button)
+
+This should be visually compact — think a slim card or just a row with subtle borders. NOT a full section with a big heading. This is set-once info. Use a light background or subtle card style so it reads as "your account info" not "a settings section."
+
+---
+
+### Section 1: "Connections"
+
+Section heading: **Connections**
+Subtitle: *Connect your CRM and calendar so leads flow in and appointments sync automatically.*
+
+#### CRM cards (keep existing style, clean up)
+
+Show the 4 CRM integration cards in a 2x2 grid (stacking to 1 column on mobile):
+- Follow Up Boss
+- kvCORE
+- Sierra Interactive
+- LionDesk
+
+Each card shows:
+- Logo/icon
+- Name
+- One-line description
+- Status: "Connected" (green dot) or "Connect" button
+
+Keep the existing card component and connection logic — just move them here.
+
+#### Google Calendar card
+
+Below the CRM grid, show Google Calendar as its own card:
+- Google Calendar icon
+- "Google Calendar"
+- "Automatically add consultations when leads book a callback."
+- "Connect Google Calendar" button (or "Connected" green dot if already linked)
+
+This replaces the old Availability tab's Google Calendar section.
+
+#### Manual API (collapsed)
+
+Below the cards, a collapsed accordion:
+- "Manual API integration" with a chevron
+- When expanded, show the API key and webhook URL for Zapier/custom integrations
+- Keep existing logic, just move it here
+
+---
+
+### Section 2: "Schedule & notifications"
+
+Section heading: **Schedule & notifications**
+Subtitle: *Set your hours and choose what to be notified about.*
+
+#### Schedule card
+
+A single card containing:
+- **Working days**: The day pills row (Sun–Sat toggle buttons). Keep existing component.
+- **Hours**: Start time and end time dropdowns side by side.
+- No separate timezone field here — show the timezone from the brokerage identity bar as a small "(Eastern)" label next to the hours, not a separate dropdown.
+
+This replaces the entire old Availability tab.
+
+#### Notifications card
+
+A single card below the schedule card with **exactly 3 toggles**:
+
+1. **Qualified leads** — "Get notified when AI qualifies a lead" — ON by default
+2. **Booked appointments** — "Get notified when a callback is scheduled" — ON by default
+3. **Daily summary** — "End-of-day recap of all lead activity" — OFF by default
+
+Below the 3 toggles, one dropdown row:
+- Label: "Notify me via"
+- Dropdown options: "SMS" / "Email" / "Both"
+- Default: "Both"
+
+That's it. No matrix. No per-event channel configuration. No weekly report toggle (that becomes a Home/dashboard feature later, not a notification setting).
+
+**Backend mapping**: The 3 toggles should map to the existing notification preferences in the database. If the current schema has more granular fields, set sensible defaults for the ones not exposed:
+- "Qualified leads" toggle ON → enable qualified_leads for the selected channel(s)
+- "Booked appointments" toggle ON → enable appointments_booked for the selected channel(s)
+- "Daily summary" toggle ON → enable daily_digest via email only (regardless of channel dropdown)
+- All other notification types (new_leads, escalations, lead_claims, weekly_report) → default to IN-APP only, not configurable from this UI
+
+---
+
+### Section 3: "AI assistant"
+
+Section heading: **AI assistant**
+Subtitle: *Choose how the AI sounds and give it context about your brokerage.*
+
+#### Conversation style picker (keep as-is)
+
+Keep the existing 3-option radio card layout:
+- Direct
+- Conversational (Recommended)
+- Concierge
+
+Keep the live preview chat mockup on the right (desktop) or below (mobile). This is good UX — don't change it.
+
+#### AI context fields (moved from old Profile tab)
+
+Below the style picker, a subheading: **Brokerage context**
+Subtitle: *This helps the AI have smarter conversations.*
+
+Two fields side by side (stacked on mobile):
+- **Specialties** — text input, placeholder "e.g. Luxury homes, first-time buyers, investment"
+- **Preferred call-to-action** — text input, placeholder "e.g. Schedule a showing, Free home valuation"
+
+These are the same fields from the old Profile → AI Context section. Move them here since they directly affect AI behavior.
+
+#### Business hours display
+
+Below the context fields, a small read-only line:
+- "Business hours: Mon–Fri, 9 AM – 5 PM (Eastern)" — pulled from the schedule card above
+- Small "Edit" link that smooth-scrolls up to the schedule card
+
+This reminds the broker that business hours affect when AI books callbacks, without duplicating the controls.
+
+---
+
+## Design rules
+
+- Light mode, white/near-white background
+- Cards should use `rounded-xl` (12px radius), subtle border or very light shadow
+- Section headings: text-xl font-semibold, with text-sm text-muted subtitle below
+- Generous vertical spacing between sections (at least 48px)
+- Mobile: everything stacks single column, cards go full width
+- Keep the existing bottom tab bar (Home, Leads, Inbox, Settings) — do not touch it
+- The page should feel like scrolling through 3 "zones" — use subtle section dividers or different background tints to visually separate them if needed
+- No horizontal scrolling anywhere on the page
+- Every interactive element should be reachable in 1-2 taps/clicks max
+
+## Files to modify
+
+- `src/app/app/settings/page.tsx` — main settings page, complete rewrite of the layout
+- Any tab-specific components that currently live in the settings folder (availability, notifications, etc.) — consolidate into the single page or into section components
+- Do NOT modify any API routes, database schema, or backend logic
+- Do NOT modify the bottom navigation bar component
+- Do NOT delete any existing component files until the new layout is confirmed working — comment out old imports instead
+
+## Acceptance criteria
+
+1. The settings page at `/app/settings` loads as a single scrollable page with no horizontal tab navigation
+2. All 3 sections (Connections, Schedule & notifications, AI assistant) are visible by scrolling
+3. Brokerage identity fields (name, market area, timezone, texting number) are editable at the top
+4. CRM connection cards render in a 2x2 grid on desktop, 1-column on mobile
+5. Google Calendar connection card is in the Connections section
+6. Schedule shows working day pills + hours — no separate timezone dropdown
+7. Notifications show exactly 3 toggles + 1 channel dropdown
+8. AI conversation style picker with live preview works exactly as before
+9. Specialties and Preferred CTA fields are in the AI assistant section
+10. No reference to Stripe, Integrations, or internal service status anywhere on the page
+11. The consent compliance card, example lead data, and advanced configuration accordion are not visible
+12. `npm run typecheck` passes
+13. `npm run build` passes
+14. Page renders correctly on mobile (375px width) and desktop (1280px+)
+
+## Do not break
+
+- Existing CRM connection/disconnection logic
+- Google Calendar OAuth flow
+- Notification preference save/load from database
+- Business hours save/load
+- AI conversation style save/load
+- The bottom navigation bar
+- Any API routes
+- The brokerage profile save logic
+- Authentication/session handling

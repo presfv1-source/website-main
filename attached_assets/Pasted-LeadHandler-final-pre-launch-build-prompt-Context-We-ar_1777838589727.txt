@@ -1,0 +1,674 @@
+LeadHandler final pre-launch build prompt
+
+Context
+
+We are doing a final mobile-first UX overhaul and launch hardening pass for LeadHandler.ai.
+
+LeadHandler is a premium AI lead conversion system for real estate brokerages. The mobile app experience needs to feel clean, premium, intuitive, and fast. The broker/owner/agent should always know:
+1. what lead needs attention
+2. what the AI already did
+3. what the next action is
+4. how to take that action quickly
+
+This is not just a styling pass. This is a UX, logic, bug-fix, and pre-launch hardening pass.
+
+Use the attached screenshots as visual references for the direction I want.
+
+Main goals
+
+1. Simplify the mobile app so it feels native and premium
+2. Make Leads the main work queue
+3. Merge overlapping Leads + Inbox logic on mobile
+4. Make lead detail much more condensed and action-oriented
+5. Fix the Routing page crash
+6. Fix iOS bottom-nav safe-area issues
+7. Improve appointment / callback messaging
+8. Make key data context-aware
+9. Make the product launch-ready from auth, billing, messaging, onboarding, routing, and QA perspectives
+
+--------------------------------------------------
+PART 1 — CORE MOBILE UX DIRECTION
+--------------------------------------------------
+
+Overall design direction
+
+The app should feel:
+- premium
+- clean
+- high-effort
+- modern
+- white/off-white
+- rounded cards
+- soft shadows
+- strong spacing
+- minimal visual clutter
+- dark primary buttons
+- muted secondary text
+- light status colors
+
+The app should not feel like:
+- a database viewer
+- a dev tool
+- a desktop dashboard squeezed into mobile
+- a giant stack of noisy boxes
+
+Mobile-first rule:
+Every important screen must be optimized for mobile first, then gracefully expand for desktop.
+
+--------------------------------------------------
+PART 2 — NAVIGATION SIMPLIFICATION
+--------------------------------------------------
+
+Current problem:
+Leads and Inbox/Conversation feel like two versions of the same thing.
+
+Fix:
+On mobile, combine Leads and Inbox into one unified workspace called:
+
+Leads
+
+Bottom nav on mobile should be:
+Home | Leads | Analytics | Settings
+
+No separate Inbox tab on mobile.
+
+Mental model:
+- Home = summary / overview
+- Leads = lead list, work queue, message state, lead detail, conversation
+- Analytics = reporting
+- Settings = team, routing, billing, integrations, compliance
+
+Routing should live inside Settings or side menu, not bottom nav.
+
+--------------------------------------------------
+PART 3 — LEADS PAGE REDESIGN
+--------------------------------------------------
+
+Current problem:
+The top of the Leads page takes up too much space and the user has to look through too much UI before seeing the actual leads.
+
+Build the mobile Leads page like this:
+
+1. Compact header
+- Minimal top header
+- Page title: Leads
+- Small subtitle: “X active leads”
+- Do not waste vertical space
+- Keep hamburger/menu if needed
+- Keep avatar / notification small and clean
+
+2. Small review/approval banner
+- Keep the texting approval pending carrier review banner compact
+- It should not dominate the page
+- Allow dismiss or learn more
+- It should not break the layout
+
+3. Replace the big stat grid
+Do not use the giant six-card dashboard block on mobile.
+
+Replace it with small horizontally scrollable status chips:
+All
+Needs Review
+New
+Qualified
+Callback Set
+Assigned
+Converted if needed
+
+Each chip should show a count and immediately filter the list.
+
+4. Search and filters
+Directly under chips:
+- Search bar
+- Small Filters button
+
+Do not show giant full-width dropdowns by default.
+
+5. Lead list should start immediately
+Do not use a mobile table.
+Use tappable lead cards.
+
+Each lead card should show:
+- lead name
+- source + partial phone
+- status pill
+- AI state pill only if useful
+- latest message preview
+- next action
+- assignment state
+- time since last activity
+
+Example structure:
+
+Preston
+Zillow • +1 409...
+Needs Review • AI Paused
+
+Latest: “Whatever the Zillow listing price is”
+Next: Clarify budget and secure callback
+
+Unassigned • just now
+
+Card must be fully tappable.
+
+The ideal path:
+Tap “Needs Review” chip
+Tap lead card
+
+That should be the 2-tap path to work the queue.
+
+--------------------------------------------------
+PART 4 — LEAD DETAIL PAGE REDESIGN
+--------------------------------------------------
+
+Current problem:
+Lead detail still has too many stacked sections and too much scrolling.
+It needs to be much more condensed.
+
+The lead detail page should open from the lead card and feel like a compact command center.
+
+Top area:
+- back arrow
+- lead name
+- small subheader: Buyer • Zillow • Houston
+- small top-right more menu
+- status pills if needed: Needs Review, AI Paused
+
+Below that:
+Use a very thin top segmented slider / tab bar for:
+Overview | Messages
+
+This should be visually light and thin across the width near the top.
+Do not use chunky tabs.
+
+The page should not contain 7 giant stacked cards.
+
+--------------------------------------------------
+PART 5 — LEAD DETAIL OVERVIEW SHOULD BE CONDENSED
+--------------------------------------------------
+
+The Overview should be radically simplified.
+
+Keep only these main sections:
+
+1. Action card
+2. Lead context
+3. Very small recent conversation preview
+
+Remove or heavily collapse:
+- Before Handoff
+- AI Summary
+- repeated latest from lead sections
+- unnecessary duplicated boxes
+- noisy system blocks
+
+1. Action card
+
+This should be a small top card that tells the user what matters.
+
+Example:
+Needs review
+Budget is unclear and callback has not been secured yet.
+
+Buttons:
+Review & Respond
+Open Messages
+
+The action card must clearly say:
+- what the issue is
+- what the user should do next
+
+Do not say generic things like:
+“AI paused because it needs your input”
+Instead say specifically:
+“Budget is unclear”
+or
+“Lead asked a question AI should not answer”
+or
+“Callback not secured”
+etc.
+
+2. Lead context
+
+This replaces Lead Snapshot and must be context-aware.
+
+This should be a compact, intelligent info block.
+It should adapt to the type/source of lead and only show useful info.
+
+Examples:
+If source is Zillow listing:
+- Listing address
+- Zillow listing price
+- Budget relative to listing
+- Area
+- Timeline
+- Financing
+- Assigned agent
+
+If source is a generic website buyer lead:
+- Budget
+- Area
+- Timeline
+- Financing
+- Source
+- Agent
+
+If seller lead:
+- property address
+- home estimate or asking range if available
+- timeline
+- motivation
+- agent
+
+Important:
+Lead context must use real lead context and extracted source metadata.
+If it is a Zillow listing lead, the UI should show actual listing price if available.
+Do not show empty or dumb placeholders if data exists upstream.
+
+Examples:
+- show “Zillow listing price: $425,000”
+- show “Budget: around listing price”
+- show “Listing: 1234 Westview Dr”
+- show “Area: Houston”
+
+This block should be compact and readable. No excessive height.
+
+3. Recent conversation preview
+
+Only one small preview block near bottom of overview.
+
+This should show:
+- latest lead message
+- latest AI draft or AI message if helpful
+- button or affordance to go to Messages
+
+This should not be a full transcript.
+Just enough preview to understand context.
+
+--------------------------------------------------
+PART 6 — MESSAGES TAB
+--------------------------------------------------
+
+The Messages tab should be the actual working conversation area.
+
+Requirements:
+- full conversation thread
+- message composer
+- suggested reply UI when human review is needed
+- AI pause / AI active state
+- ability to resume AI after human message if relevant
+
+If lead needs review, show a compact helper above the composer:
+Reason: Budget unclear
+Suggested response:
+“Got it — are you comfortable with homes around that listing price, or do you have a max budget you want to stay under?”
+
+Buttons:
+Use suggestion
+Send and resume AI
+Keep paused
+
+When user taps “Review & Respond” from Overview:
+- switch to Messages tab
+- jump to relevant point in conversation
+- focus the composer or suggestion UI
+
+--------------------------------------------------
+PART 7 — CALLBACK / APPOINTMENT MESSAGING IMPROVEMENT
+--------------------------------------------------
+
+Current issue:
+AI callback messaging feels robotic and gives bad slot options.
+
+Do not use awkward phrasing like:
+“reply 1 or 2”
+and do not offer two time slots only 30 minutes apart unless necessary.
+
+New logic:
+
+If no calendar connected:
+Ask:
+“What day and time usually works best for a quick 10–15 minute callback?”
+
+If calendar connected and windows available:
+Ask:
+“Would Monday morning or Tuesday afternoon work better for a quick 10–15 minute callback?”
+
+If exact slots available:
+Ask:
+“Would Monday at 9:00 AM or Tuesday at 2:30 PM work better, or is there another time you prefer?”
+
+Rules:
+- prefer spread-out options
+- use different days or different parts of the day
+- make it feel like a premium assistant, not a bot
+- always allow the lead to suggest a better time
+- after confirmation, send a clear confirmation
+
+After confirmed:
+“Perfect — I’ll have Preston follow up Monday at 9:00 AM. You’ll get a confirmation shortly.”
+
+--------------------------------------------------
+PART 8 — STATUS LANGUAGE CLEANUP
+--------------------------------------------------
+
+Never expose ugly backend labels in the UI.
+
+Replace raw statuses like:
+human_review
+ai_working
+qualified_not_committed
+
+with human-readable labels like:
+Needs Review
+AI Active
+AI Paused
+Waiting on Lead
+Qualified
+Callback Set
+Assigned
+Converted
+Nurture
+Stopped
+
+If AI is paused for review, do not show contradictory states like:
+Needs Review + AI Working
+
+Use:
+Needs Review + AI Paused
+
+--------------------------------------------------
+PART 9 — ROUTING PAGE BUG FIX
+--------------------------------------------------
+
+Current issue:
+Routing page crashes and shows:
+“Something went wrong. An unexpected error occurred...”
+
+Fix this fully.
+
+Tasks:
+- reproduce the crash
+- inspect route, loaders, data dependencies, and API calls
+- handle missing brokerage data
+- handle missing routing rules
+- handle no agents
+- handle undefined/null states
+- make the page never hard crash
+
+If there is no routing configured yet, show an empty setup state:
+
+Routing
+Decide how new leads are assigned to your team.
+
+No routing rules yet.
+
+[Set up routing]
+
+Options:
+- Round robin
+- Broker review first
+- Manual assignment
+
+Routing page must always render even if setup is incomplete.
+
+Also verify navigation links point to the correct route and not an old/deleted one.
+
+--------------------------------------------------
+PART 10 — iOS SAFE AREA / BOTTOM NAV FIX
+--------------------------------------------------
+
+Current issue:
+Bottom navigation sits too low and conflicts with the iPhone home indicator.
+
+Fix:
+- respect env(safe-area-inset-bottom)
+- bottom nav must sit above the home indicator
+- page content must have enough bottom padding
+- test on iPhone viewport sizes
+
+Use logic like:
+padding-bottom: calc(env(safe-area-inset-bottom) + 12px)
+
+Main page content:
+padding-bottom: calc(72px + env(safe-area-inset-bottom))
+
+If bottom nav still feels bad, simplify it further.
+Do not let it overlap or feel cramped.
+
+--------------------------------------------------
+PART 11 — ROLE AWARENESS
+--------------------------------------------------
+
+Roles:
+- owner
+- broker
+- agent
+
+Mobile UX expectations:
+Owner/Broker:
+- sees all leads
+- sees needs review
+- can assign
+- can inspect routing / settings
+- can manage billing and integrations if permitted
+
+Agent:
+- sees only assigned leads or relevant team-scoped leads based on permissions
+- can work conversations
+- can update lead status / complete follow-ups
+
+The UI should remain consistent, but the data and actions shown should respect role permissions.
+
+--------------------------------------------------
+PART 12 — PRODUCT / LOGIC HARDENING BEFORE LAUNCH
+--------------------------------------------------
+
+This is not just front-end polish.
+Do a production readiness pass across billing, auth, messaging, onboarding, and lead operations.
+
+A. Clerk auth and user system
+Must work fully in production.
+
+Requirements:
+- sign in
+- sign up
+- protected routes
+- session persistence
+- role-based permissions
+- invite team members
+- assign role on invite / creation
+- brokerage association is correct
+- onboarding gates are correct
+- sign out works
+- no broken auth loops
+- production Clerk env vars correct
+- middleware / route protection correct
+
+B. Stripe billing
+Must work fully in production.
+
+Requirements:
+- correct product/price configuration
+- support current pricing model
+- checkout works
+- customer portal works
+- webhook handling is reliable
+- subscription status syncs into app
+- success/cancel redirect pages work
+- billing state updates app entitlements
+- seat-based logic works
+- owner-only billing access
+- handle failed payment state
+- handle canceled subscription state
+- handle trial/annual if applicable
+- show current plan correctly
+- no manual billing dependency for normal flow
+
+C. Twilio / messaging / voice architecture
+Need scalable production-ready setup.
+
+Architecture direction:
+- one ISV parent account
+- one subaccount per brokerage
+- one toll-free number per brokerage for messaging/voice where applicable
+- architecture should support scaling to many brokerages cleanly
+
+Requirements:
+- inbound SMS webhook works
+- outbound SMS send works or queues properly
+- voice webhook works
+- status callbacks work
+- STOP / opt-out handling works
+- START / re-subscribe handling works
+- failed sends are logged
+- message records persist correctly
+- no silent failures
+- queue behavior is visible
+- if approval pending, the UI communicates that clearly
+- brokerage-specific number logic is clean
+- assignment / routing / agent notification flow works with messaging
+- Twilio credentials scoped correctly
+- subaccount creation / lookup / storage is reliable
+- future support for number recycling / reassignment should be considered in the data model
+
+D. Onboarding flow
+Brokerage onboarding must be fully usable.
+
+Required onboarding steps:
+1. brokerage profile
+2. team / pricing / seat count
+3. CRM connection
+4. AI preferences + launch
+
+Must verify:
+- brokerage creation
+- seat count updates
+- invite team members
+- webhook URL or CRM connection generated properly
+- consent / compliance step is clear
+- launch state persists
+- incomplete onboarding resumes correctly
+- production publish state is correct
+
+E. Lead ingestion and processing
+Must verify:
+- webhook lead intake works
+- idempotency works
+- source is stored correctly
+- rich fields store correctly
+- consent data stores correctly
+- lead record creates correctly
+- AI kicks off correctly
+- fallback paths work if AI cannot continue
+- no duplicate lead creation
+- raw intake logs exist for debugging
+
+F. Core lead workflow
+Must verify end-to-end:
+- new lead enters
+- AI contacts lead
+- lead replies
+- qualification data extracts correctly
+- status updates correctly
+- needs review triggers correctly
+- human can step in
+- callback can be secured
+- assignment happens correctly
+- committed/callback task is created
+- agent/broker gets notified
+- conversation stays readable
+- follow-up logic works
+- lead can be paused/nurtured/stopped/closed
+
+G. Routing
+Must verify:
+- routing page works
+- round robin works
+- broker review first works if enabled
+- manual assignment works
+- no leads disappear because of bad routing logic
+- unassigned state is clear
+- assignment changes persist correctly
+
+H. Analytics
+Must verify:
+- dashboard loads correctly
+- KPI cards pull real data
+- charts do not break if data is empty
+- filters work
+- role visibility is correct
+- analytics are not required for launch perfection, but nothing should be broken
+
+I. Settings / compliance / system pages
+Must verify:
+- team management
+- roles
+- billing access
+- routing page
+- AI preferences
+- notification settings
+- compliance pages
+- terms/privacy/demo inquiry or consent pages if still needed publicly
+- no dead links
+- no crash pages
+
+--------------------------------------------------
+PART 13 — ENGINEERING / QA REQUIREMENTS
+--------------------------------------------------
+
+Before shipping, do a full QA and fix pass.
+
+Requirements:
+- no TypeScript errors
+- no broken routes
+- no hydration errors
+- no console spam
+- no obvious runtime errors
+- no placeholder demo copy left in production unless intentional
+- loading states everywhere needed
+- empty states everywhere needed
+- error states everywhere needed
+- all important mutations have success/failure handling
+- all buttons do something useful
+- all nav items lead somewhere correct
+- all forms validate correctly
+- mobile responsiveness tested across common iPhone widths
+- desktop still usable after mobile improvements
+
+Audit all key routes:
+- Home
+- Leads
+- Lead detail
+- Messages flow
+- Analytics
+- Settings
+- Routing
+- Team
+- Billing
+- Onboarding
+- CRM connection
+- Compliance-related pages
+
+--------------------------------------------------
+PART 14 — ACCEPTANCE CRITERIA
+--------------------------------------------------
+
+This work is complete when:
+
+1. Leads page is clean, compact, and action-first on mobile
+2. Leads and inbox logic are unified on mobile
+3. Lead detail is condensed, with a thin Overview/Messages top switcher
+4. Lead detail no longer has excessive stacked cards
+5. Lead context is context-aware and displays useful data from source metadata
+6. Routing page no longer crashes
+7. Bottom nav respects iOS safe area
+8. Callback scheduling language is more natural
+9. Clerk auth works in production
+10. Stripe billing works in production
+11. Twilio architecture and messaging flow are stable and scalable
+12. Onboarding works end-to-end
+13. Lead flow works end-to-end from intake to qualification to assignment/callback
+14. There are no major broken routes or obvious launch blockers
+
+Please implement this as a final pre-launch sprint and surface any blockers clearly.

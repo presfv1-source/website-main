@@ -1,0 +1,238 @@
+.marketing {
+  --white: #ffffff;
+  --off: #f8fafc;
+  --off2: #f1f5f9;
+  --border: #e2e8f0;
+  --border2: #cbd5e1;
+  --ink: #0f172a;
+  --ink2: #1e293b;
+  --muted: #64748b;
+  --subtle: #94a3b8;
+
+  --hero-bg: #ffffff;
+  --section-dark: #ffffff;
+  --section-dark-alt: #f8fafc;
+  --section-light: #f1f5f9;
+  --section-light-alt: #f8fafc;
+  --glass-bg: #ffffff;
+  --glass-bg-hover: #f8fafc;
+  --glass-border: #e2e8f0;
+  --glow-blue: #2563eb;
+  --glow-blue-light: #3b82f6;
+  --accent-amber: #f59e0b;
+
+  --shadow-xs: 0 1px 2px rgba(0, 0, 0, 0.04);
+  --shadow-sm: 0 1px 3px rgba(0, 0, 0, 0.06), 0 1px 2px rgba(0, 0, 0, 0.04);
+  --shadow-md: 0 4px 6px -1px rgba(0, 0, 0, 0.07), 0 2px 4px -2px rgba(0, 0, 0, 0.05);
+  --shadow-lg: 0 10px 15px -3px rgba(0, 0, 0, 0.08), 0 4px 6px -4px rgba(0, 0, 0, 0.05);
+  --shadow-xl: 0 20px 25px -5px rgba(0, 0, 0, 0.08), 0 8px 10px -6px rgba(0, 0, 0, 0.04);
+}
+
+.marketing {
+  font-family: var(--font-inter), system-ui, sans-serif;
+  background: var(--white);
+  color: var(--ink);
+  -webkit-font-smoothing: antialiased;
+}
+
+@keyframes fadeSlideUp {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes shimmer {
+  0% {
+    background-position: -200% 0;
+  }
+  100% {
+    background-position: 200% 0;
+  }
+}
+
+@keyframes float {
+  0%, 100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-10px);
+  }
+}
+
+@keyframes gradientShift {
+  0% {
+    background-position: 0% 50%;
+  }
+  50% {
+    background-position: 100% 50%;
+  }
+  100% {
+    background-position: 0% 50%;
+  }
+}
+
+@keyframes glowPulse {
+  0%, 100% {
+    box-shadow: 0 0 20px rgba(37, 99, 235, 0.15), 0 0 60px rgba(37, 99, 235, 0.05);
+  }
+  50% {
+    box-shadow: 0 0 30px rgba(37, 99, 235, 0.25), 0 0 80px rgba(37, 99, 235, 0.1);
+  }
+}
+
+.marketing .font-serif {
+  font-family: var(--font-instrument-serif), Georgia, serif;
+}
+
+.marketing .animate-shimmer {
+  animation: shimmer 3s ease-in-out infinite;
+  background-size: 200% 100%;
+}
+
+.marketing .animate-float {
+  animation: float 6s ease-in-out infinite;
+}
+
+.marketing .animate-gradient {
+  animation: gradientShift 8s ease infinite;
+  background-size: 200% 200%;
+}
+
+.marketing .animate-glow {
+  animation: glowPulse 3s ease-in-out infinite;
+}
+
+.marketing .glass-card {
+  background: #ffffff;
+  border: 1px solid var(--border);
+  box-shadow: var(--shadow-sm);
+}
+
+.marketing .glass-card:hover {
+  box-shadow: var(--shadow-md);
+  border-color: var(--border2);
+}
+
+.marketing .glow-border {
+  box-shadow: var(--shadow-md);
+  border: 1px solid var(--border);
+}
+
+.marketing .dot-pattern {
+  background-image: radial-gradient(#e2e8f0 1px, transparent 1px);
+  background-size: 24px 24px;
+}
+
+.marketing .mkt-card {
+  background: #ffffff;
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  box-shadow: var(--shadow-sm);
+  transition: all 0.25s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.marketing .mkt-card:hover {
+  box-shadow: var(--shadow-lg);
+  border-color: var(--border2);
+  transform: translateY(-2px);
+}
+
+.marketing .mkt-section-light {
+  background: var(--white);
+  color: var(--ink);
+}
+
+.marketing .mkt-section-alt {
+  background: var(--off);
+  color: var(--ink);
+}
+
+.marketing .mkt-btn-primary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 10px;
+  padding: 12px 28px;
+  font-weight: 600;
+  font-size: 14px;
+  color: #ffffff;
+  background: linear-gradient(135deg, #2563eb 0%, #1d4ed8 100%);
+  box-shadow: 0 1px 2px rgba(37, 99, 235, 0.3), 0 0 0 0 rgba(37, 99, 235, 0);
+  transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+  min-height: 44px;
+  text-decoration: none;
+  letter-spacing: -0.01em;
+}
+
+.marketing .mkt-btn-primary:hover {
+  background: linear-gradient(135deg, #1d4ed8 0%, #1e40af 100%);
+  box-shadow: 0 4px 12px rgba(37, 99, 235, 0.35), 0 0 0 0 rgba(37, 99, 235, 0);
+  transform: translateY(-1px);
+}
+
+.marketing .mkt-btn-secondary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 10px;
+  padding: 12px 28px;
+  font-weight: 600;
+  font-size: 14px;
+  color: var(--ink);
+  background: #ffffff;
+  border: 1px solid var(--border);
+  box-shadow: var(--shadow-xs);
+  transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+  min-height: 44px;
+  text-decoration: none;
+  letter-spacing: -0.01em;
+}
+
+.marketing .mkt-btn-secondary:hover {
+  background: var(--off);
+  border-color: var(--border2);
+  box-shadow: var(--shadow-sm);
+}
+
+.marketing a[data-nav-light="true"],
+.marketing button[data-nav-light="true"] {
+  color: #ffffff !important;
+}
+
+.marketing a[data-nav-muted="true"],
+.marketing button[data-nav-muted="true"] {
+  color: var(--muted) !important;
+}
+
+.marketing a[data-nav-muted="true"]:hover {
+  color: var(--ink) !important;
+  background: rgba(0, 0, 0, 0.04);
+}
+
+.marketing a[data-nav-dark="true"],
+.marketing button[data-nav-dark="true"] {
+  color: var(--ink) !important;
+}
+
+.marketing a[data-nav-dark-muted="true"],
+.marketing button[data-nav-dark-muted="true"] {
+  color: var(--muted) !important;
+}
+
+.marketing a[data-nav-dark-muted="true"]:hover {
+  color: var(--ink) !important;
+  background: rgba(0, 0, 0, 0.03);
+}
+
+.marketing a[data-nav-active="true"][data-nav-muted="true"] {
+  color: var(--ink) !important;
+}
+
+.marketing a[data-nav-active="true"][data-nav-dark-muted="true"] {
+  color: var(--ink) !important;
+}

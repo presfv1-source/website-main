@@ -1,0 +1,68 @@
+You are applying a targeted production hotfix to LeadHandler.ai.
+
+Do not rebuild or refactor the app.
+Do not change unrelated logic.
+Implement only the changes listed below, run verification, and report exact diffs/files touched.
+
+## Goal
+Apply the latest production behavior changes from Cursor so we can deploy without uploading a new zip.
+
+## Required code changes
+
+### 1) Make outbound AI messaging 24/7 by default
+File: `src/lib/sms/can-send-outbound.ts`
+
+- Keep all compliance gates (STOP/opt-out/consent checks) unchanged.
+- Change only business-hours enforcement behavior:
+  - Business-hours blocking should be OFF by default.
+  - Add env-controlled opt-in:
+    - enforce hours only when `ENFORCE_MESSAGING_HOURS === "true"`.
+- Keep `skipHoursCheck` behavior intact.
+- Keep reason codes and return structure unchanged.
+
+Expected behavior:
+- AI qualification/reply messages send 24/7 unless blocked by compliance.
+- If `ENFORCE_MESSAGING_HOURS=true`, previous quiet-hours blocking behavior applies.
+
+---
+
+### 2) Webhook/webform intake should default to AI outreach ON (unless explicitly disabled)
+File: `src/lib/pipeline/index.ts` (function `processWebformLead`)
+
+- Ensure `triggerAi` defaults ON for this path unless caller explicitly sets `triggerAi: false`.
+- For this route, treat missing consent as implied for broker-managed lead sources:
+  - If explicit consent value is provided and valid (`opted_in|explicit|implied`), use it.
+  - Otherwise set consent status to implied.
+- Preserve existing fields and ingestion flow.
+- Do not remove existing dedup/intake logging behavior.
+
+---
+
+### 3) Wire route default trigger behavior for `/api/webhooks/leads`
+File: `src/app/api/webhooks/leads/route.ts`
+
+- When calling `processWebformLead`, pass:
+  - `triggerAi: body.triggerAi === false ? false : true`
+- Keep current auth/secret validation and other payload handling unchanged.
+
+## Do not change
+- Cron logic
+- FUB sync logic
+- Agent handoff logic
+- UI
+- Schema/migrations
+
+## Verification commands
+Run and report output summary:
+
+1. `npm run typecheck`
+2. `npm run build`
+
+If build fails due to environment keys, explicitly label as env blocker vs code blocker.
+
+## Final response format
+1. Files changed
+2. Exact behavior now
+3. Typecheck result
+4. Build result
+5. Any blockers

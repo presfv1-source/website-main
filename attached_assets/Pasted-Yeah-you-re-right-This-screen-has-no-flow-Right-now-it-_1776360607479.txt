@@ -1,0 +1,242 @@
+Yeah, you’re right. This screen has no flow.
+
+Right now it feels like:
+status + random buttons + tabs + AI note + score + score breakdown + data dump
+
+So when you open a lead, your brain has no answer to:
+what is this lead
+what’s wrong with it
+what should I do next
+
+That’s the real problem.
+
+How to fix it
+
+The lead page should be built around one path:
+
+1. understand lead
+2. see blocker
+3. take next action
+4. check conversation
+5. see extra details only if needed
+
+What the top of the screen should say for Jessica
+
+Jessica Rivera
+Seller lead • Needs review • 49 days cold
+
+Next best action
+Re-engage now
+
+Why this needs attention
+• property address missing
+• motivation missing
+• no recent response
+
+Then big buttons:
+Send AI re-engagement
+Call lead
+Mark dead / archive
+
+That alone would already feel 10x better.
+
+What’s wrong with the current screen
+
+1. everything has the same visual weight
+   The AI recommendation, score, chips, and tabs all fight each other.
+
+2. “42” means nothing by itself
+   A score is not the main thing the user needs.
+   The user needs a decision.
+
+3. too many colors
+   Purple, yellow, orange, blue, red all at once makes it feel noisy instead of guided.
+
+4. actions are weak and disconnected
+   “Qualify” and “Flag” are generic.
+   They don’t match the actual situation of the lead.
+
+5. the screen starts with system language instead of operator language
+   “Needs review”
+   “AI recommendation”
+   “Score breakdown”
+   That is dashboard language, not action language.
+
+What I’d change the layout to
+
+Top sticky header
+
+* back
+* lead name
+* status chip
+* quick open inbox icon
+
+Section 1: hero action card
+This becomes the most important thing on the whole page.
+
+Example:
+Next action: Re-engage seller
+This lead is incomplete and has gone cold.
+Missing: property address, motivation
+Last reply: 49 days ago
+
+Buttons:
+
+* Send AI re-engagement
+* Call now
+* More actions
+
+Section 2: lead snapshot
+Small clean grid:
+
+* type: seller
+* timeline: unknown / partial
+* price expectation: confirmed
+* engagement level: medium
+* appointment status: none
+* assigned agent: unassigned / name
+
+Section 3: blockers
+Not “needs review.”
+Call it:
+What’s blocking handoff
+
+Then show 2–4 chips:
+
+* property address missing
+* motivation missing
+* appointment not secured
+
+Each blocker should be tappable and lead to the exact place to fix it.
+
+Section 4: conversation preview
+Show:
+
+* latest inbound
+* latest outbound
+* AI summary in plain English
+
+Then button:
+View full conversation
+
+Section 5: details
+Only after that should you show:
+
+* score breakdown
+* raw extracted fields
+* activity log
+* internal AI metadata
+
+This stuff should be collapsed by default.
+
+What to rename
+
+Replace:
+
+* Summary → Overview
+* Activity → Timeline
+* Needs Review → Blocked
+* AI Recommendation → Next Best Action
+* Score Breakdown → Qualification Details
+* Close button floating on right → remove it
+
+What to remove or demote
+
+Move lower or hide by default:
+
+* giant score number
+* full score breakdown bars
+* extra tabs if not needed
+* duplicate status language
+
+Honestly, the score should be much smaller unless it actually changes decisions.
+
+What should replace the score-first design
+
+Instead of this:
+Seller
+42
+score bars
+
+Do this:
+Qualification progress
+
+Contact made
+partial qualification
+missing seller details
+no next step booked
+
+That feels like a path.
+It tells the broker or agent where the lead is stuck.
+
+Best mobile structure
+
+Overview
+
+* next best action
+* blockers
+* lead snapshot
+* recent conversation
+
+Conversation
+
+* full text thread
+* AI/human labels
+* composer / re-engage actions
+
+Timeline
+
+* created
+* last responded
+* AI attempts
+* status changes
+* assignments
+
+So only 3 tabs:
+Overview
+Messages
+Timeline
+
+That’s cleaner than Summary / Conversation / Activity.
+
+Design rule for the whole screen
+
+Every lead page should answer this in under 3 seconds:
+
+This is a seller lead.
+It is incomplete.
+It is missing 2 things.
+AI should re-engage now.
+If that fails, call manually.
+
+That’s the feeling you want.
+
+For Jessica specifically, I’d make the screen open like this:
+
+Jessica Rivera
+Seller • Blocked • 49d cold
+
+next best action
+Re-engage now
+
+why it’s blocked
+• missing property address
+• missing motivation
+
+qualification status
+partial
+
+last conversation
+“...” preview
+
+buttons
+Send AI message
+Call lead
+Open full inbox
+
+Then all the scoring stuff goes lower.
+
+The current screen is trying to be analytical first.
+It needs to be operational first.
+
+If you want, I can mock the exact mobile layout for the lead detail screen in a way you can hand straight to Replit.

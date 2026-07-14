@@ -1,0 +1,6 @@
+leadhandler-project.tar.gz filter=lfs diff=lfs merge=lfs -text
+exports/leadhandler.zip filter=lfs diff=lfs merge=lfs -text
+dist/leadhandler-web.zip filter=lfs diff=lfs merge=lfs -text
+exports/leadhandler-web.zip filter=lfs diff=lfs merge=lfs -text
+exports/leadhandler-web-source.zip filter=lfs diff=lfs merge=lfs -text
+leadhandler.tar.gz filter=lfs diff=lfs merge=lfs -text

@@ -1,0 +1,87 @@
+TASK: Remove ALL “Personal Lines” / “Dedicated Agent Line” features from the app (UI, copy, pricing, onboarding, settings, backend hooks) and delete dead code paths.
+
+CONTEXT
+- Product: LeadHandler.ai
+- We are removing the upsell and all references to personal agent lines ($30/agent) entirely.
+- Keep ONLY the single shared brokerage number / messaging service flow.
+- Goal: app should compile, run, and behave exactly the same for lead intake/qualification/routing, just with no personal line option anywhere.
+- Do NOT introduce any new features. This is a removal/refactor only.
+- Keep language broker-friendly (no Twilio jargon in UI).
+
+NON-NEGOTIABLES
+- Do not break existing core flow: inbound SMS -> AI qualify -> lead record -> routing -> agent notify.
+- Remove UI components, routes, settings toggles, pricing rows, and API endpoints related to personal lines.
+- Remove database fields, types, and validation related to personal lines (or leave fields but fully unused if DB migration is risky—prefer removing if migrations exist).
+- Remove “$30/agent line” from anywhere: marketing pages, onboarding, billing, plan compare, settings, FAQs, tooltips.
+- Remove any “choose agent line”, “assign number to agent”, “recycle/buy numbers”, “agent phone pool”, “agent dedicated number” logic.
+- Remove any code that calls Twilio to provision extra numbers per agent.
+- Ensure no broken imports, no unused exports, no unreachable conditional logic.
+- Run typecheck + build at the end.
+
+WHAT TO CHANGE (CHECKLIST)
+
+1) MARKETING SITE
+- Search all marketing copy for: "personal line", "dedicated line", "$30", "agent line", "own number", "separate number"
+- Remove those sections/cards/FAQ entries.
+- If pricing table has an add-on row, delete it.
+
+2) ONBOARDING / SETUP
+- Remove any steps asking about personal lines.
+- Remove any form fields: “agents want their own line”, “choose personal lines”, etc.
+- If there is conditional onboarding flow based on this flag, delete the branch and keep the shared line path.
+
+3) APP UI
+- Agents page: remove columns/buttons/tabs relating to personal lines.
+- Settings: remove “Phone numbers”, “Lines”, “Integrations” sub-items that are only there for personal line management.
+- Billing: remove add-on UI and related plan logic.
+- Anywhere that shows “Assigned Line” per agent: delete.
+
+4) BACKEND / API
+- Delete endpoints for:
+  - provisioning/buying numbers
+  - assigning/unassigning a number to an agent
+  - recycling numbers per agent
+  - listing agent numbers
+- Remove Twilio calls that purchase/provision additional numbers beyond the single shared number/messaging service.
+- If there is a concept like agent.phoneNumberSid / agent.numberSid / agent.twilioNumber, remove it.
+
+5) DATA MODEL / TYPES
+- Search in types/schema for:
+  - personalLine
+  - dedicatedLine
+  - agentLine
+  - numberSid
+  - phoneNumberSid
+  - messagingServiceSid per agent
+- Remove fields and all references.
+- If DB migrations exist, write a migration to drop columns/tables related to agent lines.
+- If migrations are not present or dropping is risky, leave the DB field but fully remove usage and mark as deprecated in comments.
+
+6) ROUTING / MESSAGING
+- Ensure outbound messages always send from the single shared brokerage number/messaging service.
+- Remove any logic like:
+  - if agent has dedicated line => send from that number
+  - else shared number
+- There should be one canonical sender.
+
+7) QA / VERIFICATION
+- Run:
+  - ripgrep search to ensure no remaining terms:
+    personal line|dedicated line|agent line|\$30|own number|numberSid|phoneNumberSid|recycle number
+  - Typecheck and build
+- Verify key screens still render:
+  - Dashboard
+  - Leads
+  - Inbox/Messages
+  - Agents
+  - Routing
+  - Settings
+  - Billing
+
+DELIVERABLE
+- Provide a short summary of files changed and what was removed.
+- Confirm build passes.
+
+START NOW
+- Begin by doing a project-wide search for the keywords above and list the hits grouped by area (marketing / onboarding / app UI / backend / types).
+- Then implement the removals in small commits / steps, ensuring the app stays green.

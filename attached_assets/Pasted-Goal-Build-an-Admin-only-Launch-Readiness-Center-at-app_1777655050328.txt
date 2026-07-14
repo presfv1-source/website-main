@@ -1,0 +1,50 @@
+Goal: Build an Admin-only "Launch Readiness Center" at /app/owner/launch-readiness that lets Preston (and later the Launch Operator) instantly inspect any brokerage, run a readiness audit, generate complete realistic demo datasets, and reset test data — all without touching real customer data.
+
+Why it matters: The app is mature (real pipeline, guards, entitlements, Twilio/Retell integration) but testing is blocked when brokerages have no leads/agents/conversations. This single feature unlocks honest demos, 2x faster iteration, and gives the AI CEO "eyes and hands" inside the real app.
+
+Exact changes (follow real structure):
+- Create new route: src/app/app/owner/launch-readiness/page.tsx (server component + client)
+- Add to owner sidebar nav (src/lib/nav.ts or equivalent)
+- New server actions / API routes under /api/owner/launch-readiness/:
+  - GET /api/owner/launch-readiness?brokerageId=xxx → returns readiness score + full status
+  - POST /api/owner/launch-readiness/generate-demo → creates full demo brokerage (1 brokerage + 4 agents + 12 leads + 20 conversations + 6 overdue tasks)
+  - POST /api/owner/launch-readiness/reset → deletes all test data for selected brokerage
+- Use existing schema: brokerages, users (role=agent), leads, messages, agent_tasks
+- All test records must have is_test_data = true (add column if missing) and clear "TEST DATA" banner
+- Never allow real Twilio/Retell/Stripe calls from this tool
+
+Role-specific behavior:
+- super_admin / owner: Full access to all brokerages + generate/reset
+- broker_pro / broker_essential / agent: 404 or redirect (never visible)
+
+Data/state requirements:
+- Use real Drizzle queries
+- Generate realistic data matching current lead_status and conversationState enums
+- Include hot buyer, seller, investor, unresponsive, and committed scenarios
+
+Empty states:
+- "No brokerages selected — choose one or click 'Generate Full Demo Dataset'"
+- Every empty list must have a direct CTA
+
+Error states:
+- Clear error + suggested fix (e.g. "Twilio not configured in test mode")
+
+QA checklist:
+1. Only super_admin/owner can access the page
+2. Can select any brokerage and see full readiness breakdown (Profile, Team, Lead Source, Routing, AI, Messaging, Billing, Test Lead, Visibility, Debug)
+3. "Generate Full Demo Dataset" creates realistic data in <15 seconds
+4. All test data clearly marked and cannot trigger real messages/calls
+5. Impersonation button works (opens selected brokerage as that user)
+6. Reset removes only test data
+7. Readiness score is accurate and updates live
+8. Mobile responsive
+9. No real customer data is ever shown or modified
+
+Do not break:
+- Existing pipeline, guards, entitlements, or RBAC
+- Twilio/Retell production behavior (stay in test mode)
+- Any broker/agent-facing routes
+- Current lead status / ownership state machine
+
+Definition of done:
+Preston can open /app/owner/launch-readiness, pick or generate a demo brokerage, run the full lead flow (intake → AI contact → qualify → commit → route → task), see the readiness score improve, impersonate the broker, and know exactly what to fix next — all in under 2 minutes without touching real data.

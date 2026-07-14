@@ -1,0 +1,64 @@
+You are working on LeadHandler.ai, a premium AI lead conversion system for real estate brokerages.
+
+Context:
+LeadHandler is used by real estate brokers and agents on their iPhones. The bottom home indicator on modern iPhones (and the status bar notch/island at the top) require safe area inset handling. Without it, buttons get hidden behind the home indicator and content gets cut off at the top. This prompt fixes all safe area and mobile layout issues.
+
+Goal:
+Ensure the app is fully usable on iPhone at 390px width with no elements hidden behind the home indicator or notch.
+
+Current issue:
+iOS bottom nav or action buttons may be hidden behind the iPhone home indicator. Some screens may have horizontal scroll or overflow on mobile.
+
+Required changes:
+
+1. SAFE AREA INSETS
+In the global CSS (globals.css or tailwind config), ensure:
+  - The bottom navigation bar (if it exists) has padding-bottom: env(safe-area-inset-bottom) so it clears the home indicator
+  - The top of the app has padding-top: env(safe-area-inset-top) where appropriate (usually the main layout header)
+  In Tailwind, use the `pb-safe` plugin or inline style: style={{ paddingBottom: 'env(safe-area-inset-bottom)' }}
+  If using a bottom navigation component, wrap the inner content with this padding.
+
+2. VIEWPORT META TAG
+In the root layout (app/layout.tsx or pages/_app.tsx / pages/_document.tsx):
+  Confirm the viewport meta tag is:
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  The `viewport-fit=cover` is required for safe area insets to work on iPhones with notch/island.
+
+3. MOBILE OVERFLOW AUDIT
+Check each major screen for horizontal overflow at 390px:
+  - Dashboard: any tables or card grids that overflow horizontally?
+  - Lead list: does each row fit within 390px?
+  - Lead detail: does the header, snapshot, and conversation fit without horizontal scroll?
+  - Settings/onboarding: do form fields and buttons fit?
+  Fix any overflowing elements using: overflow-x-hidden on the page wrapper, or responsive width classes.
+
+4. TOUCH TARGET SIZE
+Check all buttons and interactive elements. Any tap target smaller than 44x44px should be padded up. This is especially important for action buttons in the lead detail screen.
+
+5. BOTTOM ACTION BUTTON PATTERN
+If there are floating action buttons or sticky bottom bars (like "Assign Agent" or "Mark Followed Up" in lead detail):
+  - Make sure they are position: fixed, bottom: 0 + safe area inset
+  - They should not obscure content when scrolling (use padding at bottom of scroll area)
+
+Design rules:
+  - All fixes should be invisible to the user — the UI should just work correctly
+  - Do not change any visual design, only fix layout/spacing issues
+
+Do not break:
+  - Existing desktop layout
+  - Clerk auth
+  - Stripe billing
+  - Any working routes
+
+Acceptance criteria:
+  - App runs in Chrome DevTools iPhone 14 Pro mode (393px) with no horizontal scroll anywhere
+  - Bottom nav or floating action buttons are not hidden behind the home indicator
+  - All tap targets are at least 44px tall
+  - viewport-fit=cover is set
+
+Test checklist:
+  - Run typecheck/build
+  - Open app in Chrome DevTools → iPhone 14 Pro (393px width) → check each major screen
+  - Specifically check lead detail screen and dashboard for overflow
+  - Verify bottom nav safe area is applied
+  - Report all changed files

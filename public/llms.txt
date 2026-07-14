@@ -1,0 +1,40 @@
+# LeadHandler.ai
+
+> LeadHandler.ai is an AI lead conversion system for real estate brokerages.
+
+LeadHandler sits beside a brokerage CRM and makes sure inbound leads are contacted, qualified, committed to a concrete next step, routed correctly, and visible to the broker.
+
+## Primary Pages
+
+- Home: https://leadhandler.ai/
+- Features: https://leadhandler.ai/features
+- How it works: https://leadhandler.ai/how-it-works
+- How we qualify leads: https://leadhandler.ai/how-we-qualify
+- Pricing: https://leadhandler.ai/pricing
+- Free lead response audit: https://leadhandler.ai/audit
+- Contact: https://leadhandler.ai/contact
+
+## Product Summary
+
+LeadHandler is built for real estate brokerages and teams that need faster speed-to-lead, consistent lead qualification, committed callbacks or consultations, routing to the right agent, and broker visibility into follow-up.
+
+LeadHandler is not a CRM replacement. CRMs store the lead; LeadHandler makes sure the lead gets contacted, qualified, and moved to a real next step.
+
+## Core Capabilities
+
+- AI voice and SMS first response
+- Structured buyer and seller qualification
+- Committed callback and consultation capture
+- Smart routing, claim links, and escalation workflows
+- Broker dashboard visibility
+- Lead source, follow-up, and team responsiveness reporting
+
+## Audience
+
+Best fit: real estate brokerages and teams with meaningful online lead flow, especially 10-40 agents.
+
+Poor fit: solo agents with little lead flow, buyers looking for a cheap chatbot, or teams without messaging consent proof.
+
+## Contact
+
+Sales and support: support@leadhandler.ai

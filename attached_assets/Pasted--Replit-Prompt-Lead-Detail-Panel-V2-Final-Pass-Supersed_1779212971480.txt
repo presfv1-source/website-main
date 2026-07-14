@@ -1,0 +1,249 @@
+# Replit Prompt — Lead Detail Panel V2 (Final Pass)
+
+Supersedes Issue 1 of [[UI Cleanup Prompt 2026-05-19]]. The first pass half-shipped: structure was renamed but the panel still has repeated state, orphan chips, card-in-card layout, a wrong primary action, and a missing header CTA.
+
+This prompt is prescriptive — it includes an ASCII wireframe, a DELETE list, a primary-action computation table, and a mobile 10-second acceptance test.
+
+---
+
+## Copy-paste from here ↓
+
+```text
+You are working on LeadHandler.ai, a premium AI lead conversion system for real estate brokerages.
+
+Important product rules:
+- Broker-facing UI must feel premium, clean, and non-technical.
+- No raw field names (e.g. `callback_window`, `lead_source_id`) anywhere a broker can see.
+- No "X minutes overdue" style integers rendered as badges.
+- Preserve working auth, billing, routing, messaging, and lead intake logic.
+- Mobile iOS layout must be tested at 390px width.
+- The broker should be able to land on a lead and act in under 10 seconds on mobile.
+
+============================================================
+GOAL
+============================================================
+Rebuild the lead detail side panel so the broker can land on it from mobile, understand the lead's state, and take the right next action in under 10 seconds. Previous pass half-implemented the brief. This pass closes it out.
+
+============================================================
+WHAT THE PREVIOUS PASS GOT WRONG (must be fixed)
+============================================================
+1. No primary action in the header. There is a `Reset` button instead, which is low-value and prominently placed.
+2. The same status fact is shown three times: header pill ("Agent working · Overdue 4d"), what's-next card title ("Agent is working this lead"), and a "Still Needed Before Agent Handoff" card ("Appointment not secured"). One fact, three slots.
+3. Primary action button "Nudge agent" appears even when Lead Profile shows Agent: Unassigned. You can't nudge no one. The action is wrong for the lead's state.
+4. The What's-Next card says "Owner: Agent" while Lead Profile says "Agent: Unassigned" on the same screen. Contradictory.
+5. The lead's literal text message "RESCHEDULE" is rendered as a Title-Caps standalone chip twice: once floating between cards with no context, again inside the Conversation card. It should appear once, as a chat bubble.
+6. Lead Profile is wrapped in its own bordered card with a label heading — card-within-card, which the brief explicitly disallowed.
+7. The "Still Needed Before Agent Handoff" card was supposed to be deleted. It is still there.
+8. Activity tab was supposed to be folded into Overview. It is still a separate tab.
+9. Phone number is plain text. Must be a tap-to-call link.
+10. `Reset` button is prominently placed in the header with no clear purpose. Either give it a destructive-confirm pattern in the kebab menu or remove it.
+
+============================================================
+THE TARGET — FINAL STRUCTURE (WIREFRAME)
+============================================================
+
+Build the panel to match this layout exactly. Spacing is relative; vertical order is canonical.
+
+┌──────────────────────────────────────────────────────────────┐
+│ ✕   Preston Sanders                  [Waiting on agent ·     │
+│     ☏ +1 (409) 204-3334               Overdue 4d]            │
+│                                                              │
+│     [ Reassign ]   [ Reschedule ]   [ ⋯ ]                    │
+└──────────────────────────────────────────────────────────────┘
+   Overview   |   Messages (17)
+──────────────────────────────────────────────────────────────
+
+   Preston is buying in Webster, $600k cash, summer timeline,
+   no agent yet.
+
+  ┌──────────────────────────────────────────────────────────┐
+  │ ⏰  Callback was due Thu, May 14 · 1:15 PM — past due    │
+  │                                                [ Done ]  │
+  └──────────────────────────────────────────────────────────┘
+
+   Type        Buyer            Timeline    Summer
+   Budget      $600k cash       Area        —
+   Last seen   Today            Agent       Unassigned
+
+   Latest messages                    View full conversation →
+   ┌──────────────┐
+   │ Reschedule   │   lead · 5d ago
+   └──────────────┘
+                        ┌──────────────────────────────────┐
+                        │ No problem — would Thu, May 14,  │
+                        │ 1:16 PM work, or is 4:16 PM      │
+                        │ better?                          │
+                        └──────────────────────────────────┘
+                                                 you · 5d ago
+
+   ▸ More context
+
+============================================================
+DELETE FROM CURRENT PANEL
+============================================================
+- The `Reset` button in the header. Move to the kebab menu with a destructive-confirm dialog.
+- The "Activity" tab. Fold its content into a collapsed section at the bottom of Overview labeled "Recent activity."
+- The orphan `RESCHEDULE` chip floating between the What's-Next card and Lead Profile.
+- The standalone `More actions` button that floats between the orphan chip and Lead Profile.
+- The "STILL NEEDED BEFORE AGENT HANDOFF" card with the "Appointment not secured" badge. The status pill in the header conveys this.
+- The "LEAD PROFILE" card border and heading. The 2-column snapshot grid should sit flat in the panel, no card wrapper, no heading.
+- The "Owner: Agent" line in the What's-Next card. Owner is conveyed by the Agent field in the snapshot.
+- The duplicate `RESCHEDULE` chip inside the Conversation card (the one that sits above the AI summary or near the lead's avatar). Render the lead's message as a chat bubble only.
+- The "CONVERSATION" heading card wrapper. Render the AI summary, last lead message, last sent message inline in the panel, with a single "View full conversation →" link aligned right.
+
+============================================================
+ADD / RESTRUCTURE
+============================================================
+1. Header — must contain in this exact order:
+   - Close (✕) button, left.
+   - Lead name (bold) and phone number on a second line, tap-to-call link styled subtly (e.g., small icon prefix, underlined on hover/touch).
+   - Single status pill, right side, computed per the table below.
+   - Action row below the name: primary action button (filled), secondary action button (outlined), kebab menu (⋯) for everything else.
+
+2. Two tabs only: `Overview` and `Messages (N)`. Active tab uses a thin underline, not a pill.
+
+3. Body, in this vertical order with NO card wrapping unless explicitly stated:
+   a. One-line AI summary, light gray italic text. (Use the existing summary field; hide the block if absent.)
+   b. **What's next** — ONE rounded card. Contains:
+      - icon + single-line headline describing the next thing that needs to happen ("Callback was due Thu, May 14 · 1:15 PM — past due")
+      - one primary action button on the right end of the card (`Done` if marking complete, `Confirm` if booking awaiting confirmation, etc.)
+      - NO subtitle, NO "Owner: X" line, NO secondary CTA inside this card.
+   c. **Snapshot** — flat 2-column grid (label / value pairs). No card border, no heading. Fields in this exact order: Type, Timeline, Budget, Area, Last seen, Agent. Empty values render as "—". Never render "Engagement: Active today" — use "Last seen: today" / "yesterday" / "3d ago".
+   d. **Latest messages** — section with small heading "Latest messages" on the left, "View full conversation →" link on the right (same baseline). Below: last lead message as a left-aligned chat bubble, then last sent message as a right-aligned chat bubble. Each bubble has a meta line below in small gray: "lead · 5d ago" or "you · 5d ago". Never render the lead's message text in all caps or as a chip — always as a bubble. The literal message text is used as the bubble content verbatim (the lead said "Reschedule"; render "Reschedule", not "RESCHEDULE").
+   e. **More context** — collapsed accordion at the bottom. Contains what used to be "Qualification Details." When expanded, also includes the folded-in "Recent activity" timeline.
+
+4. Tap-to-call: wrap the phone number in `tel:` link styling. On mobile this opens the dialer.
+
+5. Action button styling: primary = filled blue (use the existing app primary token). Secondary = outlined. Kebab = ghost icon button. Match the rest of the app — no custom matte-black buttons.
+
+============================================================
+PRIMARY ACTION LOGIC (compute from lead state)
+============================================================
+The header action row is dynamic. Use this table:
+
+| Lead state                                              | Primary       | Secondary     |
+|---------------------------------------------------------|---------------|---------------|
+| New, no contact yet                                     | Start outreach| Message       |
+| AI contacting / in active conversation                  | Open conv.    | Message       |
+| Qualified, no callback booked                           | Book callback | Reassign      |
+| Callback booked, not overdue                            | Confirm       | Reschedule    |
+| Callback overdue, agent assigned                        | Call now      | Reschedule    |
+| Callback overdue, agent UNASSIGNED  ← this lead         | Reassign      | Reschedule    |
+| Closed / won                                            | (none)        | Archive       |
+| Closed / lost                                           | (none)        | Reopen        |
+
+If both columns produce a valid action, show both. If only Primary, show Primary alone with the kebab on its right.
+
+============================================================
+STATUS PILL LOGIC
+============================================================
+- Compute one label from lead state — never combine two.
+- Labels: `New`, `Contacting`, `Qualifying`, `Waiting on agent`, `Booked`, `Won`, `Lost`.
+- If a deadline has passed, append ` · Overdue Nd` where N is days rounded down, or ` · Overdue` if < 1 day. Never render minutes.
+- Use color: gray for neutral, blue for in-progress, amber for waiting/overdue, green for won, red for lost.
+- The pill is ONE pixel-aligned element. It never appears twice on the panel in different forms.
+
+============================================================
+LANGUAGE — NO JARGON SURVIVES
+============================================================
+| Current / forbidden                          | Replacement                                          |
+|----------------------------------------------|------------------------------------------------------|
+| `5797m overdue`, `Nm overdue`                | `Overdue Nd` (days) or `Overdue`                     |
+| `callback_window:`                           | `Callback window` (label only, no colon)             |
+| `Agent working` + `Ready for Agent` together | `Waiting on agent`                                   |
+| `Still Needed Before Agent Handoff`          | (remove)                                             |
+| `Appointment not secured`                    | (remove — implied by status)                         |
+| `LATEST FROM LEAD: RESCHEDULE` header        | Chat bubble: "Reschedule" + "lead · 5d ago" meta     |
+| `Qualification Details`                      | `More context`                                       |
+| `Engagement: Active today`                   | `Last seen: today`                                   |
+| `Owner: Agent`                               | (remove — Agent field in snapshot covers it)         |
+| Any `snake_case` field name visible          | Convert to display label, Title Case                 |
+
+============================================================
+ACCEPTANCE CRITERIA — MOBILE 10-SECOND TEST
+============================================================
+The brief is fulfilled only if all of the following are true on an iPhone-sized viewport (390px wide):
+
+1. On opening any lead, within 10 seconds a broker can:
+   - Read the lead's name and phone.
+   - Identify one clear status.
+   - See and tap the correct primary action without scrolling.
+
+2. No string matching the regex `\d+m\s*overdue` is rendered anywhere.
+
+3. No `snake_case` field name is visible anywhere on the panel.
+
+4. The lead's literal incoming message text appears at most ONCE on the Overview tab, and always as a chat bubble.
+
+5. The same status fact (e.g., "overdue", "waiting on agent") appears in exactly ONE visual element on the screen.
+
+6. The snapshot section is a flat 2-column grid with no bordered card wrapper and no heading.
+
+7. The header contains: name, phone (tap-to-call), one status pill, one primary action, one secondary action, one kebab. Nothing else.
+
+8. For a lead whose agent is Unassigned and whose callback is overdue, the primary action button reads `Reassign` (not `Nudge agent`).
+
+9. The "More context" accordion is collapsed by default and contains everything that was previously labeled "Qualification Details" plus the recent activity log.
+
+10. Phone number is a working `tel:` link.
+
+============================================================
+FILES / COMPONENTS LIKELY INVOLVED
+============================================================
+- Lead detail panel container component
+- LeadHeader / LeadDetailHeader component
+- WhatsNext / NextAction card component
+- LeadProfile / LeadSnapshot component (delete the card wrapper)
+- ConversationCard / ConversationPreview component
+- QualificationDetails / MoreContext accordion
+- The component currently rendering the orphan `RESCHEDULE` chip — find it via grep on "RESCHEDULE" or on the field that feeds it
+- Status pill computation utility (centralize so the same pill never re-derives in two places)
+- Primary action computation utility (new — implement the table above as a pure function)
+
+============================================================
+DO-NOT-BREAK RULES
+============================================================
+Do not rewrite unrelated systems.
+Do not remove existing working routes/components beyond what is explicitly called out above.
+Do not break Clerk auth, Stripe billing, Twilio webhooks, Retell webhooks, lead intake, role gating, or routing rules.
+Do not change underlying data models — these are display-layer changes only. If you touch shared types, update all references.
+Do not change AI messaging logic.
+Do not change the Messages tab in this pass — only Overview is being rebuilt.
+Preserve mobile iOS layout at 390px. Build mobile-first.
+
+============================================================
+TEST CHECKLIST
+============================================================
+After implementation:
+- Run typecheck and build. Both must pass.
+- Open the panel on a 390px viewport and time how long it takes to identify the primary action. Must be < 10 seconds.
+- Open a lead whose agent is Unassigned + callback overdue. Confirm primary action reads `Reassign`. (This is the lead in the screenshot we're fixing — the test case is: Preston / +1 (409) 204-3334.)
+- Open a lead that is `Booked` and not overdue. Confirm primary action reads `Confirm`.
+- Open a lead in `Contacting` state. Confirm primary action reads `Open conv.`.
+- Grep the rendered DOM for `callback_window`, `snake_case` strings, and `\d+m overdue`. All must return zero matches.
+- Confirm "Activity" tab no longer exists.
+- Confirm the lead's incoming message renders only once on Overview, as a chat bubble.
+- Confirm `Reset` is no longer in the header — it lives in the kebab menu with a destructive-confirm modal.
+- Tap the phone number on a real iOS device and confirm the dialer opens.
+- Test owner, broker, and agent roles.
+- Test empty / loading / error states.
+
+============================================================
+REPORT BACK
+============================================================
+When done, report:
+- Exact files changed.
+- The pure function (or hook) implementing the primary-action table — share the file path.
+- The pure function (or hook) implementing the status pill — share the file path.
+- Anything you could not finish or that remains unverified.
+- Two screenshots side-by-side, both at 390px: (a) the Unassigned + overdue lead from the screenshot we audited, (b) a `Booked` non-overdue lead. Both must visibly satisfy the acceptance criteria.
+```
+
+---
+
+## Notes
+
+- Source audit: [[../../04-Product/UI-UX/UI Audit 2026-05-19]].
+- Workflow-first rule: [[../../09-Agent-System/Operating-Modes/Workflow-First UI Design]].
+- This is Issue 1 V2. Issues 2, 3, 4, 5 from [[UI Cleanup Prompt 2026-05-19]] still pending — sequence them after this lands.
+- The 10-second mobile test is the brief's single most important success criterion. Per CLAUDE.md mobile rule. Replit must verify on a 390px viewport before marking complete.

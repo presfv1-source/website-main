@@ -1,0 +1,105 @@
+BUILD: Owner Admin (Minimal, Future-Proof)
+
+GOAL
+Create a private owner-only admin area that lets the founder:
+- view/manage brokerages
+- impersonate a brokerage dashboard
+- pause messaging/routing (global + per-brokerage)
+- search any lead by phone number for support
+- manage assigned Twilio numbers
+- view Stripe billing status at a glance
+- enable feature flags per brokerage
+
+ROUTES
+1) /owner/brokerages
+2) /owner/brokerages/:id
+3) /owner/search
+4) /owner/numbers
+5) /owner/flags
+
+AUTH / SECURITY
+- Only super_admin / owner role can access /owner/*
+- Add server-side guard middleware (do not rely on client checks)
+- Add audit log table for owner actions (pause toggles, impersonation, number assignment)
+
+DATA MODELS (add fields if missing)
+Brokerage:
+- id, name
+- status: trial|active|past_due|canceled
+- plan: base|pro
+- twilio_phone_number (nullable)
+- messaging_paused (bool)
+- routing_paused (bool)
+- stripe_customer_id (nullable)
+- stripe_subscription_status (active|past_due|canceled|trialing) (cached field)
+- created_at, updated_at
+
+Lead:
+- id, brokerage_id
+- lead_phone
+- intent, area, timeline, budget (nullable)
+- stage: new|qualifying|qualified|handoff_sent|closed|opted_out
+- created_at, updated_at
+
+Message:
+- id, lead_id, brokerage_id
+- direction: inbound|outbound
+- body
+- provider: twilio
+- provider_message_id (nullable)
+- status: sent|delivered|failed (nullable)
+- error_code (nullable)
+- created_at
+
+FeatureFlag:
+- id, brokerage_id
+- key (string) (ex: "prompt_v2", "routing_v2")
+- enabled (bool)
+- notes (nullable)
+- updated_at
+
+OwnerAuditLog:
+- id, actor_user_id
+- action (string)
+- brokerage_id (nullable)
+- metadata (json)
+- created_at
+
+PAGE REQUIREMENTS
+
+/owner/brokerages
+- table: name, status, plan, twilio_phone_number, messaging_paused, routing_paused, stripe_subscription_status, last_activity_time
+- actions: Open, Pause Messaging, Pause Routing
+
+/owner/brokerages/:id
+- top actions: Impersonate (open brokerage dashboard in owner-as mode), toggle messaging_paused, toggle routing_paused
+- show: assigned number, plan, billing status, last 20 messages across leads (simple feed)
+
+/owner/search
+- input: phone number
+- results: matching lead(s)
+- show lead details + last 30 messages
+- actions: mark opted out, set stage=closed
+
+/owner/numbers
+- list brokerages + assigned number
+- actions: assign existing number, release number
+- (optional) buy number action only if Twilio integration exists; otherwise keep as placeholder
+
+/owner/flags
+- select brokerage
+- list flags with toggles + notes
+- flags used server-side to switch prompt/routing behavior
+
+IMPERSONATION
+- implement "view as brokerage" using an owner session flag:
+  - owner sets impersonated_brokerage_id
+  - all normal dashboard queries use that id when impersonation is active
+  - show a clear banner "Viewing as <Brokerage>" with Exit button
+
+PAUSE BEHAVIOR (IMPORTANT)
+- If messaging_paused is true (global or per-brokerage), block ALL outbound sends at the server layer.
+- If routing_paused is true, allow qualifying but prevent handoff notifications.
+
+DONE WHEN
+- owner can open any brokerage, impersonate dashboard, pause messaging/routing, search leads by phone, and see assigned numbers + billing status.

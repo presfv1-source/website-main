@@ -1,0 +1,697 @@
+LEADHANDLER.AI — FULL APP BLUEPRINT (REPLIT-ONLY, 1-AND-DONE)
+Version: “Broker Ops Command Center”
+Scope: App pages only (Overview, Inbox, Leads, Routing, Agents, Settings, Performance)
+Goal: Fewer features, but each one is flawless, fast, and broker-readable.
+No vendor terms in UI. No “AI provider/model” choices visible to brokers by default.
+Essential vs Pro plan gating built-in.
+
+====================================================
+0) NORTH STAR (WHAT THE PRODUCT DOES)
+====================================================
+Your product is exactly 4 steps:
+1) capture lead
+2) qualify via SMS conversation
+3) route to the right agent
+4) notify instantly
+
+Every page must reinforce those steps.
+Anything not directly improving those steps is either:
+- removed
+- hidden behind Pro
+- moved to “later”
+
+====================================================
+1) APP INFORMATION ARCHITECTURE (WHAT PAGES EXIST)
+====================================================
+
+SIDEBAR (final)
+1) Overview
+2) Inbox
+3) Leads
+4) Routing
+5) Agents
+6) Settings
+7) Performance (Pro)
+
+Do NOT add more pages until these feel premium.
+
+GLOBAL PAGE HEADER (consistent on all pages)
+- Left: Page title + short subtitle (one line max)
+- Right: Context actions (search, filters, invite agent, export)
+- Keep action buttons consistent style and position.
+
+====================================================
+2) GLOBAL UI RULES (NO CONFUSION, PREMIUM FEEL)
+====================================================
+
+A) NO NESTED SCROLLING
+- Only the main page scrolls.
+- Exception: chat message timeline can scroll (required).
+- No scrollbars inside cards/tables/panels on Overview and Leads.
+
+B) FULL-BLEED CONTENT (NO “BOXED TABLE INSIDE BOX”)
+- Tables should not be wrapped in large rounded containers.
+- Use subtle row dividers and sticky headers.
+- Think Gmail/Linear/Notion: wide, clean, scanable.
+
+C) VISUAL HIERARCHY
+- Titles: clear, readable
+- Key numbers: large
+- Secondary labels: muted
+- Don’t make everything the same size or weight.
+
+D) CONSISTENT STATUS LANGUAGE
+Use only these lead statuses everywhere:
+- new
+- needs_action
+- qualified
+- closed (optional but recommended)
+
+needs_action must include a reason:
+- no_response
+- asked_for_call
+- invalid_number
+- schedule_request
+- other
+
+E) TIME FORMATTING
+- Never show raw ISO timestamps.
+- Use formatTimeAgo() everywhere:
+  - “8m ago”, “2h ago”, “3d ago”
+- When a real date is needed: “Feb 28, 5:19 PM”
+
+F) PLAN GATING
+Essential:
+- Overview, Inbox, Leads, Routing basic, Agents basic, Settings basic
+Pro:
+- Performance analytics
+- advanced routing fields (capacity/weights)
+- automation (templates/sequences) ONLY if implemented correctly
+
+If Essential user clicks Pro page:
+- show a locked page (not broken)
+- explain what Pro unlocks
+- upgrade button
+
+====================================================
+3) SHARED DATA OBJECTS (BACKEND + FRONTEND AGREEMENT)
+====================================================
+
+LEAD (minimum)
+- id
+- name
+- phone
+- email
+- status: new | needs_action | qualified | closed
+- needs_action_reason: enum or null
+- source: zillow | har | website | facebook | google | referral | direct | sms | other
+- assigned_agent_id: nullable
+- priority: hot | warm | cold (or derived from score)
+- created_at
+- last_activity_at
+- qualified_at
+- closed_at
+- fields: JSON (intent, timeline, budget, area, financing, etc.)
+
+MESSAGE (minimum)
+- id
+- lead_id
+- direction: inbound | outbound
+- body
+- created_at
+- delivery_status: queued | sent | delivered | failed (optional)
+
+AGENT (minimum)
+- id
+- name
+- phone/email
+- active: boolean
+- (pro) capacity_per_day
+- (pro) weight
+
+ROUTING SETTINGS
+- mode: round_robin | manual | weighted (weighted is Pro)
+- fallback behavior: hold_unassigned | assign_to_admin
+
+BILLING/PLAN
+- tier: essential | pro
+- addons (optional): personal_agent_line
+
+====================================================
+4) SHARED COMPONENTS (BUILD ONCE, REUSE EVERYWHERE)
+====================================================
+
+A) LeadDrawer (THE UNIVERSAL OBJECT)
+Right-side drawer that opens from:
+- Overview lists
+- Leads rows
+- Inbox header/button
+
+Tabs inside drawer:
+1) Summary
+2) Conversation
+3) Activity (optional, later)
+
+Drawer Header (always visible):
+- Lead name + phone
+- Status dropdown
+- Assigned agent dropdown
+- Quick buttons: Needs Action, Mark Qualified, Close
+- “View full in Inbox” link
+
+B) StatusControl (consistent everywhere)
+- dropdown or pills
+- must include needs_action
+- must enforce reasons when needs_action selected
+
+C) ReasonPicker (for needs_action)
+Modal or inline selection:
+- No response
+- Asked for call
+- Invalid number
+- Scheduling request
+- Other
+
+D) SkeletonLoaders
+- stat tiles skeleton
+- list rows skeleton
+- chat skeleton
+
+E) EmptyStates (not blank)
+- “All caught up”
+- “No qualified leads yet today”
+- “No conversations match filters”
+
+====================================================
+5) API CONTRACTS (REPLIT BACKEND ENDPOINTS)
+====================================================
+
+OVERVIEW
+GET /api/overview
+Returns:
+- stats (new today, needs_action, qualified today, avg time to qualify)
+- lists (needs_action top 6, recent qualified top 6)
+- health (routing + messaging)
+
+CONVERSATIONS LIST
+GET /api/conversations?status=&unread=&q=&assigned=&unassigned=
+Return:
+[
+  {
+    lead_id,
+    name,
+    preview,
+    status,
+    assigned_agent_name,
+    last_message_at,
+    last_inbound_at,
+    last_viewed_at,
+    unread:boolean,
+    priority,
+    source
+  }
+]
+
+LEADS LIST
+GET /api/leads?cursor=&q=&status=&source=&assigned=&from=&to=&unassigned=
+Return paginated:
+{
+  items:[LeadRow],
+  next_cursor
+}
+
+LEAD DETAIL
+GET /api/leads/:id
+
+UPDATE LEAD
+PATCH /api/leads/:id
+(body can change status, reason, assigned agent, fields)
+
+MESSAGES
+GET /api/leads/:id/messages?cursor=
+POST /api/leads/:id/messages
+
+AGENTS
+GET /api/agents
+POST /api/agents (invite)
+PATCH /api/agents/:id
+
+ROUTING
+GET /api/routing/settings
+PATCH /api/routing/settings
+
+SETTINGS
+GET /api/settings
+PATCH /api/settings
+
+BILLING
+GET /api/billing/status
+
+ANALYTICS (PRO)
+GET /api/analytics?range=
+
+====================================================
+6) PAGE BLUEPRINTS (EACH PAGE FULL SPEC)
+====================================================
+
+====================================================
+PAGE 1 — OVERVIEW (MAIN DASHBOARD)
+====================================================
+
+PURPOSE
+A broker logs in and instantly knows:
+- what’s new
+- what’s stuck
+- what’s working
+- if routing/messaging is healthy
+
+LAYOUT (NO SCROLL ON NORMAL LAPTOP)
+ZONE 1: Stat Strip (4 tiles)
+Tile A: New leads today
+- big number
+- small delta vs yesterday (optional)
+- click -> Leads filtered new + today
+
+Tile B: Needs attention
+- big number
+- warning styling if >0
+- click -> Leads filtered needs_action
+
+Tile C: Qualified today
+- big number
+- click -> Leads filtered qualified + today
+
+Tile D: Avg time to qualify
+- show “2m 13s” style
+- click -> Performance (Pro) or show lock tooltip
+
+ZONE 2: Action Lists (max 6 rows each)
+Left list: Needs Attention
+- name
+- reason badge
+- time ago
+- priority dot
+Click row -> open LeadDrawer
+
+Right list: Recently Qualified
+- name
+- hot/warm/cold
+- assigned agent
+- time ago
+Click row -> open LeadDrawer
+
+ZONE 3: System Health (2 cards)
+Routing card:
+- mode
+- active agents
+- unassigned qualified (red badge if >0)
+- last routed time ago
+
+Messaging card:
+- status: Operational / Pending approval / Degraded
+- last inbound time ago
+- if degraded: show short reason
+
+BACKEND LOGIC FOR HEALTH
+- messaging pending approval should show “Pending approval” not vendor terms.
+- if last inbound older than threshold (during business hours), show “Degraded”.
+
+POLLING
+- poll /api/overview every 10–15 seconds.
+
+ACCEPTANCE
+- everything above fold
+- no charts
+- no ISO timestamps
+- needs_action always accurate
+
+====================================================
+PAGE 2 — INBOX (CONVERSATIONS)
+====================================================
+
+PURPOSE
+This is the day-to-day workstation. Fast. Clean. No hunting for send box.
+
+LAYOUT
+Two columns:
+Left: conversation list (fixed width)
+Right: chat + pinned composer
+
+LEFT COLUMN
+Top:
+- search bar “Search conversations…”
+- filter pills:
+  - All
+  - Unread
+  - Needs attention
+  - Qualified
+  - Unassigned
+
+Conversation Row UI:
+- avatar initials
+- lead name
+- preview line
+- status pill (new/needs_action/qualified)
+- time ago
+- unread dot if unread
+
+Behavior:
+- selecting conversation updates URL (?leadId=)
+- list updates in place without full reload
+
+RIGHT COLUMN (CHAT)
+Header:
+- lead name + phone
+- status dropdown
+- assigned agent dropdown
+- “Open Lead” button (opens LeadDrawer)
+- call button / copy number button
+- messaging state indicator if pending approval
+
+Timeline:
+- date separators
+- inbound/outbound styling
+- optional delivery indicator (queued/sent)
+
+Composer pinned:
+- message input
+- send button
+- (pro later) templates button
+
+MUST-HAVE ACTIONS
+1) send message (optimistic)
+2) flag needs_action (reason required)
+3) mark qualified (guarded)
+4) reassign agent
+5) close lead
+
+GUARDS
+- Mark qualified disabled unless required fields exist:
+  - intent
+  - timeline
+If missing: show tooltip listing missing.
+
+UNREAD SYSTEM (REAL)
+Store last_viewed_at for each lead/user
+Unread if last_inbound_at > last_viewed_at
+When user opens conversation:
+- PATCH /api/conversations/:leadId/viewed (or PATCH lead view state)
+
+ACCEPTANCE
+- composer always visible
+- unread filter correct
+- fast switching
+- no ISO times
+
+====================================================
+PAGE 3 — LEADS (FILTER + EXPORT)
+====================================================
+
+PURPOSE
+Database view. Brokers love filtering and scanning.
+
+HEADER
+- “Leads”
+- “X total”
+Actions:
+- Filters
+- Export
+- New Lead (optional)
+
+TABLE (FULL BLEED)
+Columns:
+- Lead (name + phone/email)
+- Status
+- Source
+- Assigned
+- Activity (time ago)
+- Priority (hot/warm/cold)
+Optional:
+- Remove the circular score UI from main table (it’s flashy, not clear).
+  Put score/fields inside LeadDrawer summary instead.
+
+ROW CLICK
+- opens LeadDrawer
+
+FILTER DRAWER (FAST)
+- status
+- source
+- assigned agent
+- date range
+- unassigned only
+- needs attention only
+- qualified only
+
+PAGINATION
+- cursor based
+- keep performance smooth for 1k+ leads
+
+ACCEPTANCE
+- filters work instantly
+- drawer opens
+- export respects filters (or hide export until it does)
+
+====================================================
+PAGE 4 — ROUTING (CONTROL PANEL)
+====================================================
+
+PURPOSE
+Make routing predictable and prevent unassigned qualified leads.
+
+SECTION A: Mode
+- Round Robin (Essential)
+- Manual (Essential)
+- Weighted + Capacity (Pro)
+Each mode gets a 1 sentence description.
+
+SECTION B: Agent Eligibility Table
+Columns:
+- agent
+- active toggle
+- (pro) capacity/day
+- (pro) weight
+- last assigned time ago
+
+SECTION C: Routing Guarantees (plain english)
+- Never routes to inactive agents
+- Qualified leads never remain unassigned when active agents exist (unless manual)
+- If no active agents: lead stays unassigned and shows in Needs Attention
+
+SECTION D: Routing Health
+- active agents
+- unassigned qualified (red if >0)
+- last routed time ago
+
+SERVER-SIDE ENFORCEMENT (IMPORTANT)
+Routing logic must be enforced in backend:
+- on qualification event:
+  - if mode != manual:
+    - choose active agent (round robin or weighted)
+    - assign lead
+- if no active agents:
+  - leave unassigned
+  - set needs_action reason = other or “needs_agent”
+
+PRO GATING
+- Weighted mode locked for Essential
+- capacity/weight fields locked for Essential
+
+ACCEPTANCE
+- unassigned qualified only happens when manual mode or no active agents
+- toggling agent active affects routing immediately
+
+====================================================
+PAGE 5 — AGENTS (ROSTER + AVAILABILITY)
+====================================================
+
+PURPOSE
+Manage team and who receives leads.
+
+RECOMMENDED UI
+Use a table + drawer (cleaner than heavy cards).
+
+HEADER
+- Agents
+- “X agents • Y active”
+- Invite Agent button
+
+TABLE
+Columns:
+- agent name
+- active toggle
+- assigned today
+- qualified today
+- active leads
+- last assigned
+
+AGENT DRAWER
+- contact
+- active toggle
+- notification prefs (text/email)
+- (pro) capacity/day
+- (pro) weight
+
+INVITE FLOW
+- email/phone
+- role (owner/admin/agent) optional later
+- sends invite and appears in list
+
+PHONE LINES / ADD-ON
+If you sell “personal agent line”, move to:
+Settings -> Billing/Add-ons
+Keep language simple:
+- Shared brokerage line (included)
+- Personal agent line (add-on)
+
+ACCEPTANCE
+- active toggle affects routing
+- invite works clean
+- stats accurate
+
+====================================================
+PAGE 6 — SETTINGS (BROKER-READABLE)
+====================================================
+
+PURPOSE
+No tech leakage. Brokers only see business controls.
+
+LEFT NAV
+General:
+- Brokerage Profile
+- Team & Roles
+- Notifications
+- Billing
+
+Advanced (Owner only):
+- Assistant Behavior
+- Webhooks (if needed)
+
+BROKERAGE PROFILE
+Fields:
+- brokerage name
+- timezone
+- market/service area
+- business texting number (display)
+Save button
+
+REMOVE from broker-visible profile:
+- AI provider
+- AI model names
+If you must keep them, hide under:
+Advanced -> Assistant Behavior (Owner only) and rename options without vendor labels.
+
+TEAM & ROLES
+- summary of agents
+- link “Manage agents” -> Agents page
+
+NOTIFICATIONS
+- Qualified lead alerts (who gets them)
+- Needs attention alerts (who gets them)
+- Quiet hours
+- delivery methods toggles
+
+BILLING
+- current plan (Essential/Pro)
+- manage subscription
+- add-ons
+
+ADVANCED: ASSISTANT BEHAVIOR (Owner only)
+- qualification requirements (intent, timeline, budget)
+- default tone/voice
+- opt-out / compliance text
+- business hours behavior
+No mention of model/provider.
+
+ACCEPTANCE
+- brokers don’t see AI vendor settings
+- everything reads like a brokerage tool
+
+====================================================
+PAGE 7 — PERFORMANCE (PRO ONLY)
+====================================================
+
+PURPOSE
+All analytics live here. This page can scroll.
+
+ESSENTIAL VIEW
+Locked page:
+- headline “Performance is a Pro feature”
+- bullets: lead sources, agent performance, funnel, trends
+- upgrade CTA
+
+PRO VIEW
+Range selector: Today / Week / Month / Custom
+
+Tiles:
+- total leads
+- avg time to qualify
+- qualification rate
+- (optional) appointments set / converted (ONLY if real)
+
+Charts:
+- Leads over time
+- Lead sources distribution
+- Agent performance bar
+- Funnel
+Tables:
+- Leads by source breakdown
+- Agent conversation metrics
+
+IMPORTANT CLEANUP
+If “Converted” isn’t real yet:
+- remove it or rename to something you truly measure.
+
+ACCEPTANCE
+- Pro only
+- charts match real data
+- fast load with caching
+
+====================================================
+7) “DONE CORRECTLY” QUALITY CHECKLIST (FINAL)
+====================================================
+
+OVERVIEW
+- no charts
+- above fold
+- needs_action and qualified lists are accurate
+- routing + messaging health builds trust
+
+INBOX
+- composer pinned
+- unread real
+- flag + qualify + assign always work
+
+LEADS
+- filters fast
+- drawer consistent
+- no flashy unclear score UI in main table
+
+ROUTING
+- backend enforcement prevents silent failure
+- unassigned qualified is rare and explainable
+
+AGENTS
+- active toggles affect routing
+- invite flow clean
+
+SETTINGS
+- broker readable, no tech jargon
+- assistant behavior hidden to owner
+
+PERFORMANCE
+- pro gate works
+- analytics live here, not on overview
+
+====================================================
+8) BUILD ORDER (SO YOU DON’T BREAK CORE PIPELINE)
+====================================================
+1) Lock status enums + needs_action reasons across UI + API
+2) LeadDrawer universal component
+3) Inbox finalize (unread + pinned composer + actions)
+4) Leads finalize (filters + drawer)
+5) Routing finalize (backend enforcement + health)
+6) Agents finalize (table + drawer + invite)
+7) Settings re-org (hide tech)
+8) Performance pro gating + analytics
+
+END

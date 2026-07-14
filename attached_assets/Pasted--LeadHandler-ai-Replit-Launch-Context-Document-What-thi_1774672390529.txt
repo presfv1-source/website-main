@@ -1,0 +1,611 @@
+# LeadHandler.ai — Replit Launch Context Document
+
+## What this build is now
+
+LeadHandler.ai is no longer being designed as a low-ticket SMS tool first.
+It is being repositioned as a premium, high-ticket brokerage operations product that ensures every inbound electronic lead gets contacted instantly, qualified through AI, structured into usable data, and routed to the right agent with minimal human delay.
+
+The immediate launch strategy is voice-first, with SMS coming after compliance approval.
+
+The core reason for this direction is practical and strategic:
+
+* Voice can go live immediately on a toll-free number.
+* SMS is delayed by toll-free verification / campaign approval work.
+* A premium price point creates more room to build a team, reinvest, improve support, and scale much faster than a low-ticket SaaS model.
+* The long-term company vision is much bigger than texting alone. The product should become the system that handles and structures the earliest lead conversation layer across channels.
+
+## Core product promise
+
+For a brokerage customer, the promise is:
+
+Every inbound online lead gets contacted quickly, qualified consistently, turned into structured lead intelligence, and routed to the right agent without relying on someone manually responding fast enough.
+
+This means the product is not just “AI texting” or “an automation add-on.”
+It is the lead-response and qualification operating layer.
+
+## New launch method
+
+The new launch architecture is:
+
+* One Twilio ISV parent setup under LeadHandler
+* One Twilio subaccount per brokerage
+* One toll-free number per brokerage
+* That number handles voice immediately
+* SMS on that same number unlocks later after compliance / verification
+* Web chat and email serve as fallback electronic lead channels
+* All channels should flow into the same qualification + routing system
+
+## Channel strategy
+
+### Day-1 live channels
+
+* Voice AI on brokerage toll-free number
+* Web chat widget
+* Email conversational fallback
+
+### Later unlock
+
+* SMS on the same toll-free number after verification / campaign/compliance approval path is complete
+
+## What has to be true for the product to work
+
+For this launch model to succeed, all of the following must go right:
+
+### 1. Positioning has to feel premium
+
+The product must feel like a serious brokerage revenue system, not a cheap texting widget.
+That means:
+
+* premium UI
+* clean onboarding
+* strong messaging
+* fast workflows
+* visible business outcomes
+
+### 2. Onboarding has to be fast
+
+A brokerage should be able to sign up and get a working number quickly.
+They should not feel like they are configuring telecom infrastructure.
+Their experience should feel like:
+
+* create account
+* enter brokerage basics
+* add agents
+* get number
+* test system
+* go live
+
+### 3. Voice has to work instantly
+
+When someone calls the brokerage’s AI number:
+
+* it must answer fast
+* the AI must sound natural
+* the flow must collect the right information
+* the call must save transcript/recording/outcome
+* the lead must appear in dashboard
+
+### 4. Every channel must feed one system
+
+Voice, web chat, email, and later SMS cannot feel like separate products.
+They all need:
+
+* shared qualification logic
+* shared lead object
+* shared routing logic
+* shared transcript/history view
+
+### 5. Routing must be reliable
+
+Once a lead is qualified or reaches a needs-attention state:
+
+* the lead must be assigned correctly
+* agent/broker must be notified
+* no lead should disappear
+* no duplicate routing should happen
+
+### 6. Dashboard must justify the price
+
+The broker dashboard should make the value obvious.
+It should clearly show:
+
+* incoming leads
+* status
+* transcript / recording
+* extracted data
+* assigned agent
+* next step
+
+## High-ticket pricing model
+
+### Beta pricing
+
+For the first 10 warm Texas beta customers:
+
+* Essential: $349/month
+* Pro: $999/month
+* Full 30-day money-back guarantee
+
+### Long-term pricing after beta
+
+* Essential: $2,997/month or $29,970/year
+* Pro: $4,997/month or $49,970/year
+* Enterprise / Data Advantage: $9,997–$14,997/month
+
+### Why the architecture must support both
+
+The system must support:
+
+* beta pricing and grandfathered customers
+* standard future pricing
+* annual plans later
+* enterprise custom sales paths
+* refund-window tracking
+
+Nothing in the codebase should assume there is only one price for each plan.
+
+## Target market
+
+Primary target customers:
+
+* mid-to-large real estate brokerages
+* roughly 10–100+ agents
+* competitive Texas markets like Houston, Dallas, Austin
+* already spending heavily on lead sources like Zillow, Google Ads, forms, IDX, and portals
+* losing money through slow response or poor lead handling
+
+These customers are not buying software for novelty.
+They are buying response speed, qualification consistency, routing discipline, and better use of paid leads.
+
+## Sales and rollout strategy
+
+This launch is intentionally conservative.
+
+### Initial beta
+
+* first 10 customers only
+* warm intros / personal network in Texas
+* full refund guarantee
+* tight feedback loop
+
+### After beta
+
+* add only 3–9 customers per month max
+* no paid ads in Year 1
+* no large sales team in Year 1
+* rely on testimonials, proof, and careful rollout
+
+This means the product should be built for controlled scaling, not chaos.
+
+## The real “wow moment” for the customer
+
+The key customer experience should be:
+
+* a lead comes in
+* AI handles it immediately
+* structured qualification data is created
+* the right person is notified or assigned
+* the broker sees the result instantly in dashboard
+
+That single experience is more important than fancy analytics in the first launch.
+
+## What not to overbuild in Week 1
+
+The MVP should not get lost chasing unnecessary scope.
+Not core for first launch week:
+
+* advanced analytics
+* many CRM integrations
+* complex routing modes
+* over-designed dashboards
+* enterprise customization
+* large feature surfaces that do not affect lead-response quality
+
+The first launch must prove one thing:
+Lead in -> AI response -> qualification -> routing -> visible outcome.
+
+## Replit’s job in this project
+
+Replit is the execution environment for this launch.
+It needs to support:
+
+* app development
+* environment secrets
+* database access
+* webhook endpoints
+* testing flows
+* admin tooling
+* internal ops pages
+* quick iteration and deployment
+
+The product should be designed so Replit can manage the first version end-to-end without introducing unnecessary infrastructure complexity.
+
+---
+
+# What Replit needs for this launch-scale method
+
+## 1. Architecture and environment support
+
+Replit needs a codebase and setup that cleanly supports:
+
+* Next.js app router frontend/backend or equivalent full-stack structure
+* environment-based config for dev/test/prod-like flows
+* secure secrets management for Twilio, Stripe, voice provider, email provider, OpenAI, database
+* stable public URLs for webhooks
+* easy deployment and quick rollback
+
+Required secrets include:
+
+* Twilio account credentials
+* Twilio API keys
+* voice AI provider keys
+* email provider keys
+* OpenAI keys
+* Stripe keys
+* database URL
+* internal admin tokens
+* app base URL
+
+## 2. Data model support
+
+The database must support these core objects:
+
+### Brokerages
+
+Need fields for:
+
+* brokerage name
+* owner contact info
+* plan and pricing state
+* launch phase (beta vs standard)
+* refund guarantee state
+* Twilio subaccount data
+* phone number status
+* compliance / verification status
+* onboarding status
+* routing settings
+* AI configuration
+
+### Users / agents
+
+Need fields for:
+
+* brokerage relationship
+* role
+* name
+* contact info
+* active/inactive status
+* routing eligibility
+* notification preferences
+
+### Leads
+
+Need fields for:
+
+* source channel (voice, web, email, SMS later)
+* phone/email
+* assigned agent
+* status
+* qualification score
+* extracted structured fields
+* transcript summary
+* timestamps
+* brokerage relationship
+
+### Conversations / messages / calls
+
+Need storage for:
+
+* transcript
+* raw message bodies or call turns
+* call recording URLs / IDs
+* source channel
+* AI outputs
+* delivery / processing state
+
+### Subscriptions / billing
+
+Need support for:
+
+* plan key
+* plan family
+* billing interval
+* price at signup
+* grandfathered flag
+* refund eligible until
+* Stripe customer/subscription IDs
+* subscription status
+
+### Compliance / onboarding objects
+
+Need support for:
+
+* brokerage legal name
+* EIN / registration number
+* website
+* privacy policy
+* consent explanation
+* verification status
+* form completion state
+
+## 3. Provisioning features Replit needs
+
+The app needs internal provisioning features for:
+
+* create brokerage record
+* create Twilio subaccount
+* search/buy toll-free number
+* assign number to brokerage
+* attach voice webhook
+* save provisioning results in DB
+* show provisioning status in internal UI
+
+The system should also track states like:
+
+* not started
+* subaccount created
+* number purchased
+* voice ready
+* SMS pending verification
+* active
+
+## 4. Voice-first features Replit needs
+
+This is the core Day-1 launch requirement.
+
+The app must support:
+
+* inbound call webhook
+* TwiML or voice-provider handoff
+* voice AI connection to qualification logic
+* transcript capture
+* recording reference capture
+* end-of-call structured extraction
+* lead creation from call outcome
+* failed-call / short-call handling
+
+Important edge cases:
+
+* caller hangs up early
+* silence
+* off-topic caller
+* unclear answers
+* repeated questions
+* retry / fallback handling
+
+## 5. Shared qualification engine support
+
+Replit must support one reusable qualification layer that can be used across:
+
+* voice
+* web chat
+* email
+* SMS later
+
+That shared layer should:
+
+* normalize inbound content
+* run qualification prompts / logic
+* extract structured fields
+* compute readiness / qualification
+* decide whether to route, hold, or mark needs-attention
+
+## 6. Multi-channel lead intake support
+
+The system needs separate channel entry points but shared downstream logic.
+
+Required intake points:
+
+* voice webhook
+* web chat widget API
+* inbound email webhook or parser
+* SMS webhook later
+* optional CRM/webhook intake later
+
+Each should create or update a lead without breaking the shared workflow.
+
+## 7. Routing features Replit needs
+
+For launch, routing must be simple and extremely reliable.
+
+Required routing features:
+
+* round-robin assignment
+* fallback to broker/owner if no agent available
+* manual reassignment
+* “needs attention” state
+* route log / audit trail
+* duplicate-prevention safeguards
+* notification trigger after assignment
+
+Avoid overcomplicated routing logic in launch version.
+Reliability matters more than sophistication.
+
+## 8. Broker dashboard features Replit needs
+
+Broker-facing dashboard must show only what is needed to feel premium and useful.
+
+Minimum broker dashboard features:
+
+* live lead list
+* lead status
+* transcript view
+* recording link/player if available
+* structured qualification card
+* assigned agent
+* timestamped activity
+* one-click route or reassign
+
+Optional but useful:
+
+* lead filters
+* unassigned / urgent badge
+* refund-window / plan badge for internal use
+
+## 9. Internal admin / observability features Replit needs
+
+You will need internal visibility as the founder.
+
+Required founder/admin features:
+
+* view all brokerages
+* provisioning status by brokerage
+* number status
+* verification/compliance status
+* recent calls/conversations
+* webhook failures
+* routing failures
+* retry buttons where useful
+* manual force-assign
+* manual resend notifications
+
+Without observability, beta testing becomes blind and stressful.
+
+## 10. Onboarding flow features Replit needs
+
+The signup flow should feel simple and premium.
+
+Minimum onboarding features:
+
+* account creation
+* brokerage basics form
+* agent invite/add step
+* number provisioning trigger
+* status page showing setup progress
+* test-your-system step
+* compliance info collection step
+
+The broker should never feel like they are doing telecom admin work.
+
+## 11. Compliance and messaging-unlock support
+
+Because SMS is delayed, the platform needs compliance support built in even if approval comes later.
+
+Needed features:
+
+* collect legal business name
+* collect EIN / registration number
+* collect website / privacy policy
+* collect consent explanation
+* collect use-case text
+* store verification status
+* show “voice live / SMS pending” clearly
+* later submit standardized onboarding data when automation is built
+
+## 12. Pricing and billing features Replit needs
+
+Because beta and standard pricing both matter, the app needs pricing architecture now.
+
+Required features:
+
+* pricing config layer
+* support beta and standard tiers
+* invite-only beta access
+* grandfathered pricing support
+* refund-window tracking
+* Stripe checkout mapping by plan
+* subscription status UI
+* annual pricing support later
+* enterprise/custom manual path
+
+## 13. Guarantee / refund operations support
+
+Because the offer includes a 30-day money-back guarantee, that must exist operationally.
+
+Needed features:
+
+* start refund timer on activation
+* store refundEligibleUntil
+* internal refund status display
+* admin refund action/workflow
+* deactivation flow if refunded
+* tracking of refunded revenue
+
+## 14. Testing and QA support
+
+Replit must make it easy to test many fake leads quickly.
+
+Needed test utilities:
+
+* fake lead generator
+* seed scripts for brokerages/agents
+* test routing flows
+* test call logging
+* test dashboard data states
+* test onboarding progression
+* test edge cases
+
+## 15. Reliability and safety support
+
+For launch, reliability matters more than fancy features.
+
+The product needs:
+
+* webhook idempotency
+* deduplication
+* logging
+* retry-safe handlers
+* graceful error states
+* fallback states when AI or provider fails
+* visible status labels instead of silent failures
+
+## 16. Website / sales support
+
+Because this is a high-ticket offer, the public site also matters.
+
+Needed website support:
+
+* premium homepage messaging
+* pricing page that can show beta or standard view depending on mode
+* guarantee page
+* demo / proof area
+* onboarding CTA
+* “voice live now, SMS unlocks after verification” messaging if needed internally
+
+## 17. Scale-method product support
+
+This new launch method is not “build everything and hope.”
+It is controlled, premium, founder-led scaling.
+
+So Replit needs to support:
+
+* low customer count but high reliability
+* fast internal iteration
+* easy manual overrides
+* clear status tracking
+* ability to add team/help later without full rebuild
+
+---
+
+# Recommended build priorities for Replit
+
+## Must exist for first real beta launch
+
+* brokerage creation
+* Twilio subaccount + number provisioning
+* voice live on toll-free number
+* transcript + recording capture
+* shared qualification extraction
+* lead creation
+* simple routing
+* broker dashboard
+* onboarding flow
+* beta pricing + refund tracking
+* internal status/ops visibility
+
+## Can come shortly after
+
+* SMS unlock automation
+* richer analytics
+* more CRM integrations
+* more routing sophistication
+* enterprise customization
+
+---
+
+# Final principle for Replit
+
+Build the product so that the first 10 brokerages can be onboarded fast, monitored closely, and supported manually where needed — while keeping the architecture clean enough that future higher-ticket growth does not require a full rewrite.
+
+The launch version should feel premium, narrow, and reliable.
+Not broad, cluttered, or overly ambitious.

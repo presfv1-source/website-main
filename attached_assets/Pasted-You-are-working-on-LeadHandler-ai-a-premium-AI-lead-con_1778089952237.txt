@@ -1,0 +1,76 @@
+You are working on LeadHandler.ai, a premium AI lead conversion system for real estate brokerages.
+
+Context:
+LeadHandler must feel like premium infrastructure to brokers, not a technical tool. Broker and agent-facing screens must never show: Twilio SIDs, webhook payloads, raw database field names, provider error codes, retell call IDs, or any internal technical language. These should either be hidden entirely or moved to an owner-only debug/technical view.
+
+Goal:
+Audit every broker-facing page and remove or translate all technical language.
+
+Current issue:
+Unknown extent of technical language exposure. This prompt will find and fix it.
+
+Required changes:
+
+1. SCAN ALL BROKER/AGENT-FACING COMPONENTS
+Search for and replace/remove any of the following strings appearing in broker/agent-facing UI (not owner-only admin screens):
+  - "twilio" (any case)
+  - "retell" (any case)
+  - "webhook"
+  - "_id" field names displayed as labels (e.g., "retell_call_id", "twilio_sid", "external_lead_id")
+  - "openai" or "gpt"
+  - "resend"
+  - "drizzle"
+  - "payload"
+  - "callback"
+  - Any field that ends in "_at" displayed as a raw timestamp without a human label
+  - Error messages that show raw error codes or stack traces
+
+2. STATUS AND LABEL TRANSLATION
+Replace any programmatic status values shown in broker/agent UI:
+  - "new" → "New Lead"
+  - "contacted" → "Contacted"
+  - "qualification_in_progress" → "Qualifying"
+  - "qualification_complete" or "qualified" → "Qualified"
+  - "commitment_pending" → "Awaiting Commitment"
+  - "committed" → "Committed — Next Step Scheduled"
+  - "awaiting_agent_contact" → "Needs Agent Follow-Up"
+  - "reschedule_requested" → "Reschedule Requested"
+  - "commitment_canceled" → "Commitment Cancelled"
+  - "commitment_completed" → "Completed"
+  - "commitment_no_show" → "No Show"
+  - "qualified_not_committed" → "Qualified — No Commitment Yet"
+  - "opted_out" or optedOut: true → "Messaging Paused — Lead Opted Out"
+  - "failed" (message status) → "Message not delivered"
+  - "undelivered" → "Message not delivered"
+
+3. ERROR MESSAGE CLEANUP
+Find any toast/alert/error UI that might show raw error messages from Twilio, Stripe, or Clerk. Replace with human language:
+  - "An error occurred. Please try again or contact support." for unrecoverable errors
+  - Specific friendly messages for known failure modes (e.g., "We couldn't send this message. Check your messaging setup.")
+
+4. MOVE TECHNICAL DATA TO OWNER-ONLY SECTION
+Any data that is legitimate for an owner/admin to see (call IDs, SIDs, webhook event IDs, raw timestamps) should be:
+  - Hidden from broker and agent roles entirely
+  - Visible only in a collapsible "Technical Details" or "Debug Info" section shown only when role = "owner"
+
+Broker-facing language rules:
+  - Use: "lead source", "next step", "AI assistant", "business texting setup", "messaging paused"
+  - Never use: "Twilio", "Retell", "webhook", "SID", "model", "provider", "callback"
+
+Do not break:
+  - Any existing data display that is correct and working
+  - Owner-facing admin views (these CAN show technical data)
+  - Clerk auth, Stripe billing, lead intake
+
+Acceptance criteria:
+  - Zero instances of "twilio", "retell", "webhook", or raw _id field names visible to broker/agent roles
+  - All status labels show human-readable text
+  - Error states show friendly messages
+  - Technical data is accessible to owners only
+
+Test checklist:
+  - Run typecheck/build
+  - Log in as broker role, walk through dashboard, lead list, and lead detail — check for jargon
+  - Log in as agent role, check leads and tasks — check for jargon
+  - Trigger a message failure (or simulate one) — verify friendly error message shown
+  - Report all changed files

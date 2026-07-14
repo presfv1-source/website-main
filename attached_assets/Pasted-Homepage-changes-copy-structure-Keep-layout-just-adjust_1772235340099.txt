@@ -1,0 +1,99 @@
+Homepage changes (copy + structure). Keep layout, just adjust content.
+
+Remove “Demo” from top nav (or rename)
+
+“Demo” reads like a toy/preview.
+
+Replace with “Live Demo” (best) or “Examples”.
+
+If the demo requires login, don’t link it in public nav. Put “Live Demo” as a button that opens a guided demo page or a short video.
+
+Make the hero match plan behavior (Essentials is manual assignment)
+Current hero says “routes to the right agent” which implies auto-routing for all plans.
+Change hero subheadline to be plan-accurate:
+
+Hero headline keep strong:
+“Every lead answered in seconds.”
+
+Replace subheadline with:
+“Leads text your brokerage. LeadHandler replies instantly, qualifies them, and sends you a clean summary. Pro plan can auto-route to agents.”
+
+Or shorter:
+“AI replies instantly, qualifies the lead, then notifies you. Pro can auto-route to agents.”
+
+Do not imply Essentials auto-assigns.
+
+Add one broker-facing “why” line under hero (this is your money)
+Add a single sentence right under the subheadline:
+“Stop agents wasting time on junk. Only qualified opportunities reach your team.”
+
+Fix “No code needed / Live in 5 min / Cancel anytime” to be more broker-real
+Replace “No code needed” with “No tech setup”.
+Replace “Live in 5 min” with “Live in minutes” (safer).
+Keep “Cancel anytime”.
+
+Dashboard mock stats should look real and consistent
+Current:
+Leads Today 12 / Avg Response 38s / Routed 11/12 / Unanswered 0
+This implies auto-routing always.
+
+Change to plan-neutral:
+
+“Leads Today: 12”
+
+“Avg Response: 38s”
+
+“Qualified: 7”
+
+“Assigned: 5” (or “Awaiting Assign: 2” if showing Essentials behavior)
+
+Also change Recent Leads statuses to align with your real status chips:
+Use: New, Qualifying, Qualified, Needs Attention, Assigned
+Avoid “Contacted” if it’s not core.
+
+How it works section should not promise auto-route for all
+Step 3 currently says “Routed to the right agent”.
+Change Step 3 to:
+“Broker review + handoff (or auto-route on Pro)”
+Body:
+“Essentials: you get a bullet summary to assign. Pro: we auto-route to the right agent and notify them instantly.”
+
+Features: make routing bullet plan-accurate
+“Smart routing” currently implies round-robin routing as default for everyone.
+Change to:
+“Smart handoff”
+Copy:
+“Essentials: owner gets a bullet summary and assigns in one click. Pro: automatic routing (round-robin + advanced modes) with instant agent notifications.”
+
+Remove “Trusted by brokerages nationwide” unless true
+If you don’t have real customers yet, change heading to:
+“Early results from brokers testing LeadHandler”
+Or “What brokers say in beta”
+Do not use fake testimonials. If these are placeholders, label them as “Sample testimonial” in dev only or remove.
+
+Pricing copy: clarify Essentials vs Pro with one-line difference
+Essentials description should emphasize manual assignment:
+“AI qualifies + sends you a summary. You assign leads manually.”
+
+Pro description:
+“AI qualifies + auto-assigns to agents based on routing rules.”
+
+Also add “Start Free Trial” consistently on both cards if you offer it.
+
+Footer: remove “Built for real estate brokerages.” duplicate
+You already say it elsewhere; keep it once.
+
+Net: keep your page, fix the only things that cause confusion or weaken upsell: demo link, plan accuracy, and proof claims.
+
+—
+
+If you want one extra improvement that increases conversion:
+Add a 3-bullet section near pricing titled “What you get day 1”
+
+Instant reply to every text lead
+
+Auto-qualification and bullet summaries
+
+Clear handoff to agents (manual on Essentials, automatic on Pro)
+
+That’s what brokers actually buy.

@@ -1,0 +1,582 @@
+Yes — and the biggest thing is this:
+
+LeadHandler should not feel like “one dashboard with role restrictions.”
+It should feel like 3 different operating views of the same machine.
+
+Because an agent, broker, and admin are not trying to do the same job.
+
+If LeadHandler is an AI ISA / lead operating system, then the app should be built around this flow:
+
+lead comes in → AI engages → AI qualifies → AI secures next step → lead gets routed → human follows through → broker/admin monitors outcomes
+
+So post-login should reflect where each person sits in that chain.
+
+What each role is actually responsible for
+
+Agent
+Their job is simple:
+take assigned opportunities and convert them
+
+Broker
+Their job is:
+manage people, make sure leads are handled, keep the team accountable, protect conversion
+
+Admin
+Their job is:
+control the system, setup, automation, routing, integrations, billing, compliance, visibility
+
+So the UI should split like this:
+
+1. agent view = execution
+2. broker view = management
+3. admin view = operation + control
+
+The best overall navigation structure
+
+Do not make 12 random sidebar items.
+Make the product feel tight.
+
+Core nav structure:
+
+* Home
+* Leads
+* Tasks
+* Conversations
+* Analytics
+* Team
+* Settings
+
+But each role sees different versions of these.
+
+Agent should see:
+
+* Home
+* My Leads
+* My Tasks
+* Conversations
+* My Performance
+* Profile/Settings
+
+Broker should see:
+
+* Home
+* Team Leads
+* Tasks / Commitments
+* Conversations
+* Analytics
+* Team
+* Routing
+
+Admin should see:
+
+* Home
+* Leads
+* Tasks
+* Conversations
+* Analytics
+* Team
+* Routing
+* Integrations
+* AI / Automations
+* Settings
+* Billing / Compliance
+
+What each role should land on first
+
+Agent default page: “My Day”
+Not a dashboard full of charts.
+
+The first thing they should see:
+
+* callbacks due today
+* hot leads needing follow-up
+* newly assigned leads
+* leads waiting on confirmation
+* overdue tasks
+* today’s booked conversations / appointments / commitments
+* quick performance snapshot
+
+This page should answer:
+“Who do I need to call right now?”
+
+Broker default page: “Team Command Center”
+Not settings first, not lead list first.
+
+They should see:
+
+* new leads today
+* qualified today
+* committed next steps today
+* overdue follow-ups
+* at-risk leads
+* unassigned leads
+* agent leaderboard
+* source performance
+* pipeline by stage
+
+This page should answer:
+“Is my team handling leads correctly?”
+
+Admin default page: “Business Operating System”
+This is the highest-level control center.
+
+They should see:
+
+* total new leads
+* qualification rate
+* commitment rate
+* speed to first contact
+* routing success
+* failed deliveries / system issues
+* active agents
+* source breakdown
+* billing/subscription health
+* phone/integration status
+* compliance alerts
+
+This page should answer:
+“Is the machine working and where is it breaking?”
+
+What each role should actually be allowed to do
+
+Agent permissions
+
+They should only have what helps them close.
+
+They should see:
+
+* only their assigned leads
+* their conversation history
+* their tasks / next steps
+* their reminders
+* their pipeline
+* their metrics
+* lead details
+* transcripts / call summaries / AI summaries
+* ability to log notes
+* mark outcomes
+* reschedule / complete task
+* send manual text/call follow-up if allowed
+
+They should not see:
+
+* billing
+* Twilio
+* integrations
+* AI prompt engineering
+* full team analytics
+* all leads across brokerage
+* routing rules
+* compliance config
+* phone number provisioning
+* advanced automation settings
+
+Agent UI sections
+
+Home / My Day
+
+* due now
+* due today
+* new assigned leads
+* hot leads
+* overdue
+* quick actions
+
+My Leads
+Views:
+
+* New
+* Active
+* Waiting
+* Hot
+* Nurture
+* Closed / Lost
+
+Tasks
+
+* Today
+* Overdue
+* Upcoming
+* Completed
+
+Conversations
+
+* active message threads
+* calls/transcripts
+* unread / needs response
+
+My Performance
+
+* response time
+* follow-up completion
+* appointments/consults set
+* conversion from assigned leads
+* contact rate
+
+Lead detail for agents should be very action-focused:
+top section:
+
+* lead name
+* status
+* urgency
+* next commitment
+* last contact
+* quick action buttons
+
+then:
+
+* AI summary
+* qualification snapshot
+* conversation timeline
+* tasks
+* notes
+* activity history
+
+Broker permissions
+
+Broker is the sales manager / team leader view.
+
+They should see:
+
+* all team leads
+* all agent activity
+* assignment status
+* performance by agent
+* pipeline health
+* source performance
+* team commitments
+* routing outcomes
+* manual reassign / intervene ability
+* conversation visibility
+
+They should not control:
+
+* subscription billing
+* company-level compliance
+* Twilio account structure
+* full system configuration unless you want them to
+
+Broker UI sections
+
+Home / Team Command Center
+
+* new leads today
+* unassigned leads
+* overdue team tasks
+* agent response delays
+* at-risk qualified leads
+* commitment completion
+* rescue queue
+
+Team Leads
+
+* all leads
+* filter by agent, source, status, stage, urgency
+* sort by hottest / neglected / newest
+
+Tasks / Commitments
+This should be huge for brokers.
+They need to see:
+
+* callback promises due today
+* overdue commitments
+* no-human-follow-up risks
+* AI secured next steps pending agent action
+* tasks by agent
+
+Conversations
+
+* all active conversations
+* view AI transcript + human follow-up
+* intervene if needed
+* review quality
+
+Analytics
+
+* qualification rate
+* commitment rate
+* contact speed
+* appointment rate
+* conversion by source
+* conversion by agent
+* fallout reasons
+* rescue opportunities
+
+Team
+
+* roster
+* workload
+* performance
+* availability
+* seat assignment if needed
+
+Routing
+
+* see current routing mode
+* see unassigned problems
+* manual override
+* capacity balancing
+* round robin visibility
+
+Admin permissions
+
+Admin is the operator of the whole brokerage account.
+
+They should have everything brokers have plus:
+
+* company settings
+* integrations
+* phone systems
+* AI settings
+* routing rules
+* user management
+* billing
+* compliance
+* logs / health / audit trail
+
+Admin UI sections
+
+Home / Business OS
+
+* brokerage-wide performance
+* system health
+* active issues
+* onboarding status
+* subscription state
+* campaign / messaging / voice status
+* integrations health
+* missed lead risk
+
+Leads
+
+* everything brokers see
+
+Tasks
+
+* everything brokers see
+
+Conversations
+
+* everything brokers see plus audit visibility
+
+Analytics
+
+* everything with more executive reporting
+* ROI by source
+* agent utilization
+* pipeline leakage
+* AI performance
+* contact outcome distribution
+
+Team
+
+* invite users
+* change roles
+* activate/deactivate seats
+* performance visibility
+
+Routing
+
+* routing rules
+* round robin logic
+* fallback behavior
+* overflow logic
+* reassign logic
+* working hours / coverage
+
+Integrations
+
+* CRM
+* lead sources
+* calendar sync
+* webhooks
+* email / notifications
+* dialer / phone setup
+
+AI / Automations
+
+* brokerage AI tone / assistant identity
+* qualification logic
+* next-step logic
+* escalation rules
+* reminders
+* rescue automations
+* follow-up sequences
+* broker notification rules
+
+Settings
+
+* office info
+* branding
+* preferences
+* notification rules
+* working hours
+* team defaults
+
+Billing / Compliance
+
+* plan
+* seat count
+* invoices
+* payment method
+* messaging status
+* opt-in compliance pages
+* consent config
+* audit logs
+
+The most important design principle
+
+Every role should open to a page built around its main pain.
+
+Agent pain:
+“I don’t know who to work right now.”
+
+Broker pain:
+“I don’t know if my team is dropping the ball.”
+
+Admin pain:
+“I don’t know if the whole system is configured right and producing ROI.”
+
+That is how you decide what they see first.
+
+How leads should be structured inside the app
+
+Do not organize the product like old-school CRM spaghetti.
+
+Your lead system should revolve around action state, not just status labels.
+
+Best lead buckets:
+
+* New
+* AI Engaged
+* Qualified
+* Committed
+* Needs Human Follow-Up
+* Waiting on Lead
+* Nurture
+* Closed Won
+* Closed Lost
+* At Risk
+
+This is way more useful than random status clutter.
+
+And for the human side, also track:
+
+* next action due
+* owner
+* urgency
+* lead source
+* qualification quality
+* commitment strength
+* last response time
+
+What the sidebar should feel like
+
+Agent sidebar:
+
+* Home
+* My Leads
+* Tasks
+* Conversations
+* Performance
+
+Broker sidebar:
+
+* Home
+* Leads
+* Tasks
+* Conversations
+* Analytics
+* Team
+* Routing
+
+Admin sidebar:
+
+* Home
+* Leads
+* Tasks
+* Conversations
+* Analytics
+* Team
+* Routing
+* Integrations
+* AI / Automations
+* Settings
+* Billing
+
+What should be in the top bar
+
+For all roles:
+
+* universal search
+* notifications
+* quick add / quick action
+* profile
+* maybe a workspace switcher if managing multiple offices later
+
+Quick actions should vary by role.
+
+Agent:
+
+* call next lead
+* open overdue tasks
+* add note
+
+Broker:
+
+* view rescue queue
+* reassign lead
+* check overdue commitments
+
+Admin:
+
+* invite user
+* connect CRM
+* adjust routing
+* review health alerts
+
+What should never happen
+
+Do not let agents feel like they’re inside admin software.
+
+Do not let brokers get buried in Twilio/compliance/settings noise.
+
+Do not make admins dig through lead lists to understand business health.
+
+Do not make navigation based on your backend architecture.
+Make it based on job-to-be-done.
+
+My strongest recommendation
+
+LeadHandler should really be designed around 3 homepages:
+
+Agent homepage = My Day
+Broker homepage = Team Command Center
+Admin homepage = Operating System
+
+Then the rest of the app branches out from there.
+
+That will make the product feel much more premium and much more intuitive than “same app, different permissions.”
+
+Best final role breakdown
+
+Agent
+
+* executes follow-up
+* sees assigned leads only
+* action-first UI
+
+Broker
+
+* manages team lead handling
+* sees all team pipeline + commitments
+* accountability-first UI
+
+Admin
+
+* controls business system
+* sees full config, health, billing, integrations, automation
+* operations-first UI
+
+If you want, I can turn this into a very specific Replit-ready UI architecture doc with:
+page-by-page routes, sidebar items, cards on each page, and exact permission rules for every role.

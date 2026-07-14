@@ -1,0 +1,56 @@
+#35 - Routing Modes Overhaul
+What & Why
+Replace the current "Weighted" and "Performance-based" routing modes with two new modes that better fit how real estate teams actually operate:
+
+Broker-Only (Pond) mode — All qualified leads land in a shared queue visible to the broker/admin. The broker manually reviews and assigns each lead. This is ideal for teams that don't fully trust automation yet and want the broker to stay hands-on.
+
+Rules-Based routing — The broker defines clear routing rules based on lead attributes. When a lead matches a rule, it's automatically assigned to the designated agent. Rules can match on:
+
+Lead source (e.g., Zillow → Agent A)
+Lead type / buyer vs seller
+Price range / budget
+Area / zip code (from propertyInterest or metadata)
+Property type
+Language preference
+Tags
+Rules have a priority order. The system evaluates rules top-to-bottom and assigns the lead to the first matching rule's target agent. If no rule matches, the lead falls through to round-robin or stays in the pond depending on a configurable fallback.
+
+Done looks like
+The routing mode selector on /app/routing shows three options: Round Robin, Broker-Only (Pond), and Rules-Based. The old "Weighted" and "Performance" options are gone.
+When Broker-Only is selected, the agent queue section is replaced with a clear explanation that all leads go to the broker's queue for manual assignment.
+When Rules-Based is selected, the broker can create, edit, reorder, and delete routing rules. Each rule has a name, one or more conditions (field + operator + value), and a target agent.
+The rule builder UI lets the broker pick from available condition fields (source, lead type, budget range, area/zip, property type, language, tags) and set values with appropriate inputs (dropdowns, text fields, range inputs).
+The backend routing engine evaluates rules in priority order when a lead is qualified, assigning the lead to the first matching rule's agent. If no rules match, a configurable fallback (round-robin or broker-only) is used.
+The routing_rules table schema is expanded to support the new condition types with a well-defined JSONB structure for conditions.
+Existing references to "weighted" and "performance" modes in the API, pipeline, and entitlements are cleaned up.
+Out of scope
+Team/office-based routing (no office entity exists in the schema yet)
+Geo-boundary routing with map drawing (simple zip/area text match is sufficient)
+A/B testing between routing strategies
+Historical migration of old weighted/performance settings
+Tasks
+Update routing modes in schema and types — Change the routing_mode field to support round-robin, broker-only, and rules-based. Remove weighted and performance values. Expand the routing_rules table conditions JSONB to support structured conditions (field, operator, value arrays). Add a fallback_mode field to the brokerages table.
+
+Rewrite the routing engine — Replace weightedRoute and performanceRoute functions with brokerOnlyRoute (returns null, lead stays unassigned in the pond) and rulesBasedRoute (evaluates rules in priority order, matches conditions against lead data, assigns to first match). Add a fallback path when no rules match. Keep round-robin unchanged.
+
+Build the rules management API — Add CRUD endpoints for routing rules under /api/routing/rules. Support creating rules with structured conditions, reordering by priority, toggling active/inactive, and deleting. Update the existing /api/routing GET/POST to handle the new modes and remove weighted/performance logic.
+
+Build the Broker-Only UI — When broker-only mode is selected on the routing page, show a simple explanation panel instead of the agent queue. Explain that all qualified leads appear in the broker's dashboard for manual assignment.
+
+Build the Rules-Based UI — When rules-based mode is selected, show a rule builder interface. Each rule has a name, conditions (field selector + operator + value input), and a target agent dropdown. Rules are displayed in priority order and can be reordered via drag-and-drop. Include add/edit/delete for rules, and a fallback mode selector.
+
+Update the pipeline integration — Ensure processInboundSms and lead ingestion paths use the new routing modes correctly. For broker-only mode, skip auto-assignment and ensure the lead appears in the broker's unassigned queue. For rules-based mode, pass lead data into the rules engine at the point of qualification.
+
+Clean up old references — Remove all references to "weighted" and "performance" routing modes from entitlements, the upgrade banner, the RoutingForm component, and any other UI or backend code. Update the essentials-plan banner to reference the new Pro-only modes (rules-based).
+
+Relevant files
+src/lib/db/schema.ts:60-90,264-282
+src/lib/pipeline/routing.ts
+src/app/api/routing/route.ts
+src/app/app/routing/RoutingPageContent.tsx
+src/app/app/routing/RoutingForm.tsx
+src/app/app/routing/page.tsx
+src/lib/db/queries.ts:166-177
+src/lib/pipeline/index.ts:1-30
+src/lib/entitlements.ts
+src/lib/types.ts

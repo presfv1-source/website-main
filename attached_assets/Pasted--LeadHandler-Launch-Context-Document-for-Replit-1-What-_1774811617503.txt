@@ -1,0 +1,1023 @@
+# LeadHandler — Launch Context Document for Replit
+
+## 1. What LeadHandler is
+
+LeadHandler is a premium lead conversion system for real estate brokerages.
+
+It is not just an AI texting tool.
+It is not just a CRM add-on.
+It is not trying to replace the MLS, the whole CRM, or the full brokerage stack on day one.
+
+LeadHandler’s job is to take expensive inbound online leads and turn them into qualified, committed opportunities before they go cold.
+
+The product should feel like:
+
+* instant response
+* clear qualification
+* smart routing
+* concrete next-step commitment
+* almost no broker effort
+
+Core idea:
+
+**Lead comes in → AI contacts instantly → AI qualifies → LeadHandler secures the next step → agent gets a ready-to-convert opportunity.**
+
+---
+
+## 2. Core business vision
+
+The long-term vision is to build an AI-native real estate operating company and product ecosystem.
+
+Short term, LeadHandler is the first wedge.
+
+LeadHandler should become the front-end conversation and conversion layer for brokerages that buy or generate online leads.
+
+It should sit in front of the existing stack:
+
+* lead sources
+* CRM
+* calendar
+* agent workflows
+
+LeadHandler should not ask brokerages to rip out their whole stack.
+It should make their current stack actually work better.
+
+Simple framing:
+
+* MLS shows homes
+* CRM stores leads
+* LeadHandler turns leads into action
+
+---
+
+## 3. Product category and positioning
+
+### Final positioning direction
+
+LeadHandler should be positioned as:
+
+**A premium lead conversion system for brokers**
+
+Not:
+
+* cheap AI texting add-on
+* generic chatbot
+* basic lead router
+
+Voice is important, but it is **proof of speed and seriousness**, not the entire product identity.
+
+Better category language:
+
+* premium lead conversion system
+* AI-powered lead conversion infrastructure for brokerages
+* instant qualification and next-step conversion for online real estate leads
+
+Best high-level message:
+
+**LeadHandler turns expensive online leads into qualified, committed opportunities with almost no broker effort.**
+
+---
+
+## 4. Target customer (ICP)
+
+LeadHandler is not for every brokerage.
+The real ICP is narrower.
+
+Best-fit launch customer:
+
+* residential brokerage or team
+* roughly 10–40 agents (or equivalent lead volume)
+* buys or depends heavily on online / portal / website leads
+* feels pain from slow follow-up and wasted lead spend
+* has a clear owner / operator decision-maker
+* wants a premium, done-for-you system
+* is comfortable paying for revenue infrastructure, not just software
+
+LeadHandler is especially strong where:
+
+* response speed matters a lot
+* lead waste is expensive
+* agents are inconsistent or lazy with follow-up
+* the broker wants more control and accountability
+
+---
+
+## 5. Pricing direction
+
+### Current pricing idea
+
+After the first 10 beta customers, the long-term pricing concept is:
+
+* Essential: $2,997/month or $29,970/year
+* Pro: $4,997/month or $49,970/year
+* Enterprise / Data Advantage: $9,997–$14,997/month
+
+### Important pricing philosophy
+
+The product should be expensive enough that the purchase feels significant.
+The buyer should take it seriously.
+
+But the product cannot just be expensive for the sake of pain.
+The price must feel high **after trust exists**, not before.
+
+The correct feeling is:
+
+> “This is expensive, but if it does what they say, it is a steal.”
+
+### Recommended pricing structure at launch
+
+* Beta customers: current low beta pricing with strong refund / proof-building
+* Pilot customers: premium but still easier-to-close pricing
+* Full premium pricing later after proof, case studies, and onboarding are tighter
+
+### Guarantee direction
+
+Better than “free for 30 days”:
+
+**Paid with a strong 30-day launch guarantee.**
+
+Example framing:
+If LeadHandler is fully implemented and does not meet agreed 30-day launch benchmarks, continue working at no charge until it does or refund the first month.
+
+Do not guarantee closed deals.
+Guarantee controllable KPIs like:
+
+* response speed
+* contact rate
+* qualified conversations
+* committed next steps
+
+---
+
+## 6. The real problem LeadHandler solves
+
+Without LeadHandler:
+
+* lead comes in
+* agent replies late or not at all
+* lead gets cold
+* lead talks to other agents
+* broker wastes ad spend
+
+Even if AI qualifies the lead, there is still a dangerous dead zone if nothing happens next:
+
+* AI qualifies the lead
+* then nothing immediate happens
+* agent eventually replies hours later
+* lead is already gone, distracted, or shopping others
+
+So the product cannot stop at qualification.
+
+LeadHandler must create momentum after qualification.
+
+---
+
+## 7. Core product workflow
+
+### Basic workflow
+
+1. Lead enters LeadHandler
+
+   * from CRM
+   * from website
+   * from Zillow or portal import
+   * from webhook / API
+
+2. LeadHandler instantly starts first contact
+
+   * primary direction: AI call first
+   * if missed, fallback to text
+
+3. AI qualifies the lead
+
+   * identifies buyer vs seller
+   * timeline
+   * area
+   * budget or price range
+   * readiness / seriousness
+   * property of interest if known
+
+4. AI decides what happened
+
+   * no answer
+   * partial conversation
+   * qualified
+   * not qualified yet
+   * committed next step secured
+   * bad lead / opt out / wrong number
+
+5. LeadHandler takes the correct next action
+
+   * retry
+   * text fallback
+   * continue qualification
+   * offer next step
+   * route to agent
+   * secure commitment
+   * stop
+
+6. Agent receives ready-to-act output
+
+   * transcript
+   * bullet summary
+   * lead score
+   * next action
+   * booked or preferred time if applicable
+
+### Product promise in one line
+
+**Lead comes in → AI contacts instantly → qualification completes → next step gets secured → agent receives a ready opportunity.**
+
+---
+
+## 8. The Post-Qualification Commitment System
+
+This is one of the most important pieces of the entire product.
+
+### Why it exists
+
+If the product stops at “qualified,” performance still depends on human follow-up.
+That means lazy agents can undermine the product.
+
+The post-qualification commitment system exists to:
+
+* remove the dead zone after qualification
+* make the lead feel taken care of immediately
+* create a committed next step
+* reduce reliance on agent speed / discipline
+
+### What it should do
+
+After qualification, the AI should do one additional committed action in the same conversation.
+
+That committed action should:
+
+1. confirm what the AI learned
+2. make the lead feel understood and prioritized
+3. offer the smallest meaningful next step
+4. secure that next step if possible
+5. hand it off clearly to the agent
+
+### What to call it internally
+
+* Post-Qualification Commitment System
+* Next-Step Conversion System
+
+This is better than calling it only a “booking system.”
+
+### What to call it externally
+
+Avoid saying “lock-in” publicly.
+Use customer-facing language like:
+
+* next-step confirmation
+* instant consult setup
+* guided handoff
+* consult scheduling
+
+### Default first next step
+
+The best first version should be:
+
+**10–15 minute consult / callback booking or commitment**
+
+Why:
+
+* no MLS required
+* simple
+* low-risk
+* feels valuable to lead
+* easy for brokers to understand
+* protects performance
+
+### Example AI behavior
+
+After qualification:
+
+“Got it — you’re looking in Katy, around $450k–$550k, and hoping to move in the next 45 days. The best next step is a quick consult with the agent who handles that area. I can help set that up now. Would tomorrow at 11 or 2 work better?”
+
+If calendar-connected:
+
+* offer real slots
+* book
+* confirm
+
+If no calendar:
+
+* secure a preferred time window
+* create priority callback / consult task
+* confirm that it is scheduled / expected
+
+### Hard rule
+
+Once a lead is booked or handed off, the AI exits conversion mode.
+
+After that it should only do:
+
+* confirmation
+* reminders
+* reschedule / cancel support if enabled
+
+It should not keep warming or selling after the next step is secured.
+
+---
+
+## 9. Booking strategy
+
+### Is booking worth it?
+
+Yes, but only in a narrow form.
+
+Good launch use cases:
+
+* buyer consult
+* seller/listing consult
+* callback window
+
+Do not try to automate every showing workflow at launch.
+Showings can involve separate workflows, separate systems, and more complexity.
+
+### Routing vs booking logic
+
+Booking should not come before routing.
+
+Correct order:
+
+1. AI qualifies the lead
+2. Routing rules determine eligible agent(s)
+3. Availability is checked within that eligible pool
+4. If appropriate, AI offers next-step times
+5. If not, AI creates appointment-ready handoff
+
+So the logic is:
+
+* routing decides who can take the lead
+* calendar decides when they are free
+* booking decides whether to offer a slot or create a handoff
+
+### Booking phases
+
+#### Phase 1
+
+No true automatic booking yet.
+AI secures commitment and creates a priority callback / consult task.
+
+#### Phase 2
+
+Auto-book consults and callback windows when calendar is connected.
+
+#### Phase 3
+
+Add seller/listing consult booking.
+
+#### Phase 4
+
+For tours/showings, collect preferred times and create showing requests instead of pretending to automate every case.
+
+---
+
+## 10. Messaging and telephony direction
+
+### Messaging reality
+
+U.S. business texting has carrier/compliance constraints.
+Long-term, LeadHandler should be treated as an ISV model for brokerages.
+
+Key principle:
+LeadHandler should own the software layer, workflow, data, and customer experience.
+External providers are rails.
+
+### Product-side implication
+
+Do not define LeadHandler as “an SMS product.”
+Define it as a lead conversion product that can use voice, text, and other channels.
+
+### Channel behavior direction
+
+Primary launch concept:
+
+* AI call first for speed and seriousness
+* if no answer, fallback to text
+* if partial call, continue via text or follow-up logic
+
+### Important limitation
+
+Do not make voice the sole identity of the product.
+It is proof of urgency and premium service, not the whole business.
+
+---
+
+## 11. How LeadHandler fits into the existing brokerage stack
+
+### What brokerages typically use
+
+Brokerages generally run a stack, not one unified system:
+
+* MLS / IDX for property data
+* CRM for leads, assignments, notes, communication, and appointments
+* Google / Outlook calendar for actual availability
+* sometimes dedicated showing software
+* sometimes separate transaction management software
+
+### What LeadHandler should do
+
+LeadHandler should sit in front of that stack as the intelligence and execution layer.
+
+Lead sources → LeadHandler → CRM / calendar / agent
+
+LeadHandler should:
+
+* ingest leads
+* contact instantly
+* qualify
+* structure data
+* route
+* secure next step
+* push usable output into existing systems
+
+It should not try to replace everything at launch.
+
+---
+
+## 12. What “committed lead” means inside LeadHandler
+
+A committed lead should not be a vague emotional idea.
+It should be a clear system state.
+
+### Recommended definition
+
+A committed lead is a lead that:
+
+1. answered core qualification questions
+2. is specific enough to act on
+3. agreed to a concrete next step
+
+Examples of commitment:
+
+* agreed to a consult time
+* agreed to a callback window
+* agreed to a listing conversation
+* agreed to a showing request
+* accepted handoff to the assigned agent with clear expectation
+
+The lead should feel:
+
+* understood
+* prioritized
+* already in motion
+
+The broker should feel:
+
+* this is no longer a vague lead, it is an actionable opportunity
+
+---
+
+## 13. Desired broker and agent experience
+
+### Broker experience goal
+
+The broker should spend close to zero time managing lead conversations.
+
+Ideal broker experience:
+
+* lead comes in
+* LeadHandler works it
+* broker sees only what matters
+* qualified and committed leads are surfaced clearly
+* exceptions are easy to spot
+
+### Agent experience goal
+
+The agent should receive:
+
+* lead name and phone
+* transcript
+* bullet summary
+* buyer/seller type
+* budget / timeline / area
+* score
+* commitment status
+* next action
+* booked time or preferred time if relevant
+
+The agent should not need to decode chaos.
+They should instantly know what happened and what to do next.
+
+---
+
+## 14. Status model / state machine
+
+LeadHandler needs a state machine, not vague AI behavior.
+
+Recommended lead statuses:
+
+* new
+* calling
+* text_fallback
+* qualifying
+* qualified
+* appointment_ready
+* committed
+* booked
+* routed
+* nurture
+* stopped
+* closed
+
+Recommended final outcome buckets for contact attempts:
+
+* no_answer
+* partial_conversation
+* qualified_not_committed
+* committed_not_booked
+* qualified_and_booked
+* not_qualified_yet
+* bad_lead
+* opt_out
+
+Hard stop conditions should include:
+
+* booked
+* handed off to human
+* opt out
+* attempt limit reached
+* manual takeover
+
+---
+
+## 15. Systems and subsystems before launch
+
+LeadHandler is a collection of systems, not one feature.
+
+### 1. Marketing and sales system
+
+* homepage message
+* pricing page
+* demo / CTA flow
+* guarantee
+* proof / case studies
+* own sales CRM
+
+### 2. Customer onboarding system
+
+* brokerage profile setup
+* team / agent setup
+* routing rules
+* lead source connection
+* CRM connection
+* calendar connection
+* voice / messaging onboarding
+* compliance info collection
+
+### 3. Lead ingestion system
+
+* website/webhook intake
+* CRM import intake
+* portal import intake
+* deduplication
+* source tagging
+* consent capture / flags
+
+### 4. Contact orchestration system
+
+* first-contact trigger
+* call-first logic
+* text fallback
+* retry rules
+* stop rules
+* state transitions
+
+### 5. AI voice system
+
+* outbound call trigger
+* prompt / voice behavior
+* question flow
+* voicemail behavior
+* call classification
+* transcription
+
+### 6. AI text system
+
+* outbound and inbound messaging
+* fallback texts
+* prompt behavior
+* delivery handling
+* opt-out logic
+
+### 7. Qualification system
+
+* intent detection
+* timeline extraction
+* budget extraction
+* area extraction
+* readiness score
+* summary generation
+
+### 8. Post-qualification commitment system
+
+* summary step
+* next-step offer
+* commitment capture
+* confirmation
+* mode switch after commitment
+
+### 9. Booking / appointment system
+
+* availability lookup
+* slot offering
+* soft commitment support
+* hard booking later
+* reschedule / cancel logic
+* reminder logic
+
+### 10. Routing system
+
+* round robin
+* weighted routing
+* geography routing
+* price range routing
+* source routing
+* fallback routing
+* manual override
+
+### 11. CRM sync system
+
+* create/update lead
+* push notes / summaries
+* assignment sync
+* appointment sync
+* status mapping
+
+### 12. Calendar / availability system
+
+* Google / Outlook connect
+* free/busy lookup
+* working hours
+* create/update events
+
+### 13. Broker dashboard system
+
+* new leads
+* qualified leads
+* committed / booked leads
+* needs attention queue
+* transcript viewer
+* key metrics
+
+### 14. Agent handoff system
+
+* notifications
+* summary payload
+* transcript access
+* next action
+* takeover option later
+
+### 15. Notification system
+
+* broker alerts
+* agent alerts
+* hot lead alerts
+* booking alerts
+* failure alerts
+
+### 16. Compliance / consent system
+
+* opt-in tracking
+* message / call logs
+* STOP logic
+* brokerage compliance profile
+* campaign / verification status
+
+### 17. Telephony / provider system
+
+* provider connection
+* number provisioning
+* brokerage number assignment
+* webhooks
+* retries / failures
+
+### 18. Billing / plan system
+
+* plans
+* subscriptions
+* guarantees
+* feature gating
+
+### 19. Analytics / ROI system
+
+* response time
+* qualification rate
+* committed rate
+* appointment-set rate
+* source performance
+
+### 20. Admin / internal ops system
+
+* brokerage management
+* debugging
+* manual override
+* resubmits
+* support tools
+
+### 21. Reliability / observability system
+
+* logging
+* error tracking
+* webhook logs
+* retries
+* dead-letter handling
+
+### 22. Security / auth system
+
+* roles
+* permissions
+* data isolation per brokerage
+* webhook verification
+* secret handling
+
+### 23. Mobile / app layer
+
+* responsive web first
+* native app later
+
+---
+
+## 16. Launch-critical systems
+
+These are the systems that must work before launch:
+
+* lead ingestion
+* contact orchestration
+* AI voice
+* AI text fallback
+* qualification
+* post-qualification commitment
+* routing
+* notifications
+* CRM sync
+* broker dashboard
+* compliance basics
+* reliability / logs
+
+These are important but can be lighter or partially manual at launch:
+
+* booking automation
+* calendar integration
+* deeper analytics
+* mobile app
+* advanced agent-side tools
+
+These should not block launch:
+
+* full native app
+* full showing management
+* broad “AI OS” positioning
+* deep data marketplace messaging
+* replacing the whole CRM or MLS
+
+---
+
+## 17. Website and offer direction
+
+### Main problem with current website direction
+
+The current product/site direction feels more like:
+
+* AI texting tool
+* lower-friction SaaS
+* fast self-serve onboarding
+* free trial style offer
+
+That does not match the premium direction.
+
+### New website direction
+
+The website should sell:
+
+* premium lead conversion system
+* outcome-focused value
+* instant lead handling
+* qualification + next-step conversion
+* low broker effort
+* white-glove or guided launch
+
+### Homepage message direction
+
+Possible main message:
+
+**Turn expensive online leads into qualified, committed opportunities.**
+
+Supporting message:
+LeadHandler instantly contacts internet leads, qualifies them by voice and text, and moves serious opportunities to the right next step with almost no broker effort.
+
+### CTA direction
+
+Avoid cheap self-serve framing.
+Better:
+
+* Book a demo
+* Apply for a launch partner spot
+* See a live qualification
+
+### High-level homepage structure
+
+1. Hero
+2. Problem: wasted lead spend / slow follow-up
+3. How it works in 3 steps
+4. What happens after qualification
+5. Broker value / low workload
+6. Proof / dashboard / transcripts
+7. Launch flow
+8. Pricing / CTA
+
+---
+
+## 18. Launch product boundaries
+
+### What launch product is
+
+LeadHandler is a system that:
+
+* responds instantly
+* qualifies leads
+* routes them intelligently
+* secures a committed next step
+* gives agents a ready-to-act handoff
+
+### What launch product is not
+
+* full real estate operating system
+* full appointment ecosystem
+* MLS replacement
+* deep property search engine
+* full showing software
+* giant consumer app
+
+Keep the launch product narrow and excellent.
+
+---
+
+## 19. Product build priority order
+
+### Phase 0 — lock offer and product promise
+
+* exact ICP
+* exact headline promise
+* exact pricing presentation
+* exact launch CTA
+* exact guarantee language
+
+### Phase 1 — launch-critical workflow
+
+* lead ingestion
+* call-first AI contact
+* text fallback
+* qualification state machine
+* summary generation
+* post-qualification commitment step
+* agent handoff payload
+* broker dashboard basics
+* logs and reliability
+
+### Phase 2 — structured execution
+
+* soft commitment / callback windows
+* onboarding toggle for commitment step
+* better routing controls
+* CRM sync improvements
+* reminder templates
+* exception handling
+
+### Phase 3 — smarter booking and integrations
+
+* calendar connection
+* free/busy lookup
+* hard consult booking
+* seller/listing consult booking
+* reschedule / cancel
+
+### Phase 4 — deeper polish
+
+* stronger analytics
+* accountability features
+* agent-side workflow improvements
+* mobile layer later
+
+---
+
+## 20. Accountability and human-performance protection
+
+LeadHandler exists partly because lazy or inconsistent humans ruin lead performance.
+
+That means the product should not only qualify and route.
+It should also protect value after routing.
+
+Longer-term accountability features to add later:
+
+* response deadlines
+* missed handoff alerts
+* reassignment rules
+* broker visibility into agent follow-through
+* time-to-action metrics by agent
+
+Simple internal principle:
+
+* qualification finds value
+* execution captures value
+* accountability protects value
+
+---
+
+## 21. MVP version of the Post-Qualification Commitment System
+
+### Must-have features
+
+* summary step
+* next-step consult / callback offer
+* soft commitment logic
+* confirmation message templates
+* dashboard / handoff payload
+* mode switch after commitment
+* onboarding toggle to enable or disable the commitment step
+* basic tracking: committed yes/no and timing
+
+### Nice-to-have later
+
+* real calendar booking
+* multiple next-step types
+* agent takeover during AI conversation
+* lead-side reschedule / cancel
+* richer performance tracking
+
+### Important MVP principle
+
+Start with the soft version.
+It is safer and simpler and still solves the emotional and operational gap.
+
+---
+
+## 22. Example conversation flow
+
+### Example ideal flow
+
+1. Lead enters from CRM or webhook
+2. LeadHandler places AI call
+3. AI qualifies lead
+4. AI summarizes what it learned
+5. AI offers consult / callback commitment
+6. Lead picks a time or window
+7. LeadHandler confirms
+8. Agent receives:
+
+   * transcript
+   * bullet summary
+   * score
+   * commitment status
+   * next action
+
+### Example script shape
+
+“Got it — you’re looking in Katy, around $450k–$550k, and hoping to move in the next 45 days. The best next step is a quick consult with the agent who handles that area. I can set that up now. Would tomorrow at 11 or 2 work better?”
+
+If booked or committed:
+“Perfect — you’re all set. Mike will reach out tomorrow between 2 and 4. I’ve made that your priority callback window.”
+
+Then switch to confirmation mode.
+
+---
+
+## 23. Open questions / things still to decide
+
+These are the main unresolved decisions:
+
+* exact launch pricing ladder after beta
+* whether voice is the primary first-contact method for all leads or configurable by brokerage
+* how much of booking is soft vs hard at launch
+* how to present the guarantee publicly
+* exact CRM-first integrations to prioritize
+* exact routing logic for multi-agent / team scenarios
+* when to add accountability / reassignment features
+* how strong the agent-side product needs to be at launch versus simple notifications and summaries
+
+---
+
+## 24. Implementation principles for Replit
+
+When building in Replit, keep these principles front and center:
+
+1. Do not build broad before building deep.
+2. Every feature must support the core promise.
+3. Use state machines, not vague AI behavior.
+4. Keep human workload as close to zero as possible.
+5. Design for exceptions and edge cases from the start.
+6. Voice/text are channels; conversion is the product.
+7. Stop the AI when the job is done.
+8. Make the dashboard show only what matters.
+9. Avoid pretending to have data the product does not actually have.
+10. The launch product should make brokers feel: “my leads are finally being handled.”
+
+---
+
+## 25. Final one-sentence summary
+
+**LeadHandler is a premium lead conversion system for brokerages that instantly contacts online leads, qualifies them, secures the next step, and hands agents ready-to-convert opportunities with almost no broker effort.**

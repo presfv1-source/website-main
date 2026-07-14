@@ -1,0 +1,86 @@
+Goal
+Fix and harden the live LeadHandler Replit app against the Twilio inbound routing failure we just saw: texting the designated LeadHandler number sometimes does not respond, and calling it can greet as the wrong business/person. This is launch-blocking because one bad inbound route can hurt a brokerage.
+
+Issue
+Inbound SMS/voice routing currently depends too much on Twilio To number matching brokerages.twilioFromNumber. Normal inbound SMS does not reliably use MessagingServiceSid fallback. Voice can pick the wrong brokerage if numbers are duplicated/stale. Send failures can also look successful in timeline/outcome logging.
+
+Required changes
+1. Add a shared resolver at src/lib/twilio-inbound-routing.ts.
+- Export resolveBrokerageForTwilioInbound, chooseInboundBrokerageRoute, and summarizeTwilioRouteFailure.
+- Inputs should include to, from, messagingServiceSid, allowLeadPhoneFallback, and requireConfiguredNumber.
+- Normalize phone numbers consistently with existing helpers.
+- Match active brokerage by twilioFromNumber and/or twilioMessagingServiceSid.
+- Fail closed with clear reasons for duplicate Twilio numbers, duplicate Messaging Service SIDs, conflicting number-vs-service matches, missing configured sender, and ambiguous lead-phone tenant matches.
+- SMS may use MessagingServiceSid fallback and single-tenant lead-phone fallback when explicitly allowed.
+- Voice must use strict number-only resolution so it never greets from the wrong brokerage.
+
+2. Patch normal inbound SMS flow.
+- In src/lib/pipeline/index.ts, include MessagingServiceSid in InboundSmsPayload and route inbound SMS through the shared resolver.
+- Preserve all existing working lead conversation logic.
+- Inactive subscription should include past_due as inactive.
+- On send failure, do not record it as a clean sent AI message. Store deliveryStatus/deliveryError and metadata like system.send_attempt_failed. Return/log an outcome like send_failed:<reason>.
+- Avoid broad renames that collide with existing routing objects.
+
+3. Patch Twilio SMS webhook.
+- In src/app/api/webhooks/twilio/sms/route.ts, remove local brokerage resolver logic and use resolveBrokerageForTwilioInbound for STOP/START and normal inbound routing scope.
+- Preserve Twilio signature/security behavior.
+- STOP/START must remain tenant-scoped and must respect opt-outs.
+
+4. Patch Twilio voice routes.
+Update these files to use the shared resolver in strict mode and fail closed if the number is missing, duplicated, or not configured:
+- src/app/api/webhooks/twilio/voice/route.ts
+- src/app/api/webhooks/twilio/voice/gather/route.ts
+- src/app/api/webhooks/twilio/voice/qualify/route.ts
+- src/app/api/webhooks/twilio/voice/commit/route.ts
+Voice must never fall back to a random brokerage or lead-phone match.
+
+5. Patch Twilio config and send hardening.
+- src/lib/env.mjs: support TWILIO_MESSAGING_SERVICE_SID.
+- src/lib/config.ts: hasTwilio should be true when credentials exist and either TWILIO_FROM_NUMBER or TWILIO_MESSAGING_SERVICE_SID exists.
+- src/lib/twilio.ts: update missing-config warning accordingly.
+- src/lib/sms-queue.ts: make send retry result explicit enough to carry reason/status.
+- src/lib/db/queries.ts: insertMessage should accept deliveryStatus and deliveryError without breaking callers.
+
+6. Patch owner diagnostics.
+- src/app/api/owner/twilio-debug/route.ts should include routingDiagnostics with:
+  duplicate twilioFromNumber groups, duplicate twilioMessagingServiceSid groups, missing sender rows, paused/inactive rows, env sender/config presence, recent webhook events, and recent Twilio Monitor error alerts if available.
+- Include brokerage subscriptionStatus, messagingPaused, and updatedAt in debug output.
+
+7. Tests
+Add src/__tests__/twilio-inbound-routing.test.ts covering:
+- exact To number match
+- MessagingServiceSid fallback
+- duplicate number fails closed
+- duplicate MessagingServiceSid fails closed
+- conflicting number vs service fails closed
+- lead-phone fallback only when unambiguous and allowed
+- voice/strict mode does not use lead-phone fallback
+
+Update existing tests that mock pipeline/Twilio resolution, especially:
+- src/__tests__/acceptance.test.ts
+- src/__tests__/lead-flow-scenarios.test.ts
+
+Acceptance criteria
+- A text to the configured LeadHandler number resolves to the correct brokerage or fails closed with a diagnostic reason. It must not silently do nothing.
+- A call to the configured LeadHandler number can only greet as the brokerage configured for that exact number. It must never greet as the wrong brokerage.
+- STOP and START remain scoped to the right brokerage.
+- Messaging-Service-only Twilio setups are treated as configured.
+- Failed outbound AI replies are visible as failures, not clean sent messages.
+- Owner Twilio debug clearly shows duplicate/stale number configuration problems.
+
+Verification checklist
+Run and report exact results for:
+- npm run typecheck
+- npm test -- --run src/__tests__/acceptance.test.ts src/__tests__/lead-flow-scenarios.test.ts src/__tests__/twilio-inbound-routing.test.ts
+- npm run build
+If build needs dummy public env vars, use safe dummy values only and say exactly what was required. Do not overwrite secrets.
+
+Do-not-break rules
+- Do not republish/deploy production until Preston explicitly says to.
+- Do not change real secrets, deployment domains, database URLs, Clerk, Stripe, or Twilio credentials.
+- Do not remove existing app features, auth, billing, CRM integrations, onboarding, or dashboard behavior.
+- Preserve working logic and only harden the routing/compliance failure path.
+- Keep broker-facing copy in plain product language, not provider jargon.
+
+Report back
+When done, report: files changed, root cause fixed, tests/build results, any unresolved risks, and the exact manual live smoke test Preston should run next with his LeadHandler number.

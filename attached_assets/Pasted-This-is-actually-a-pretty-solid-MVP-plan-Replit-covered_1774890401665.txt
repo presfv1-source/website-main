@@ -1,0 +1,182 @@
+This is actually a pretty solid MVP plan.
+
+Replit covered most of the important backend pieces. What is still missing is not the big idea — it is the logic around promises, timing, and edge cases.
+
+Main things still missing:
+
+who chooses the offered time slots
+
+Right now it says the AI offers a 15-minute consult/callback window, but it does not define where those times come from.
+
+For MVP, you need one of these:
+
+fixed brokerage callback windows
+fixed business-hour slots
+agent-specific manual availability
+
+Without that, the AI could promise times that nobody can honor.
+
+when assignment happens
+
+The plan says “assigned agent” and “Agent X” in the SMS, but it needs to explicitly define:
+
+does routing happen before the commitment offer?
+or after the lead agrees?
+
+It should be before the confirmation message at minimum, because you cannot safely say “Agent X” unless the owner is already chosen.
+
+exact deadline logic
+
+It says create a tracked task with a deadline, but the rule needs to be concrete.
+
+Example:
+
+if lead agreed to a callback window, deadline = start of that window
+if “call ASAP,” deadline = now + 10 minutes
+if same-day consult, deadline = 15 minutes before scheduled time
+
+That logic needs to be written or engineers will all interpret it differently.
+
+task statuses are too thin
+
+You currently have:
+
+pending
+completed
+overdue
+
+You probably also need:
+
+canceled
+rescheduled
+failed / no-show
+
+Otherwise the dashboard will get messy fast.
+
+lead status vs task status
+
+The lead being “Committed” is good, but you also need lead-side states after that.
+
+At minimum:
+
+committed
+awaiting_agent_contact
+reschedule_requested
+canceled
+completed
+no_show
+
+Because one lead can stay “committed” while the task changes underneath, which gets confusing.
+
+fallback if the lead does not accept a slot
+
+This is a big missing piece.
+
+What happens if the lead says:
+
+“not sure”
+“later this week”
+“just have them text me”
+“can they call after work”
+
+You need fallback logic so the system still captures a real next step instead of dying at the offer.
+
+confirmation-mode behavior needs clearer rules
+
+This part is directionally right, but “general replies reassure the lead” is too vague.
+
+You should define:
+
+if they ask a logistics question, answer briefly
+if they ask a new buying/selling question, do not restart qualification
+if they change availability, move into reschedule flow
+if they try to continue the sales convo, politely hold the line and keep the commitment intact
+
+Otherwise confirmation-only mode can drift back into open-ended AI conversation.
+
+what counts as agent completion
+
+This is very important.
+
+What marks the task done?
+
+manual dashboard click?
+agent sent first SMS?
+agent made call?
+broker marked it complete?
+
+For MVP, simplest is probably manual mark complete, but that should be explicitly stated.
+
+escalation path after overdue
+
+It says escalate to broker owner, which is good, but then what?
+
+Need to define:
+
+does the task remain with the same agent?
+does owner manually reassign?
+does system auto-reassign later?
+does the lead get messaged if the callback was missed?
+
+Even if reassignment is future scope, you should define the post-escalation behavior.
+
+transcript/handoff format
+
+It says “clean handoff summary,” but that should be standardized.
+
+Agent handoff should probably always include:
+
+lead name and phone
+buyer/seller intent
+budget
+area
+timeline
+motivation/notes
+committed time/window
+transcript link
+deadline
+any objections or constraints
+
+That way every notification and dashboard card looks the same.
+
+broker-configurable settings
+
+Even if this is hidden for MVP, the system will eventually need settings for:
+
+business hours
+default slot lengths
+callback wording
+escalation delay
+overflow owner
+whether exact agent name is shown to lead
+
+Not required to launch, but worth designing for now.
+
+no-response after commitment offer
+
+This is not covered.
+
+If AI offers times and the lead stops replying, what happens?
+You need a small recovery flow like:
+
+one follow-up prompt
+then mark as qualified but commitment_pending
+then let agent or nurture handle it later
+
+That is a real-world case you will hit a lot.
+
+Best way to tighten Replit’s plan
+
+I would add these 6 decisions directly into the spec:
+
+availability source for offered times
+routing happens before agent is named to the lead
+exact deadline calculation rules
+expanded task/status state definitions
+fallback flow for non-committal replies
+exact definition of “task completed”
+
+So overall:
+
+Replit’s plan is good structurally.
+What it is missing is operational precision.

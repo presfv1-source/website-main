@@ -1,0 +1,336 @@
+LeadHandler.ai vision implementation audit + roadmap request
+
+I need you to inspect the actual codebase and tell me what is already built, what is partially built, what is missing, what is misaligned with the real product vision, and what the next steps are to complete that vision.
+
+Do not answer abstractly.
+Do not just restate the vision.
+Use the actual code, routes, DB schema, prompts, UI, and logic in this repo.
+Be brutally honest and specific.
+
+I want this analyzed through the lens of the real LeadHandler vision:
+
+1. core product vision
+
+LeadHandler is not just an AI texting tool and not just a normal CRM.
+
+LeadHandler should function like an AI ISA operating system for brokerages.
+
+The real goal is:
+- replace as much ISA workload as possible
+- minimize human workload, not just clicks
+- let AI understand each lead deeply
+- let AI decide what is missing
+- let AI decide what should happen next
+- let AI secure or coordinate the next step
+- only involve humans when human judgment, relationship, or closing skill is actually needed
+- keep AI involved after handoff so leads do not silently die
+
+The product should feel like:
+“AI owns the lead until a human is needed, then AI supports the human until follow-through happens.”
+
+That is the standard I want you to audit the codebase against.
+
+2. product principle that should drive implementation
+
+For every lead, the AI should not just send messages.
+
+The AI should understand:
+- what is already known
+- what is still unknown
+- what is required before the next step
+- what the best next step is
+- whether AI should keep working the lead or hand it off
+- who should receive the handoff
+- what the human should do next
+- what promises have already been made to the lead
+- what risks exist right now that could cause the lead to be lost
+
+Example:
+If financing is missing, the system should not just display “financing missing.”
+It should reason:
+- is financing required before assignment?
+- should AI ask financing before handoff?
+- should AI assign now and create a task/note to confirm financing?
+- should AI book a callback and include “financing needs to be confirmed” in the handoff packet?
+
+That level of understanding is core to the vision.
+
+3. what LeadHandler should do across the full workflow
+
+A. lead entry
+A lead comes in from portal, website, CRM, form, phone call, webhook, etc.
+
+System should:
+- identify source
+- identify consent state
+- identify known data already provided
+- detect duplicates / existing lead ownership / stale reopen scenarios
+- determine best initial channel
+- create/update lead state
+
+B. first contact
+AI should contact immediately using the right source-aware playbook and sound like a competent human coordinator.
+
+System should:
+- choose voice/text/fallback path correctly
+- not re-ask known fields
+- adapt messaging to source and stage
+- detect responsiveness, urgency, confusion, or hostility
+
+C. qualification
+AI should naturally gather and maintain structured knowledge such as:
+- buyer/seller intent
+- budget / price expectation
+- area / property interest
+- timeline
+- financing / readiness
+- whether they already have an agent
+- motivation / urgency
+- special questions requiring human follow-up
+
+D. qualification assessment
+After each message or event, AI/system should assess:
+- what is known
+- what is missing
+- whether the lead is qualified enough for next step
+- whether more info is needed before routing
+- whether the lead is ready for commitment
+- whether this should become a nurture / stale / low-intent case
+- whether there is a blocker that should be surfaced
+
+E. next-best-action decision
+The system should choose or recommend the best next step, such as:
+- continue qualifying
+- ask one missing blocker question
+- re-engage
+- secure callback commitment
+- assign to best-fit agent
+- escalate to broker review
+- mark nurture / low priority / dead
+- remind agent
+- have AI continue until a better handoff moment
+
+F. commitment + handoff
+LeadHandler should never end with vague “I’ll pass this along.”
+It should create a real next step when possible.
+
+System should:
+- confirm what was learned
+- make the lead feel understood
+- secure a callback / consult / response expectation when possible
+- create a handoff packet
+- make clear what the assigned human must do next
+- track what was promised and whether it happened
+
+G. human execution
+When broker/agent enters, they should not need to dig through everything.
+
+The system should present:
+- what happened
+- what matters
+- what is missing
+- what was promised
+- what the recommended next action is
+- suggested opener / response / task
+- reminders / follow-up state
+
+H. continuity after handoff
+AI should continue to watch the lead after assignment.
+
+System should detect:
+- agent did not respond in time
+- promised callback window missed
+- lead replied and no one answered
+- reminder needed
+- AI can re-engage
+- broker should be alerted
+- task should be escalated
+
+4. role logic that should shape the product
+
+This product should not show the same priority/actions for all roles.
+
+Owner / broker role should primarily:
+- review what happened
+- approve or trigger AI next step
+- assign / reassign
+- oversee risk / drop-off
+- intervene only when needed
+- manage team workload and routing
+
+Owner / broker should generally NOT have manual call/text as the main primary behavior.
+Those can exist as secondary/manual takeover actions.
+
+Agent role should primarily:
+- see clean handoff summary
+- contact the lead
+- continue the relationship
+- confirm consult / next step
+- update outcome
+- optionally hand back to AI when appropriate
+
+Please audit whether the current UI and action hierarchy actually reflect this role logic.
+
+5. implementation framework I want audited against
+
+I want you to inspect the codebase and judge how close we are to these five core systems:
+
+System 1: lead state engine
+A real internal state model for each lead, not just shallow statuses.
+Should track:
+- known facts
+- missing facts
+- inferred facts
+- qualification completeness
+- intent strength
+- conversation state
+- handoff state
+- promise state
+- risk state
+- blockers
+
+System 2: next-best-action engine
+For every lead, the system should decide or recommend:
+- what should happen next
+- whether AI should do it automatically
+- whether human approval is needed
+- what exact action should be taken
+- why
+
+System 3: handoff intelligence
+When a lead is handed to a human, the system should create:
+- clean summary
+- missing info list
+- promised next step
+- urgency
+- questions needing answer
+- suggested opener
+- recommended task / deadline
+
+System 4: continuity engine
+After handoff or assignment, the system should continue monitoring:
+- human follow-through
+- callback promises
+- stale conditions
+- missed replies
+- re-engage opportunities
+- escalation events
+
+System 5: role-based action system
+Broker/owner and agent should not have the same primary actions.
+UI, recommendations, and automation pathways should reflect actual workload and role purpose.
+
+6. what I need you to inspect in the codebase
+
+Please inspect actual implementation in as many relevant places as needed, including but not limited to:
+- lead ingestion pipeline
+- lead state/status logic
+- qualification logic
+- LLM prompt architecture
+- message generation logic
+- routing logic
+- agent assignment logic
+- post-qualification / commitment logic
+- follow-up / re-engagement logic
+- escalation logic
+- task logic
+- dashboard + lead detail UI
+- role/permission logic
+- cron jobs
+- notifications
+- DB schema / tables / enums / metadata fields
+- voice pipeline
+- CRM/webhook ingestion
+- anything that determines what AI knows, decides, or does
+
+7. exact output format I want from you
+
+Give me the answer in these sections:
+
+Section A — what is already built and aligned
+List the parts of the current codebase that already support this vision.
+Be specific and reference the actual files, routes, tables, and logic.
+
+Section B — what exists but is only partial / weak / shallow
+List features that exist but are not deep enough to support the real vision.
+Example: “status exists but not a real lead state engine.”
+
+Section C — what is missing entirely
+List the major missing systems, flows, state handling, or UI layers that would need to exist to complete this vision.
+
+Section D — what is actively misaligned with the vision
+List things that currently push the product in the wrong direction.
+Examples:
+- UI treating broker like an agent
+- too much manual work
+- AI not reasoning about blockers
+- summary without actionable next step
+- no continuity after handoff
+- shallow statuses
+- missing promise tracking
+
+Section E — exact architecture needed
+Propose the actual architecture changes needed to move toward the vision.
+This should include:
+- DB/data model additions or changes
+- enums/state models
+- services/engines that should exist
+- prompt/context changes
+- UI changes
+- cron/background logic changes
+- notification changes
+- role-aware action logic
+
+Section F — highest leverage next steps
+Give me the top 10 highest leverage implementation steps in priority order.
+These should be the most important steps to get closer to the true product.
+
+Section G — exact files/components/routes likely needing work
+Point me to the actual likely files, folders, routes, services, schemas, and components that need changes.
+Do not guess blindly — inspect first.
+
+Section H — recommended phased build plan
+Break the work into practical phases, such as:
+Phase 1 = must-have foundation
+Phase 2 = handoff intelligence
+Phase 3 = continuity + monitoring
+Phase 4 = role-based mobile/web experience
+Phase 5 = refinement / polish / analytics
+
+For each phase, explain:
+- why it matters
+- what user outcome it unlocks
+- what exact implementation pieces belong in it
+
+8. additional specific questions I want answered
+
+Please answer these directly based on the current code:
+
+1. Do we already have the beginnings of a real lead state engine, or are we mostly using shallow statuses?
+2. Does the current AI/system truly reason about what is missing before next step, or is it mostly just collecting fields?
+3. Do we currently have a real next-best-action system, or only fragments of one?
+4. How close are we to a true handoff packet / handoff intelligence layer?
+5. Does the current UI present the lead like an AI-operated workflow, or like a generic CRM record?
+6. Is the current broker/owner experience too manual?
+7. What is missing for AI to keep owning the lead after assignment/handoff?
+8. What would have to be built for “Use AI next step” to be a real trustworthy action in the product?
+9. What are the biggest architectural risks or weak spots right now that would stop us from reaching this vision cleanly?
+10. What is the shortest realistic path from current codebase to a real v1 of this vision?
+
+9. important instruction on honesty
+
+Do not tell me what the product should ideally be without comparing it to the actual code.
+Do not flatter the vision without doing the audit.
+Do not pretend something exists if it is only mentioned in docs or copy.
+Separate clearly:
+- built
+- partial
+- missing
+- misaligned
+
+10. final goal
+
+I want a real implementation audit and roadmap for turning LeadHandler into:
+“an AI ISA operating system that understands each lead, drives the next best action, minimizes human workload, and supports humans only when needed.”
+
+Please inspect the codebase and answer accordingly.

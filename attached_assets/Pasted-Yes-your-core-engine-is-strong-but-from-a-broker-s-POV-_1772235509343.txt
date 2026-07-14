@@ -1,0 +1,167 @@
+Yes — your core engine is strong, but from a broker’s POV there are still a few “not fully production-ready” areas. None are fatal, but these are the ones that will matter once real brokerages hit the app.
+
+Here’s the honest punch list, highest ROI first.
+
+1) onboarding confidence gap (very important)
+
+You said you redid onboarding — good — but make sure it answers the broker’s silent fears:
+
+A broker finishing onboarding should clearly know:
+
+which number leads will text
+
+when the system goes live
+
+what happens on the first lead
+
+who gets notified
+
+how to assign (Essentials)
+
+how routing works (Pro)
+
+Common miss: onboarding ends but broker isn’t 100% sure it’s “armed.”
+
+Quick win:
+
+Add a final screen that says:
+
+“You’re live. Text this number to test → (their Twilio number)”
+
+This dramatically increases activation.
+
+2) empty-state UX across the app (huge polish lever)
+
+Right now your demo data hides this, but real users will hit empty states.
+
+Audit these pages with ZERO data:
+
+leads table
+
+inbox
+
+agents page
+
+analytics
+
+routing
+
+sequences
+
+Each must have:
+
+one clear sentence
+
+one primary CTA
+
+no dead blank tables
+
+Example:
+
+Instead of empty inbox:
+
+“No conversations yet. When a lead texts your number, it will appear here.”
+
+This is a big “feels finished” signal.
+
+3) agent experience after assignment (quiet but important)
+
+From your system overview, agents get notified — good.
+
+But verify the full agent flow feels smooth:
+
+Agent receives SMS → clicks into app → sees context → can reply instantly.
+
+Watch for friction:
+
+does the inbox open directly to the lead?
+
+is the message box immediately visible?
+
+is there double scrolling (you mentioned this earlier)?
+
+is the agent confused who the lead is?
+
+This is where a lot of SaaS tools secretly feel clunky.
+
+4) plan boundaries in the UI (protect your upsell)
+
+Your backend gating is good. Now verify the UI communicates it cleanly.
+
+Check these pages:
+
+routing page
+
+agents page
+
+analytics
+
+settings
+
+Make sure Essentials users see:
+
+what’s locked
+
+why it’s locked
+
+what Pro unlocks
+
+But NOT in an annoying spammy way.
+
+You want:
+
+“Upgrade to Pro to enable automatic routing”
+
+not
+
+“PRO FEATURE!!!” everywhere.
+
+5) mobile polish (you already spotted this)
+
+This is still a real risk.
+
+Brokers and agents WILL check on phones.
+
+Highest-impact mobile checks:
+
+inbox send box always visible
+
+no horizontal scroll anywhere
+
+tables stack cleanly
+
+onboarding works fully on mobile
+
+pricing cards don’t overflow
+
+If mobile feels janky, trust drops fast.
+
+6) trust signals on the marketing site
+
+Your product is strong, but early SaaS dies on trust.
+
+You still need (over time):
+
+real brokerage logos
+
+real testimonials (replace placeholders later)
+
+basic security/privacy reassurance
+
+maybe “Built for real estate teams” section
+
+Not urgent today — but important before heavy outreach.
+
+7) first-run broker checklist (high leverage, low effort)
+
+Inside the dashboard, consider a small checklist:
+
+Add your first agent
+
+Text your number to test
+
+Review your first lead
+
+Configure routing
+
+This dramatically reduces confusion for non-technical brokers.

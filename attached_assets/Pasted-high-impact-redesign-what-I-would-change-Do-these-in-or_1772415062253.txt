@@ -1,0 +1,174 @@
+high-impact redesign (what I would change)
+
+Do these in order — biggest visual upgrade per effort.
+
+fix #1 — strengthen the header hierarchy
+current problem
+
+Name and actions are competing.
+
+better layout
+
+Row 1 (big, clean):
+
+Lindsey Morris
++136…
+
+Row 2 (lighter utility row):
+
+[Needs Attention] [Assign agent]
+
+Row 3 (primary actions separated):
+
+[ Qualify ] [ Flag ] [ Close ]
+
+why this works
+
+clear reading flow
+
+name becomes the anchor
+
+actions feel intentional
+
+less visual noise
+
+fix #2 — upgrade the readiness card (biggest visual win)
+
+Right now: decent
+Goal: “this feels expensive”
+
+change these:
+
+A. make the score BIGGER
+
+Instead of small right-aligned 61:
+
+Make it:
+
+32–40px font
+
+bold
+
+right-aligned
+
+strong color
+
+This number is your hero metric.
+
+B. color the progress bar by state
+
+Right now it’s neutral.
+
+Do:
+
+red (0–40)
+
+amber (40–70)
+
+green (70+)
+
+This gives instant scan value for brokers.
+
+C. rename “Unknown”
+
+“Unknown” feels weird and robotic.
+
+Better labels:
+
+Buyer intent unclear
+
+Intent not confirmed
+
+Needs intent
+
+Small wording change → big trust gain.
+
+fix #3 — upgrade the reason box (important)
+
+Current:
+
+Needs Attention
+other
+
+This is too vague.
+
+change to structured reason chips
+
+Example:
+
+⚠ Needs attention
+• Intent missing
+• Area not confirmed
+
+Brokers LOVE specific reasons.
+
+fix #4 — elevate the AI summary (hidden gold)
+
+This line is valuable:
+
+Asking about showing availability this weekend…
+
+But visually it’s weak.
+
+upgrade it to a callout card
+
+Give it:
+
+light background
+
+small icon
+
+bold label
+
+Example:
+
+AI Insight
+Lead asking about showing availability this weekend. Likely high intent.
+
+This becomes a trust builder.
+
+fix #5 — tighten spacing rhythm
+
+Your spacing is close but not quite premium.
+
+Quick wins:
+
+Increase vertical spacing between:
+
+header → tabs
+
+tabs → cards
+
+cards → next section
+
+Aim for consistent 16–24px rhythm.
+
+Right now some areas feel cramped.
+
+fix #6 — subtle but powerful: sticky action bar
+
+Advanced but high impact later:
+
+Make top action row sticky:
+
+[ Qualify ] [ Flag ] [ Close ]
+
+So when scrolling conversation, actions stay visible.
+
+Broker UX win.
+
+if you want the fast visual glow-up (minimum changes)
+
+Tell Replit to implement these 5 things first:
+
+enlarge readiness score number
+
+color progress bar by readiness band
+
+replace “Unknown” with intent-specific label
+
+replace “other” with reason chips
+
+increase vertical spacing by ~20%
+
+That alone will make it feel noticeably more premium.

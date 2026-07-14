@@ -1,0 +1,70 @@
+You are working on LeadHandler.ai, a premium AI lead conversion system for real estate brokerages.
+
+Important product rules:
+- Broker-facing UI must feel premium, clean, and non-technical.
+- Preserve working auth, billing, routing, messaging, and lead intake logic.
+
+============================================================
+GOAL
+============================================================
+Fix `commitment-timeout` so `reschedule_requested` leads are not invisible to escalation logic, AND prevent double-escalation / double-SMS once `commitment-pursuit` cron (Prompt A) exists.
+
+============================================================
+CURRENT ISSUE
+============================================================
+`src/app/api/cron/commitment-timeout/route.ts`:
+- Lines 44–47: `eq(leads.conversationState, "awaiting_commitment")` only.
+- Lines 53–55: uses `metadata.proposedSlotsAt` vs `policy.commitmentAttemptWindowMins` (default 120).
+- On timeout: sets `needs_action`, `handed_off`, sends fallback SMS (~105–127), runs downstream.
+
+Preston +14092043334: after RESCHEDULE, state is `reschedule_requested` → this cron never runs → 5d silence.
+
+============================================================
+REQUIRED CHANGES
+============================================================
+
+1) Include both states in the query (lines 44–47):
+   - `conversationState IN ('awaiting_commitment', 'reschedule_requested')`
+   - Conditional update `where` clause (lines 74–77) must allow both states OR use `inArray`.
+
+2) Coordinate with commitment-pursuit (Prompt A):
+   - If `metadata.commitmentPursuitStep` is defined and < 5: **skip** commitment-timeout entirely for that lead (pursuit owns the window until 72h).
+   - If `commitmentPursuitStep >= 5` OR pursuit cron not deployed: allow timeout logic as **legacy fallback only**.
+   - Alternative (if pursuit not merged yet): raise effective window to 4320 minutes (72h) for leads with `proposedSlotsAt` set, so timeout aligns with Gap 2 final step — document which approach you took.
+
+3) Do NOT send commitment-timeout fallback SMS if pursuit sent a message in the last 2 hours (compare `commitmentPursuitLastSentAt`).
+
+4) When timeout does fire (fallback path):
+   - Clear `proposedSlots`, `proposedSlotsAt`, `commitmentPursuitStep` from metadata (same as today lines 57–60).
+   - Keep `recordLeadEvent` + `runPostQualificationDownstream` behavior.
+
+5) Add/update tests in `src/__tests__/commitment-flow.test.ts`:
+   - `reschedule_requested` + proposedSlotsAt 3h ago + pursuit step 1 already sent → timeout does NOT escalate.
+   - `reschedule_requested` + proposedSlotsAt 3h ago + no pursuit step → pursuit handles (if A deployed) OR timeout waits per policy.
+   - `awaiting_commitment` + proposedSlotsAt 121m ago + no pursuit → still escalates (legacy).
+
+============================================================
+ACCEPTANCE CRITERIA
+============================================================
+- No lead stays in `reschedule_requested` with stale slots solely because timeout excludes the state.
+- At most ONE final escalation path per lead (pursuit step 5 OR timeout fallback, not both with two SMS).
+- Existing `awaiting_commitment` timeout tests still pass or are updated intentionally.
+
+============================================================
+DO-NOT-BREAK RULES
+============================================================
+Do not rewrite unrelated systems.
+Do not break Clerk, Stripe, Twilio webhooks, lead intake, role gating.
+Do not modify `re-engage` route.
+
+============================================================
+TEST CHECKLIST
+============================================================
+- `npm run typecheck`
+- Manual cron GET on commitment-timeout with fixture lead in each state
+- Report coordination rule with pursuit cron
+
+============================================================
+EXPECTED REPORT BACK
+============================================================
+Exact diff summary for `commitment-timeout/route.ts` and test results.

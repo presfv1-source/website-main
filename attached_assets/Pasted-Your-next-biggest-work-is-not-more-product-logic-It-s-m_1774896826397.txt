@@ -1,0 +1,161 @@
+Your next biggest work is not “more product logic.”
+It’s:
+
+marketing/positioning redo
+role + permission cleanup
+full front-end / settings / app-shell cleanup
+
+That’s the right pre-launch focus now.
+
+What I noticed:
+
+your pricing/content layer is already moving toward the premium offer: $1,997 base, 5 seats included, $397/additional seat, voice + text + commitment
+but parts of the marketing site still sound like the older product: “qualifies inbound leads by text,” “14-day free trial,” lighter SaaS language, old flow framing
+the app role model is closer to owner / broker / agent now, but the code still has old broker_essential / broker_pro remnants and some mixed entitlement logic
+settings and nav feel like they were added over time instead of rebuilt around the current product
+
+So yes — the bottleneck is now packaging, access control, and UX coherence.
+
+The 3 real buckets left are:
+
+premium marketing rewrite
+
+This should be first.
+
+Right now your product is no longer:
+“AI SMS qualification”
+
+It’s more like:
+“AI lead response + qualification + next-step booking + agent handoff system for brokerages”
+
+That means the whole public site needs to be rewritten around:
+
+answers instantly by call or text
+qualifies the lead
+secures the next step
+hands the opportunity to the right agent
+gives the broker visibility and control
+
+Also, at your price point, I would seriously question whether “14-day free trial” should still be the main CTA.
+The site should probably feel more like:
+
+book a demo
+see it work
+talk to sales
+premium operational infrastructure
+
+not cheap self-serve SaaS.
+
+role / permissions hardening
+
+This is probably the highest-risk internal cleanup.
+
+From the code, the app already has decent structure, but it still looks transitional.
+You need one clean matrix for:
+
+owner
+
+billing
+agents
+routing
+settings
+all leads
+analytics
+onboarding config
+subscription control
+
+broker
+
+all leads
+inbox
+analytics
+routing maybe yes
+settings maybe partial
+no billing
+no platform admin
+maybe no destructive account controls
+
+agent
+
+only assigned leads
+own inbox views
+task completion
+maybe limited profile/preferences only
+no brokerage settings
+no routing
+no analytics beyond personal
+
+And then enforce that in:
+
+route access
+nav visibility
+buttons/actions
+API endpoints
+settings sections
+field-level visibility
+
+This is the kind of thing that feels “mostly done” until launch, then causes constant weirdness.
+
+full front-end / IA rebuild
+
+This is the third big one, and honestly it touches almost everything.
+
+The app needs to feel like one premium system, not a collection of pages.
+
+Main weak area from what you described, and from the structure I saw:
+
+settings feel fragmented
+tabs are uneven
+nav is functional but not fully aligned with the new product
+older concepts still linger
+some areas are role-aware, but not cleanly enough
+
+I would rebuild the app around a cleaner information architecture:
+
+Dashboard
+Leads
+Conversations
+Tasks / committed follow-ups
+Agents
+Routing
+Analytics
+Settings
+Billing
+
+And Settings itself should probably become:
+
+Brokerage
+Team
+AI behavior
+Routing + business hours
+Notifications
+Integrations
+Billing
+Personal profile
+
+Agents should only get profile + maybe notifications.
+Brokers get most operational settings.
+Owners get billing + full account controls.
+
+What I would not focus on right now:
+
+new CRM work
+extra integrations
+future enterprise features
+nice-to-have automation layers
+
+What I would focus on:
+making the thing you already built feel complete, premium, and trustworthy.
+
+My honest priority order would be:
+
+lock the final positioning
+rewrite the marketing site around the new promise
+define the exact role/permission matrix
+audit every page + API against that matrix
+rebuild settings and app navigation
+do a full app-wide UI polish pass
+only then fill any true launch-blocking holes
+
+So yes:
+you are at the stage where “system completion” means polish, clarity, control, and premium packaging more than new backend features.

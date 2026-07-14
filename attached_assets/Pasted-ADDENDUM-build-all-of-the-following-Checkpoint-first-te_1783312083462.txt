@@ -1,0 +1,62 @@
+ADDENDUM — build all of the following. Checkpoint first; tell me its name. Typecheck + build
+must pass. Don't alter /api/webhooks/* or /api/demo/* transport behavior.
+
+G. AGENT SETTINGS PAGE (agent-role users)
+One simple settings page for agents — not admin settings:
+- Connect THEIR OWN Google Calendar (reuse the existing Google OAuth integration/credentials,
+  scoped per agent user; store tokens per agent).
+- Their mobile number (this is the number agent SMS notifications go to).
+- Notification preferences (SMS / email / both).
+- Working hours.
+Nothing brokerage-level on this page.
+
+H. PER-AGENT CALENDAR BOOKING ENGINE
+Premise: agents use individual calendars. No shared team calendar long-term.
+1. When the AI locks a callback, create the booking as a LeadHandler DB record (source of
+   truth) and project it as EXACTLY ONE live Google event on the ASSIGNED agent's linked
+   calendar. If the assigned agent has no calendar linked, fall back to the brokerage's
+   connected calendar (current behavior).
+2. On claim / escalation / reassignment: MOVE the projection — delete the event from the old
+   agent's calendar, create it on the new agent's. Two live events for one booking must never
+   exist.
+3. When the assigned/next-up agent has a linked calendar, the AI only offers callback slots
+   that are FREE on that agent's calendar (free/busy check) within the brokerage's slot window.
+4. Event content: lead name, phone, one-line summary (area/budget/timeline), deep link to the
+   lead page. No internal codes in the event.
+
+I. USERS & ROLES ADMIN (super_admin, owner console)
+A Users table: email, name, platform role, brokerage membership, last sign-in. Actions:
+change role (agent / broker / super_admin), move user to a brokerage, unlink/delete user,
+clean up stray Clerk orgs. Keep app DB and Clerk consistent on every action.
+
+J. CONVERSATION QUALITY — bake into the system prompt (product-level, not per-brokerage config)
+1. Never start two consecutive messages with the same acknowledgment (got it / ok / great).
+2. Exactly once mid-conversation, add one short clause of helpful local/market context — one
+   clause, no fluff.
+3. When locking a time: state the time and who will call ("one of our agents" or the assigned
+   agent's name). Call it a call — never "callback window." Never promise a confirmation or
+   any follow-up the system doesn't actually send.
+4. Timeline awareness: if the lead's timeline is 6+ months out, acknowledge it naturally
+   ("April gives us good runway — worth a quick call now so you're set up early") instead of
+   treating every lead as immediate.
+5. Consistent casing in scheduling lines ("Monday, Jul 6 at 12:15 PM").
+Apply to SMS and voice overlays (they share the brain).
+
+K. MARKETING SITE — one small fix
+Every "Book a Demo" CTA (header + hero + anywhere else) points to /book (the calendar page),
+not /contact.
+
+ACCEPTANCE — state pass/fail each
+- Agent links a personal calendar in agent settings; a fresh booked lead assigned to that agent
+  puts ONE event on that agent's calendar with the lead summary.
+- Reassigning the lead moves the event (gone from old calendar, present on new).
+- With a linked calendar, offered slots respect the agent's free/busy.
+- Agent with no calendar linked → event lands on the brokerage calendar (no crash, no silence).
+- Super_admin can change a user's role and brokerage from the owner console.
+- A test conversation shows varied acknowledgments, one value-add clause, "X will call you
+  Monday at 12:15 PM" phrasing, no promised confirmations.
+- All Book a Demo CTAs land on /book.
+
+REPORT: checkpoint name, files changed per section, each acceptance pass/fail, and any Google
+OAuth scope/verification implication I need to know about (we have a pending Google verification
+— flag if per-agent calendar OAuth changes what's declared).

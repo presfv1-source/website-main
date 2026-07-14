@@ -1,0 +1,159 @@
+the real rule
+
+AI should recap, but:
+
+not too often
+
+not too long
+
+not too formal
+
+not before gates are nearly complete
+
+Think of recap as a confidence lock, not a conversation step.
+
+why recaps matter (from a broker POV)
+
+A good recap does 3 things:
+
+catches bad data early
+
+increases show-up rate later
+
+makes the AI feel competent
+
+Elite ISA teams do this constantly before handoff.
+
+So the answer is:
+
+👉 recaps are good
+👉 over-recapping is bad
+👉 early recapping is bad
+👉 long recaps are bad
+
+what I see in your screenshot
+
+Your AI said:
+
+so league city, around 400k, in the next few months — that right?
+
+This is directionally correct but slightly early and slightly wordy for SMS.
+
+Not terrible.
+
+But we can tighten it to feel more premium.
+
+the elite SMS recap pattern
+
+Use recaps once, right before handoff.
+
+Not mid-flow.
+
+ideal timing
+
+After you know:
+
+intent
+
+area
+
+timeline
+
+budget
+
+financing
+
+agent status
+
+THEN recap.
+
+your current timing (based on screenshot)
+
+You’re recapping before financing + agent status are known.
+
+That makes the flow feel slightly jumpy.
+
+fix
+
+Move recap trigger to:
+
+ONLY when hard gates are nearly complete.
+
+the elite SMS recap format
+
+Bad (too formal):
+
+So League City, around 400k, in the next few months — is that correct?
+
+Better (your current level):
+
+so league city, around 400k, in the next few months — that right?
+
+Elite (what I recommend):
+
+quick recap — league city, around 400k, moving in the next few months. sound right?
+
+Why this works:
+
+“quick recap” signals purpose
+
+clean rhythm
+
+feels human
+
+not robotic
+
+SMS-length
+
+when NOT to recap (very important)
+
+Do NOT recap when:
+
+❌ lead is low intent
+❌ lead is being vague
+❌ you’re still early in qualification
+❌ user is giving one-word answers rapidly
+❌ conversation momentum is high
+
+Recap at the wrong time = friction.
+
+advanced optimization (this is your next level)
+
+Add a condition:
+
+Only recap if readiness score ≥ ~65 AND confidence ≥ medium.
+
+This keeps:
+
+casual browsers → smooth flow
+
+serious leads → confidence lock
+
+your specific answer
+
+Should your AI ever recap over text?
+
+✅ yes — required for trust
+✅ but only once
+✅ and only near handoff
+✅ and keep it tight
+
+Right now you are:
+
+🟢 structurally correct
+🟡 slightly early
+🟡 slightly wordy
+🔵 easy to perfect
+
+the one-line tweak I’d make today
+
+In llm.ts logic:
+
+Move recap trigger to fire only when:
+
+all hard gates except agent status are known
+OR
+
+readiness score ≥ threshold
+
+That alone will make the convo feel noticeably smoother.

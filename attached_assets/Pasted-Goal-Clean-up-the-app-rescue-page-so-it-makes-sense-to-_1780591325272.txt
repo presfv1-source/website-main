@@ -1,0 +1,69 @@
+Goal:
+Clean up the /app/rescue page so it makes sense to a broker. Keep the backend logic working, but make the UI language clear and split the page into two obvious concepts:
+1. Stale leads that need re-engagement now.
+2. Rescue performance/results from past rescue sends.
+
+Current problem:
+The page mixes "current stale queue" with "historical rescue results." Labels like "Total Rescued" are confusing because they actually mean messages sent, not leads saved. Bucket labels like "7-Day" are unclear because they mean 7-29 days stale.
+
+Required changes:
+1. Rename page title from "Lead Rescue" to "Stale Lead Rescue".
+2. Replace subtitle with clear copy:
+   "{count} stale leads need re-engagement · {value} estimated pipeline at risk"
+3. Rename age bucket cards:
+   - "7-Day" → "7-29 days"
+   - "30-Day" → "30-59 days"
+   - "60-Day" → "60-89 days"
+   - "90-Day" → "90-179 days"
+   - "180+ Day" → "180+ days"
+4. Split the top metrics into two sections:
+   Section A: "Rescue Queue"
+   - Stale leads
+   - Estimated pipeline at risk
+   - Eligible to text
+   - Ineligible / no consent
+
+   Section B: "Rescue Results"
+   - Messages sent
+   - Replies
+   - Reactivated
+   - Next steps scheduled
+   - Closed
+5. Rename confusing labels:
+   - "Total Rescued" → "Messages Sent"
+   - "Reactivation Rate" → "Reply-to-Reactivation Rate" or "Reactivated Rate"
+   - "No Response" → "No Reply"
+   - "Re-engaged" → "Messages Sent"
+   - "Next Step Scheduled" stays
+6. Add a short helper line near the table:
+   "Only leads with texting consent and no opt-out can be re-engaged."
+7. In the table:
+   - Rename "Rescue" column to "Rescue Status"
+   - Rename button "Re-engage" to "Send Rescue Text"
+   - Rename "Sent" state to "Rescue Text Sent"
+   - Rename "Ineligible" to "No Consent / Opted Out"
+8. Preserve all existing API calls:
+   - GET /api/v2/rescue
+   - POST /api/v2/rescue
+   - bulk_reengage behavior
+9. Do not change backend logic unless absolutely required.
+10. Do not break role access, consent checks, opt-out checks, or Twilio sending logic.
+11. Keep the design premium, clean, light mode, and broker-friendly. Avoid technical language.
+
+Acceptance criteria:
+- /app/rescue still loads.
+- Existing stale leads still appear.
+- Single rescue send still works.
+- Bulk rescue send still works.
+- Consent/opt-out restrictions still work.
+- No confusing "Total Rescued" label remains.
+- The page clearly separates queue metrics from results metrics.
+- Typecheck/build passes.
+
+Run:
+- npm run typecheck if available.
+- npm run build if available.
+Report:
+- Files changed.
+- Exact labels renamed.
+- Any tests/build results.

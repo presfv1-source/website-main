@@ -1,0 +1,90 @@
+modules = ["nodejs-20", "web", "python-3.11", "postgresql-16"]
+[agent]
+expertMode = true
+integrations = ["resend:1.0.0"]
+
+[nix]
+channel = "stable-25_05"
+packages = ["rsync"]
+
+[workflows]
+runButton = "Project"
+
+[[workflows.workflow]]
+name = "Project"
+mode = "parallel"
+author = "agent"
+
+[[workflows.workflow.tasks]]
+task = "workflow.run"
+args = "Start application"
+
+[[workflows.workflow.tasks]]
+task = "workflow.run"
+args = "typecheck"
+
+[[workflows.workflow]]
+name = "Start application"
+author = "agent"
+
+[workflows.workflow.metadata]
+outputType = "webview"
+
+[[workflows.workflow.tasks]]
+task = "shell.exec"
+args = "cd /home/runner/workspace && npm run dev"
+waitForPort = 5000
+
+[[workflows.workflow]]
+name = "typecheck"
+author = "agent"
+
+[[workflows.workflow.tasks]]
+task = "shell.exec"
+args = "npm run typecheck"
+
+[workflows.workflow.metadata]
+isValidation = true
+
+[[ports]]
+localPort = 5000
+externalPort = 80
+
+[[ports]]
+localPort = 9000
+externalPort = 9000
+
+[deployment]
+deploymentTarget = "autoscale"
+build = ["npm", "run", "build"]
+run = ["npm", "start"]
+publicDir = "public"
+
+[userenv]
+
+[userenv.shared]
+STRIPE_PRICE_ID_ESSENTIALS = "price_1T2zEvHSdhLxZzWFZJlAcgkq"
+STRIPE_PRICE_ID_PRO = "price_1TTBi2HSdhLxZzWFDDZfaRjf"
+NEXT_PUBLIC_STRIPE_PRICE_ID_ESSENTIALS = "price_1T2zEvHSdhLxZzWFZJlAcgkq"
+NEXT_PUBLIC_STRIPE_PRICE_ID_PRO = "price_1TTBi2HSdhLxZzWFDDZfaRjf"
+NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY = "pk_live_51SoWE3HSdhLxZzWF5W1HBFBK1IJma2keyC7sAtE4bJOmEeJ0xfDGyLHEEYnqHkirhxV5bjf7M50w4LLb2c5rkiJb00lEF4ZRjd"
+DEV_ADMIN_EMAIL = "presfv1@gmail.com"
+AI_AUDIT_ENABLED = "true"
+NEXT_PUBLIC_APP_URL = "https://leadhandler.ai"
+NEXT_PUBLIC_BOOKING_URL = "https://calendar.app.google/G8nMvazG1Yx5xbMQ6"
+DEMO_FROM_NUMBER = "+14093122980"
+DEMO_DAILY_CAP = "200"
+NEXT_PUBLIC_COMPANY_PHONE_DISPLAY = "(409) 312-2980"
+NEXT_PUBLIC_COMPANY_PHONE_TEL = "+14093122980"
+DEMO_VOICE_NUMBER = "+14093122980"
+PLATFORM_ADMIN_DENYLIST = "presfv1@gmail.com"
+
+[userenv.development]
+TWILIO_SKIP_PURCHASE = "false"
+
+[userenv.production]
+A2P_READY = "true"
+
+[postMerge]
+path = "scripts/post-merge.sh"
+timeoutMs = 120000

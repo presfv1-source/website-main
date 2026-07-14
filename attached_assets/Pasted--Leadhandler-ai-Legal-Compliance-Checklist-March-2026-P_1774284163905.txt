@@ -1,0 +1,50 @@
+# Leadhandler.ai Legal Compliance Checklist – March 2026
+Purpose: Cover Preston's ass completely so we can scale safely and fast. Every item below must be implemented or documented. Replit, use this as hard rules when suggesting code, prompts, features, or onboarding flows.
+
+## 1. A2P 10DLC / Twilio Carrier Registration (Non-Negotiable)
+- Keep the current A2P campaign under review until fully approved.
+- Once approved, store the Brand ID and Campaign ID in env and log every outbound message with them.
+- Campaign use-case description must say: "AI-powered real estate lead qualification, routing, and customer service for brokerages".
+
+## 2. TCPA Consent & Opt-Out (Federal Law – Biggest Risk)
+- Every lead must have prior express written consent (broker confirms during onboarding).
+- First AI message only must say: "Hey, this is the AI assistant for [Brokerage Name]. I help match you with the right agent. Reply STOP anytime to opt out."
+- After first message, NEVER mention AI again unless asked.
+- Instant opt-out: Any message containing STOP, UNSUBSCRIBE, QUIT, CANCEL, END → reply "You've been opted out. Text START if you change your mind." and permanently flag the lead as do_not_contact.
+- Log every opt-out with timestamp, phone, and reason.
+
+## 3. Fair Housing Act Protection
+- Add permanent rule to the main LLM system prompt (BASE_HARD_RULES): "Never ask about, reference, or steer based on race, religion, national origin, familial status, disability, sex, or any protected class. If the lead brings it up, respond neutrally and hand off to human."
+- Never generate messages that could be interpreted as preference or exclusion.
+
+## 4. Texas-Specific Rules (SB 140)
+- Consent-based SMS is exempt from registration/bonding if we have proper consent (documented in onboarding).
+- Still follow all TCPA opt-out and quiet hours rules.
+
+## 5. Brokerage Onboarding / Client Agreement (One-Page Doc)
+- During signup/onboarding require the brokerage owner to check a box and sign:
+  "I confirm that all inbound leads have given prior consent for SMS communication. I accept responsibility for lead consent on my end and indemnify Leadhandler against any claims arising from lead consent issues."
+- Include the same sentence in the welcome email and dashboard.
+
+## 6. Record-Keeping & Audit Trail
+- Keep every message, AI reply, opt-out, score, and metadata for at least 4 years (already mostly done — just make sure it's queryable and exportable).
+- Add a simple admin export button for "Compliance Export" (all messages for a lead + timestamps).
+
+## 7. AI Disclosure Policy
+- Disclosure only in the very first message (as written above). No need to repeat in every message.
+
+## 8. Platform Terms & Insurance
+- Stay inside Twilio Messaging Policy, OpenAI usage policy, Stripe terms, and Clerk terms.
+- Once at 10+ clients or $10k MRR, get basic cyber liability / E&O insurance (cheap policy ~$500–$1k/year).
+
+## 9. Data Privacy (Minimal for US Real Estate)
+- Conversations are business-purpose only. Anonymize where possible for any future data products.
+- Add one line in privacy policy: "We process SMS conversations solely to provide lead handling services."
+
+## Enforcement Rules for Replit / Future Development
+- Never allow a feature that bypasses opt-out or first-message disclosure.
+- Every new prompt or message flow must pass a "compliance check" against items 2 and 3.
+- Any change to message sending must include logging of consent/opt-out status.
+
+Last updated: March 2026
+Review this file every time we add messaging features or new onboarding steps.

@@ -1,0 +1,87 @@
+he 5 highest impact fixes (do these before real customers)
+
+make sure essentials never auto-assign (and never accidentally notifies agents)
+
+your doc says essentials stays unassigned until manual assign, which is perfect
+
+but you need to verify there’s no path where:
+
+“new lead” triggers routeLead before plan check
+
+“qualified” triggers agent notification even if unassigned
+
+acceptance test: in essentials, agent should never get an SMS unless owner manually assigns first
+
+fix dedup + idempotency properly (this will bite you first in production)
+right now dedup is in-memory. that means deploy/restart = duplicates can happen.
+do this instead:
+
+store Twilio MessageSid in the database with a unique constraint
+
+on inbound webhook:
+
+attempt insert sid
+
+if conflict, return 200 immediately
+same for Stripe events (processedEventIds should be DB-backed too)
+
+twilio webhook response timing (avoid timeouts)
+Twilio expects a fast response. If you’re doing LLM calls before responding, you’ll get intermittent retries and duplicate webhooks.
+best pattern:
+
+respond 200 immediately after storing inbound message + enqueue processing
+
+then run AI + sending outbound after
+if you don’t want a queue yet, at least ensure LLM work isn’t blocking the HTTP response.
+
+consent + outbound sequences (this is your compliance landmine)
+inbound “lead texted you first” is generally fine.
+but sequences / re-engage are outbound automation. you need an audit trail for consent.
+minimum viable:
+
+store “lead initiated contact at timestamp” + source
+
+store “consent for automated follow-ups” boolean (default false)
+
+only run sequences when consent is true OR when broker explicitly triggers it
+also add the opt-out confirmation message (even if carriers often handle it, you want it explicit).
+
+cron execution plan (you can’t ship “requires external scheduler” as a hidden dependency)
+pick one now:
+
+Upstash QStash / cron
+
+Vercel Cron (if you move off Replit later)
+
+cron-job.org as a temporary hack
+and secure the cron endpoints with a secret header (otherwise anyone can hit them)
+
+product clarity tweaks (so pricing makes sense)
+
+essentials: owner gets bullet summary + “assign” workflow
+
+pro: auto-assign + agent gets the notifications
+make sure the website copy matches that exactly. don’t say “auto-routing” on essentials.
+
+two architecture notes I’d clean up soon
+
+clerk + firebase “legacy” together will confuse you later. plan a removal milestone.
+
+“routing only runs on status === new” is risky if a lead is created as new but qualifies later. better rule:
+
+allow routing on “qualified and unassigned” for pro
+
+block it for essentials
+that’s safer than relying on a single early status.
+
+quick acceptance tests you should run today
+
+essentials: new lead texts → AI replies → owner gets summary → lead stays unassigned → no agent ping
+
+essentials: owner assigns → now agent gets the context → agent can reply from dashboard
+
+pro: new lead texts → AI replies → once qualified, lead auto-assigns → agent notified once
+
+STOP: lead texts STOP → system sends opt-out confirmation → no more sends (including sequences)
+
+duplicate inbound webhook (same MessageSid twice) → only one stored message and one AI reply

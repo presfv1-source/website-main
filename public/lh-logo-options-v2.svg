@@ -1,0 +1,52 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 760" role="img" aria-labelledby="title desc">
+  <title id="title">LeadHandler LH logo options v2</title>
+  <desc id="desc">Four refined uppercase LH logo directions with aerospace-inspired letterforms.</desc>
+  <style>
+    .panel { fill: #ffffff; stroke: #e5e7eb; stroke-width: 1; }
+    .label { fill: #475569; font: 700 17px Arial, Helvetica, sans-serif; }
+    .note { fill: #94a3b8; font: 500 12px Arial, Helvetica, sans-serif; }
+    .ink { fill: #07111f; }
+    .accent { fill: #19d3c5; }
+    .stroke { fill: none; stroke: #07111f; stroke-width: 26; stroke-linecap: square; stroke-linejoin: miter; }
+  </style>
+
+  <rect width="1200" height="760" fill="#f8fafc"/>
+  <text x="60" y="48" class="label">LeadHandler.ai - refined LH wordmark options</text>
+  <text x="60" y="70" class="note">Thinner, sharper, letters-only. Aerospace-inspired without copying SpaceX.</text>
+
+  <rect class="panel" x="60" y="104" width="520" height="270" rx="18"/>
+  <text x="92" y="146" class="label">A / launch wordmark</text>
+  <g transform="translate(112 176) skewX(-10)">
+    <path class="ink" d="M0 0h30v128H0V0Z"/>
+    <path class="ink" d="M0 102h176l-20 26H0v-26Z"/>
+    <path class="ink" d="M232 0h30v128h-30V0Z"/>
+    <path class="ink" d="M392 0h30v128h-30V0Z"/>
+    <path class="ink" d="M256 54h144v28H256V54Z"/>
+  </g>
+
+  <rect class="panel" x="620" y="104" width="520" height="270" rx="18"/>
+  <text x="652" y="146" class="label">B / angled stencil</text>
+  <g transform="translate(674 176) skewX(-10)">
+    <path class="ink" d="M0 17 14 0h32v102h143l-20 26H0V17Z"/>
+    <path class="ink" d="M244 17 258 0h32v52h126V0h46v128h-46V82H290v46h-46V17Z"/>
+    <path fill="#ffffff" d="M45 35h71L92 63H21l24-28Z"/>
+    <path fill="#ffffff" d="M354 52h62L392 82h-62l24-30Z"/>
+  </g>
+
+  <rect class="panel" x="60" y="420" width="520" height="270" rx="18"/>
+  <text x="92" y="462" class="label">C / crossbar drive</text>
+  <g transform="translate(112 492) skewX(-10)">
+    <path class="ink" d="M0 0h28v128H0V0Z"/>
+    <path class="ink" d="M0 102h170l-20 26H0v-26Z"/>
+    <path class="ink" d="M230 0h28v128h-28V0Z"/>
+    <path class="ink" d="M394 0h28v128h-28V0Z"/>
+    <path class="accent" d="M254 53h162l-16 29H254V53Z"/>
+  </g>
+
+  <rect class="panel" x="620" y="420" width="520" height="270" rx="18"/>
+  <text x="652" y="462" class="label">D / rail line</text>
+  <g transform="translate(682 498) skewX(-8)">
+    <path class="stroke" d="M18 0v122h158"/>
+    <path class="stroke" d="M250 122V0M250 62h140M390 0v122"/>
+  </g>
+</svg>

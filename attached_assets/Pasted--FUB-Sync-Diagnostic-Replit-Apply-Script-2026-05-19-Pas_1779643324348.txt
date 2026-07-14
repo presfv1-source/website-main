@@ -1,0 +1,145 @@
+# FUB Sync + Diagnostic — Replit Apply Script (2026-05-19)
+
+**Paste the block below into Replit Agent once.** No zip required.
+
+**Problem:** Connecting Follow Up Boss API key does not show existing FUB people — only agents/tags import; no backfill; API-key path did not register webhooks.
+
+---
+
+## Copy-paste from here ↓
+
+```text
+You are working on LeadHandler.ai.
+
+SCOPE: Follow Up Boss integration ONLY.
+Do NOT touch Clerk, Stripe, Twilio, Google Calendar, billing, or unrelated auth.
+
+============================================================
+GOAL
+============================================================
+Fix FUB so brokers understand and can import existing FUB people:
+
+1) On API-key connect: register FUB webhooks (peopleCreated + peopleUpdated).
+2) Add "Test FUB Connection" diagnostic (owner/broker) — no secrets in response.
+3) Add "Sync FUB Now" — backfill recent FUB people into leads table.
+4) UI in CRM settings: explain existing people are NOT auto-imported on connect; buttons for Test + Sync.
+
+============================================================
+ROOT CAUSE (do not re-investigate — implement fix)
+============================================================
+- POST /api/integrations/crm/connect saves key to crm_connections (brokerageId scoped), validates GET /v1/users, imports agents+tags ONLY.
+- fetchLeads exists on followUpBossProvider (GET /v1/people) but is never called on connect.
+- Webhooks only registered on OAuth callback, not API-key path.
+- Webhook skips leads with no phone.
+
+============================================================
+IMPLEMENT THESE FILES
+============================================================
+
+A) src/lib/integrations/fub-import-helpers.ts (NEW)
+- normalizeFubPhone(raw)
+- placeholderPhoneForEmailOnly(externalId) for email-only rows (+1999 + person id digits)
+- evaluateCrmLeadForImport(crmLead, { alreadyInLeadHandler }) → decision: would_import | would_update | would_skip + reason
+- resolveImportPhone(crmLead, evaluation)
+
+B) src/lib/integrations/fub-webhooks.ts (NEW)
+- registerFubWebhooks(brokerageId, appUrl)
+- POST https://api.followupboss.com/v1/webhooks for events peopleCreated and peopleUpdated
+- URL: ${NEXT_PUBLIC_APP_URL}/api/integrations/followupboss/webhook?brokerageId=${brokerageId}
+- Auth: Basic for API key (no refreshTokenEnc), Bearer if OAuth refresh token present
+- Store webhook ids in crm_connections.config + webhookId = peopleCreated id
+
+C) src/lib/integrations/crm-sync.ts (EXTEND)
+- syncLeadsFromCrm(brokerageId, provider, { maxLeads?: 200, pageSize?: 50 })
+  - Paginate provider.fetchLeads
+  - importSingleCrmLead using ingestLeadFromImport:
+    - source: followupboss
+    - externalLeadId: FUB person id
+    - phoneDedupScope: "global"
+    - consentStatus: unknown, consentSource: crm, triggerAi: false
+  - Dedupe by existing externalLeadId in leads for brokerage
+  - Return { imported, updated, skipped, duplicates, errors, totalFetched, skipReasons }
+- runFubDiagnostic(brokerageId, sampleSize=10) → api key valid, agentCount, peopleTotal, 10 preview rows with would_import/skip reason
+- Fix importLeadsFromCrm to use same evaluate/import helpers (phone OR email)
+
+D) src/app/api/integrations/followupboss/diagnostic/route.ts (NEW)
+- GET, owner/broker auth
+- Returns runFubDiagnostic() JSON — never return API key
+
+E) src/app/api/integrations/followupboss/sync/route.ts (NEW)
+- POST, owner/broker auth
+- Body optional { maxLeads: number } max 500 default 200
+- Calls syncLeadsFromCrm(brokerageId, "followupboss")
+
+F) src/app/api/integrations/crm/connect/route.ts (PATCH POST)
+- After successful connect for provider followupboss:
+  - call registerFubWebhooks(session.brokerageId, NEXT_PUBLIC_APP_URL)
+  - response include leadImportNote: "Existing FUB people are not imported automatically. Use Sync FUB Now..."
+
+G) src/app/api/integrations/followupboss/apikey/route.ts (PATCH POST)
+- Same webhook registration + leadImportNote if this route still used
+
+H) src/app/api/integrations/crm-sync/route.ts (PATCH)
+- Add actions: sync-leads-now, fub-diagnostic
+
+I) src/components/shared/CrmSetupPanel.tsx (PATCH)
+- When provider.id === "followupboss" and connected:
+  - Button "Test FUB" → GET /api/integrations/followupboss/diagnostic, show compact preview
+  - Button "Sync FUB Now" → POST /api/integrations/followupboss/sync, toast counts
+  - Helper text: connect registers webhooks for NEW people only; run Sync for existing
+
+J) src/app/api/integrations/followupboss/webhook/route.ts (PATCH)
+- Log event name: console.info("[fub/webhook] event=%s brokerageId=%s", ...)
+- Keep existing behavior: require phone for new creates; peopleUpdated updates existing by externalLeadId only
+
+============================================================
+FUB API ENDPOINTS (use existing followUpBossProvider in providers/followupboss.ts)
+============================================================
+- GET /v1/users — validate + agents
+- GET /v1/people?limit=&offset=&sort=created — list/import
+- POST /v1/webhooks — register
+- Do not change push outbound /events unless broken
+
+============================================================
+SKIP RULES (log in diagnostic per person)
+============================================================
+- No phone AND no email → skip
+- Phone un-normalizable → skip
+- Email only → import with placeholder phone (+1999...) — note in reason
+- Already has externalLeadId in leads → would_update
+
+============================================================
+DO NOT BREAK
+============================================================
+- ingestLeadFromImport dedupe rules
+- Existing OAuth callback flow
+- Agent/tag import on connect
+- Other CRM providers
+
+============================================================
+ACCEPTANCE CRITERIA
+============================================================
+[ ] Connect FUB API key → success + webhooks attempted (errors non-blocking logged)
+[ ] Settings → Test FUB → shows peopleTotal + sample rows with would_import / would_skip
+[ ] Sync FUB Now → imports leads with source followupboss, correct brokerageId
+[ ] Leads page shows imported rows (clear filters)
+[ ] npm run typecheck passes
+[ ] Report files changed
+
+============================================================
+REPORT BACK
+============================================================
+- Files created/changed (list)
+- typecheck result
+- Whether Test FUB shows your fake FUB people (count + skip reasons)
+```
+
+---
+
+## After Replit finishes (you — 2 min)
+
+1. Settings → CRM → Follow Up Boss → **Test FUB**
+2. If people count > 0 → **Sync FUB Now**
+3. Leads → clear filters → confirm `followupboss` source
+
+**If Test FUB shows 0 people** → wrong FUB API key account or fake data not in FUB API (FUB side, not LeadHandler).

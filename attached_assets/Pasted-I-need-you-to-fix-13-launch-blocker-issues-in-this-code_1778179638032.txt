@@ -1,0 +1,38 @@
+I need you to fix 13 launch-blocker issues in this codebase. Apply them in order. After each one, confirm it's done before moving to the next. Back up each modified file as `<file>.bak` before editing. Don't touch anything else.
+
+**1. Remove SESSION_SECRET demo fallback.** In `src/lib/env.mjs` line 25, change `SESSION_SECRET: z.string().min(16).default("super-secret-for-demo-only-change-in-prod")` to `SESSION_SECRET: z.string().min(32, "SESSION_SECRET must be at least 32 chars")`. No default. Then add `SESSION_SECRET` to my Replit Secrets with a 32+ char random value.
+
+**2. Add three missing env vars to validation.** In `src/lib/env.mjs`, add these to the `serverSchema` z.object: `DATABASE_URL: z.string().url()`, `CRON_SECRET: z.string().min(16)`, and `INTEGRATION_ENCRYPTION_KEY: z.string().regex(/^[0-9a-fA-F]{64}$/)`. Also add them to the `serverSchema.safeParse({...})` call below. Make sure all three are in Replit Secrets.
+
+**3. Fix crm-sync auth.** In `src/app/api/cron/crm-sync/route.ts`, the auth check is broken — if `CRON_SECRET` is unset the route runs anyway. Replace the `authHeader`/`cronSecret` block at the top of `GET()` with `const deny = validateCronSecret(request); if (deny) return deny;` and import `validateCronSecret` from `@/lib/cron-auth`. Match the pattern used in the other cron routes like `re-engage` and `escalation`.
+
+**4. Stop leaking errors from lead webhook.** In `src/app/api/webhooks/lead/route.ts` line 123, the catch block logs `err.message` into `intakeLogs` and returns it to external callers. Change the `logIntakeRejection` call so the third arg is the literal string `"Processing failed"` and put the real `err.message` into the `payload` object as `_internalError` instead. Don't change the response body — it already says "Failed to process lead", that's fine.
+
+**5. Cap demo-chat cost.** In `src/app/api/demo/chat/route.ts`: add a daily per-IP rate limit (default 100/day, env var `DEMO_DAILY_LIMIT`) on top of the existing 20/hr limit. Also wrap every `max_tokens` value with `Math.min(250, ...)` so no single response can exceed 250 tokens regardless of tier.
+
+**6. Validate Twilio signature before rate-limiting.** In `src/app/api/webhooks/twilio/sms/route.ts`, the `rateLimitByIp` call at line 115 runs before the signature check at line 134. Move the rate-limit block to AFTER the signature validation succeeds, so unsigned spam doesn't burn the rate-limit budget for legit Twilio traffic.
+
+**7. Bound cron work.** Two cron routes process unbounded work and can hit Vercel's 60s timeout:
+   - `src/app/api/cron/escalation/route.ts`: the `escalateLeads` query has no LIMIT. Add `.limit(500)`.
+   - `src/app/api/cron/re-engage/route.ts`: has per-brokerage limit but no global cap. Add a global counter capped at 500 across all brokerages.
+   - Both files: add `export const maxDuration = 60;` at the top.
+
+**8. Add a real migration runner.** Currently `package.json` only has `db:push` which has no rollback or history. Add two npm scripts: `"db:generate": "drizzle-kit generate"` and `"db:migrate": "tsx scripts/migrate.ts"`. Create `scripts/migrate.ts` that imports `migrate` from `drizzle-orm/node-postgres/migrator`, opens a `pg` Pool from `DATABASE_URL`, calls `migrate(db, { migrationsFolder: "./drizzle" })`, and exits cleanly. Make sure `drizzle.config.ts` has `out: "./drizzle"`. Stop using `db:push` for production going forward.
+
+**9. Wire up Sentry for error tracking.** Run `npm install @sentry/nextjs`. Create `sentry.server.config.ts`, `sentry.client.config.ts`, and `sentry.edge.config.ts` that each call `Sentry.init({ dsn: process.env.SENTRY_DSN, environment: process.env.NODE_ENV, tracesSampleRate: 0.1 })`. The server config should also strip `authorization`, `cookie`, and `x-twilio-signature` headers in `beforeSend`. Create `instrumentation.ts` at the project root that conditionally imports the right config. Wrap the export in `next.config.ts` with `withSentryConfig(nextConfig, { org, project, authToken, hideSourceMaps: true })`. Add `SENTRY_DSN`, `NEXT_PUBLIC_SENTRY_DSN`, `SENTRY_ORG`, `SENTRY_PROJECT`, `SENTRY_AUTH_TOKEN` to Replit Secrets.
+
+**10. Add crash handlers to server.ts.** At the top of `server.ts` (right after the imports), add `process.on("uncaughtException", (err) => { console.error("[uncaughtException]", err); setTimeout(() => process.exit(1), 250); })` and `process.on("unhandledRejection", (reason) => { console.error("[unhandledRejection]", reason); })`.
+
+**11. Fix the service worker.** Replace `public/sw.js` entirely. The new version must: (a) include a build hash in the cache name so deploys bust old caches; (b) NEVER cache anything matching `/app/`, `/api/`, `/login`, or `/signup` — those go straight to network (multi-tenant data leak risk otherwise); (c) for navigations to public pages, network-first with offline.html fallback; (d) for static assets (CSS/JS/images/fonts), stale-while-revalidate.
+
+**12. Fix PWA start_url.** In `public/manifest.json`, change `"start_url": "/app/dashboard"` to `"start_url": "/"` and add `"scope": "/"`. Otherwise installing the PWA when not logged in lands the user on a route that bounces to /login, breaking the install.
+
+**13. Wire up the SMS consent form.** Currently `src/app/(marketing)/sms-consent/page.tsx` just sets `submitted=true` with no backend — TCPA-relevant consent is never persisted. Do all of:
+   - Add a new Drizzle table `smsConsentLog` to `src/lib/db/schema.ts` with columns: `id` (uuid pk default random), `fullName` (text not null), `phone` (varchar 20 not null), `interest` (text nullable), `consentText` (text not null), `ipAddress` (varchar 64), `userAgent` (text), `capturedAt` (timestamptz default now not null).
+   - Create `src/app/api/sms-consent/route.ts` with a POST handler that validates the body with zod, dedupes the same phone within 5 minutes (just return success), and inserts a row with the IP from `x-forwarded-for` and the user-agent header.
+   - Update the form in `sms-consent/page.tsx` to actually `fetch("/api/sms-consent", { method: "POST", body: JSON.stringify(...) })` on submit, with loading and error states.
+   - Run `npm run db:generate` and commit the new migration SQL.
+
+**Pricing decision (separate — don't auto-fix this):** The pricing page shows `$1,997/mo Pro + Enterprise`, but `README.md` and `AGENT_GUIDE.md` describe `$349 Essentials + $999 Pro`, and the env vars are `STRIPE_PRICE_ID_ESSENTIALS` and `STRIPE_PRICE_ID_PRO`. The role hierarchy in `src/lib/roles.ts` still has `broker_essential`. These three sources disagree. After the 13 fixes above, ask me which pricing model is correct so we can align everything (UI + roles + entitlements + env vars + Stripe) in one pass.
+
+After all 13 are done, run `npm run typecheck`, `npm test`, and `npm run build` and tell me if anything fails.

@@ -1,0 +1,159 @@
+Create a premium 15–25 second vertical video ad for LeadHandler.ai in the style of a modern animated SaaS explainer / motion graphics product demo.
+
+Goal:
+Make a polished Instagram Reels / TikTok style ad that explains what LeadHandler does in a clean, premium, high-converting way.
+
+Technical requirements:
+
+* Build this as an actual video project that can export to MP4
+* Use React + TypeScript + Remotion
+* Use Tailwind for styling if helpful
+* Video format must be 1080x1920 vertical
+* Smooth, premium motion design
+* Make every scene editable so I can change text later
+* Use reusable components for cards, message bubbles, dashboard panels, KPI chips, and CTA screens
+
+Brand/style direction:
+
+* Premium SaaS look
+* Clean luxury aesthetic
+* White / soft off-white background
+* Blue accent color
+* Rounded cards
+* Subtle shadows
+* High-end, polished, modern UI
+* Minimal clutter
+* No cartoon characters
+* No cheesy stock-video feel
+* Feels like a mix of Apple, top SaaS ads, and modern AI startup promo videos
+
+Product context:
+LeadHandler.ai is a voice-first + SMS AI lead conversion system for real estate brokerages.
+It instantly answers new leads, qualifies them, summarizes what matters, secures the next step, routes them to the right agent, and gives brokers visibility.
+Do not position it as “just a chatbot.”
+Do not mention Twilio, Retell, OpenAI, webhooks, or backend plumbing.
+
+What the video should communicate:
+
+* Real estate leads go cold fast
+* LeadHandler responds instantly
+* It qualifies the lead automatically
+* It secures a real next step
+* It routes the lead and gives the brokerage visibility
+* It helps turn online leads into committed conversations
+
+Create these scenes:
+
+Scene 1 (0–3 sec)
+Hook screen.
+Large text:
+“Online real estate leads go cold fast.”
+Small supporting text:
+“The first few minutes decide everything.”
+Show a clean visual of leads slipping away or incoming lead notifications stacking up.
+Motion should feel urgent but premium.
+
+Scene 2 (3–6 sec)
+Show a new lead entering the system.
+Lead card example:
+Jessica M.
+Source: Zillow
+Looking for: 3–4 bedroom home
+Area: Houston
+Timeline: 30–60 days
+Add a small “New Lead” indicator.
+Animate the card sliding in smoothly.
+
+Scene 3 (6–9 sec)
+Show LeadHandler responding instantly.
+Show voice call + SMS style interaction.
+Example message:
+“Hi Jessica, this is the assistant for Harbor Realty. I saw you were looking at homes in Houston.”
+Use elegant message bubbles and/or call UI.
+Add a subtle label like:
+“Responds instantly”
+
+Scene 4 (9–13 sec)
+Show qualification happening in real time.
+Animate chips/cards filling in:
+Budget: $450k–$550k
+Area: Katy / Cypress
+Timeline: 45 days
+Financing: Pre-approved
+Intent: Serious buyer
+Animate a lead score or qualification meter rising to 92.
+This should feel smooth and satisfying.
+
+Scene 5 (13–17 sec)
+Show LeadHandler securing the next step.
+Display a clean commitment card:
+“Callback confirmed”
+Tomorrow • 11:00 AM
+Assigned to: Marcus R.
+Then show a confirmation text bubble:
+“You’re confirmed for tomorrow at 11:00 AM.”
+Add a small visual moment that makes it clear this is more than just replying — it’s actually moving the lead forward.
+
+Scene 6 (17–21 sec)
+Show broker/agent visibility.
+Display a mini dashboard with:
+
+* Qualified lead
+* Assigned agent
+* Response time: 12 sec
+* Summary
+* Next step confirmed
+* Lead score: 92
+    Make the dashboard look clean and premium.
+
+Scene 7 (21–25 sec)
+Final payoff screen.
+Main text:
+“Turn online leads into committed conversations.”
+Subtext:
+“Voice-first AI lead conversion for modern brokerages.”
+CTA button:
+“Book a Demo”
+Show LeadHandler.ai branding cleanly.
+End with a polished hold for the final second.
+
+Motion direction:
+
+* Smooth fades, slides, scale-ins, and staggered reveals
+* Nothing too flashy
+* Motion should feel expensive and intentional
+* Keep pacing fast enough for social media but easy to understand
+* Use subtle transitions between scenes
+* Add light parallax or floating UI layers if it improves the premium feel
+
+Design requirements:
+
+* Create all visuals as clean UI/motion-graphics elements
+* Avoid generic stock graphics
+* Make the UI feel like an actual premium product ad
+* Keep text short and readable on mobile
+* Ensure strong visual hierarchy
+* Make all copy easy to swap later
+
+Audio:
+
+* Add support for background music if needed, but structure the project so the video still works without audio
+* Optional captions / text-on-screen should carry the message even when muted
+
+Deliverables:
+
+* Fully working Remotion project
+* Main composition exported at 1080x1920
+* Components organized by scene
+* Easy-to-edit text constants or JSON config
+* A clean final video that I can use as a social ad
+
+Important:
+I want this to feel like a real polished SaaS ad, not a basic slideshow.
+Prioritize premium visuals, clean UI animation, and strong product communication.
+
+If you want, I can also make you:
+
+1. a shorter better version of this prompt
+2. a super specific LeadHandler-only version with exact on-screen text
+3. the full script + scene-by-scene copy + voiceover for the ad

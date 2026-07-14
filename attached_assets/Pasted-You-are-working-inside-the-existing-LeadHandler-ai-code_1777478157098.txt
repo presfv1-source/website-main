@@ -1,0 +1,327 @@
+You are working inside the existing LeadHandler.ai codebase. Do not add random new features. This task is an end-to-end product hardening pass.
+
+Main goal:
+Make sure LeadHandler works cleanly for every real user and every real lead source:
+- owner/admin
+- brokerage owner/broker
+- agent/realtor
+- lead/client
+
+And make sure broker-facing UI is clean, professional, and non-technical.
+
+LeadHandler should feel like a premium lead conversion operating system, not a developer dashboard.
+
+==================================================
+PART 1 — MAP AND NORMALIZE EVERY LEAD SOURCE
+==================================================
+
+Find every place a lead can enter the system, including but not limited to:
+- website/demo inquiry form
+- generic webhook lead intake
+- Follow Up Boss / CRM connection
+- Zapier/generic CRM webhook
+- manual lead creation/import if present
+- inbound SMS
+- inbound voice/Retell
+- owner demo/test lead
+- rescue/reactivation flow
+
+Create or strengthen a single normalized lead input layer.
+
+Every source should map into one consistent internal lead shape:
+- brokerageId
+- source
+- sourceDetail
+- externalLeadId
+- name
+- phone
+- email
+- message/body
+- intent
+- leadType: buyer/seller/renter/investor/unknown if supported
+- area
+- budget
+- timeline
+- financing/preapproval if available
+- propertyAddress
+- propertyUrl
+- assignedAgentHint if available
+- consentStatus
+- consentSource
+- consentTimestamp
+- consentSourceUrl
+- consentTextVersion
+- consentCapturedBy
+- sendingPhoneNumber
+- metadata
+
+Do not create duplicate lead-creation pipelines. Route all sources through the same ingest/dedupe/consent/AI decision path where possible.
+
+For every source, make clear:
+- does it create a lead?
+- does it update an existing lead?
+- does it trigger AI outreach?
+- does it require consent?
+- does it assign an agent?
+- does it create a timeline event?
+- what happens if data is missing?
+
+==================================================
+PART 2 — END-TO-END WORKFLOW CHECKS
+==================================================
+
+Create validation scripts/tests for these end-to-end flows:
+
+1. Website lead with consent
+Expected:
+lead created → consent valid → AI outreach allowed → qualification starts → dashboard shows new lead.
+
+2. Website lead without consent
+Expected:
+lead created or blocked according to current product rules → no automated SMS → broker sees consent warning/manual review.
+
+3. Generic webhook lead with known consent
+Expected:
+lead created/updated → deduped by externalLeadId/phone → AI outreach allowed → timeline event created.
+
+4. Generic webhook lead with unknown consent
+Expected:
+lead created/updated → no auto-SMS unless brokerage override enabled → trust center warning.
+
+5. Follow Up Boss/CRM lead
+Expected:
+lead normalized → consent source handled → duplicate update works → CRM metadata preserved → AI decision consistent.
+
+6. Inbound SMS from unknown number
+Expected:
+brokerage resolved by receiving number → lead created or matched → STOP/HELP handled → AI responds if allowed.
+
+7. Inbound SMS from existing lead
+Expected:
+message logged → conversation state advances → no duplicate lead/task → opt-out respected.
+
+8. Retell/voice lead
+Expected:
+lead created/matched → transcript saved → qualification/commitment extracted → same commitment accountability path as SMS.
+
+9. Demo/test lead
+Expected:
+clearly marked as demo/test → never texts real people unless explicitly configured → visible in dashboard without polluting real analytics if possible.
+
+10. Rescue/reactivation lead
+Expected:
+only contacts eligible leads → respects opt-out/consent → creates timeline → does not duplicate active commitment/task.
+
+11. Agent assigned lead
+Expected:
+agent can see only assigned leads → can view handoff packet → can mark outcome → broker sees update.
+
+12. Broker owner view
+Expected:
+broker sees all leads, urgent issues, agent accountability, system readiness, and reports.
+
+13. Super-admin/owner view
+Expected:
+technical diagnostics available only to owner/admin, not normal broker/agent users.
+
+==================================================
+PART 3 — ROLE-BASED UX HARDENING
+==================================================
+
+Audit the app by role.
+
+For brokerage owner/broker:
+They should see:
+- lead pipeline health
+- urgent leads
+- committed leads
+- unassigned leads
+- agent follow-up status
+- source performance
+- launch readiness
+- billing/team/settings
+- clean reports
+
+They should NOT see raw technical terms like:
+- Twilio
+- Retell
+- API
+- webhook
+- JSON
+- SID
+- provider
+- A2P 10DLC
+- cron
+- RAG
+- embeddings
+- database
+unless inside an advanced/admin-only setup screen.
+
+For agents/realtors:
+They should see:
+- their assigned leads
+- what the lead wants
+- AI summary
+- exact next step
+- call/text action
+- deadline/SLA
+- outcome buttons
+- notes/transcript if helpful
+
+They should NOT see:
+- billing
+- team-wide settings
+- provider diagnostics
+- webhook/API setup
+- other agents’ leads unless broker role allows it
+
+For leads/clients:
+Messages should be:
+- natural
+- short
+- clear
+- compliant
+- not overpromising
+- no weird AI/tech language
+- no duplicate confirmations
+- no “calendar confirmed” unless actually verified
+
+For app owner/super-admin:
+Technical diagnostics are allowed:
+- provider health
+- Twilio/Retell details
+- logs
+- failed webhooks
+- raw errors
+- internal test tools
+
+==================================================
+PART 4 — REPLACE TECHNICAL LANGUAGE WITH BROKER-FRIENDLY LANGUAGE
+==================================================
+
+Search the app UI for technical terms and replace broker-facing labels/copy.
+
+Use this mapping:
+
+Twilio → Text Messaging
+Retell → Voice Assistant
+A2P / 10DLC / Toll-Free Verification → Texting Approval
+Messaging Service → Texting System
+CRM API → Lead Source Connection
+Webhook → Lead Intake Link
+Webhook Secret → Secure Intake Key
+API Key → Connection Key
+Provider Error → Connection Needs Attention
+Message SID → Message Reference
+JSON / payload → Lead Data
+cron/job → Automated Check
+RAG / embeddings / vector → Internal AI Memory, or hide entirely
+Database → System Records, or hide entirely
+Environment variable → Setup Value, or hide entirely
+Failed status callback → Delivery Update Issue
+SMS failed → Message Couldn’t Be Delivered
+Consent unknown → Texting Permission Missing
+
+Important:
+- Do not remove technical details from super-admin/debug screens.
+- Do hide or simplify them for broker/agent-facing screens.
+- If a setting is truly technical, put it under “Advanced Setup” with plain explanation.
+
+==================================================
+PART 5 — TRUST CENTER CLEANUP
+==================================================
+
+The broker-facing Trust Center / Launch Readiness should answer:
+“Is LeadHandler ready to safely handle my real leads?”
+
+Use clean sections:
+- Lead Sources
+- Text Messaging
+- Voice Assistant
+- Team Assignment
+- Follow-Up Protection
+- Texting Permission
+- Reports
+
+Show statuses like:
+- Ready
+- Needs Setup
+- Needs Attention
+- Paused
+- Test Mode
+
+Avoid raw vendor names unless necessary. If you need to show them, put them in small secondary text or admin-only.
+
+Examples:
+Bad: “Twilio A2P status: pending”
+Good: “Texting Approval: Pending — automated texting may be limited until approval is complete.”
+
+Bad: “CRM API disconnected”
+Good: “Lead Source Connection: Needs setup — new CRM leads may not flow into LeadHandler yet.”
+
+Bad: “Retell webhook failed”
+Good: “Voice Assistant: Needs attention — recent call updates may not have synced.”
+
+==================================================
+PART 6 — DASHBOARD / LEAD DETAIL CLARITY
+==================================================
+
+Broker dashboard should clearly show:
+- New leads
+- AI working
+- Awaiting commitment
+- Committed and assigned
+- Committed but unassigned
+- Agent follow-up overdue
+- Needs human review
+- Messaging/consent issues
+
+Lead detail should have a simple top summary:
+- Who owns this lead?
+- What does the lead want?
+- What is the next step?
+- When is it due?
+- Is AI still working or is a human responsible?
+- What happened so far?
+
+Use a timeline if available.
+
+Do not make the broker read a giant list of fields to understand the lead.
+
+==================================================
+PART 7 — TEST MODE / DEMO DATA SAFETY
+==================================================
+
+Make sure demo/test leads:
+- are visibly marked as test/demo
+- do not trigger real billing/reporting metrics unless intended
+- do not text/call real people unless explicitly configured
+- can be cleaned up
+- do not confuse broker dashboards
+
+Add safeguards if missing.
+
+==================================================
+PART 8 — VALIDATION OUTPUT
+==================================================
+
+After changes, run:
+- typecheck
+- tests
+- build
+
+Then report:
+- every lead source found
+- whether each source is normalized
+- what role-facing UI was changed
+- technical terms replaced
+- files changed
+- tests added
+- commands passed/failed
+- remaining risks/TODOs
+
+Do not rebuild the marketing site.
+Do not add unrelated features.
+Do not create duplicate systems.
+Do not remove useful technical diagnostics from owner/super-admin mode.
+Focus on end-to-end working product behavior and clean broker/agent UX.

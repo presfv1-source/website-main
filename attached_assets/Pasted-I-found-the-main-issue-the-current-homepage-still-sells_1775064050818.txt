@@ -1,0 +1,484 @@
+I found the main issue: the current homepage still sells LeadHandler like a lower-friction SMS utility with “free trial / live in minutes / cancel anytime,” while your new vision is a high-ticket brokerage operating system for online leads. I’m pulling the exact mismatches now so the Replit instructions can tell it what to replace, not just what to add.
+
+Thought for 38s
+
+Yep — I looked through the zip, and the current marketing site is still selling the old version of LeadHandler.
+
+Right now the homepage is still positioned like:
+
+“SMS lead qualification”
+“free trial / no credit card”
+“live in minutes / cancel anytime”
+“tool that helps with follow-up”
+
+But your new vision is more like:
+
+premium brokerage growth infrastructure
+complete online lead operating system
+voice + SMS + appointment-setting + routing + accountability
+high-ticket, done-for-you / done-with-you
+replaces multiple broken pieces, not just one texting problem
+
+So Replit should not just “refresh the design.”
+It needs to reposition the entire frontend around a different category.
+
+what needs to change strategically
+
+The homepage should stop feeling like a SaaS utility and start feeling like a serious revenue system for brokerages buying online leads.
+
+The new message is not:
+“respond to leads by text faster.”
+
+The new message is:
+“LeadHandler runs your brokerage’s entire online lead intake and conversion layer — instantly answering, qualifying, calling, texting, booking, routing, following up, and exposing where money is being lost.”
+
+That means the site should feel:
+
+expensive
+sharp
+clear
+inevitable
+operational
+trustworthy
+not playful
+not startup-hacky
+not “try our little tool”
+
+what i found in your current code
+
+Main files:
+
+src/app/(marketing)/page.tsx
+src/components/marketing/hero-section.tsx
+src/components/marketing/HowItWorks.tsx
+src/components/marketing/product-proof.tsx
+src/components/marketing/why-broker-owners.tsx
+src/components/marketing/pricing-preview.tsx
+src/components/marketing/DashboardMockup.tsx
+src/lib/marketingContent.ts
+src/content/marketing-home.ts
+
+The biggest mismatch is:
+
+the visual style is decent
+but the words still undersell the company
+
+Examples:
+
+Hero still says “Stop losing internet leads to slow follow-up”
+CTA still feels low-ticket
+copy still frames you mostly as text qualification
+mockup still shows mostly chat/inbox instead of a full lead ops system
+pricing area still has leftover lower-friction SaaS language
+the homepage architecture is still “problem → text-based solution” instead of “complete revenue system”
+
+new homepage structure replit should build
+
+This is the structure I’d move to:
+
+hero section
+Goal: instantly position LeadHandler as the premium online lead conversion system for brokerages.
+
+Headline direction:
+“Your online leads handled from first contact to booked appointment.”
+or
+“The operating system for brokerage online leads.”
+or
+“Turn every online lead into an immediate conversation, qualification, and next step.”
+
+Subheadline:
+“LeadHandler answers inbound leads in seconds by voice and text, qualifies intent and readiness, books appointments, routes to the right agent, and keeps follow-up moving automatically — so brokerages stop wasting ad spend and stop relying on agents to do intake perfectly.”
+
+Hero CTAs:
+Primary: Book a Demo
+Secondary: See the System
+
+Do not lead with free trial.
+Do not lead with “no credit card required.”
+Do not lead with “cancel anytime.”
+
+For a premium product, the homepage should sell certainty, not cheapness.
+
+Hero right side:
+Replace the current dashboard-only mockup with a “system view” mockup:
+
+inbound lead sources
+AI voice answered
+AI text conversation
+qualification extracted
+appointment booked
+routed to agent
+owner visibility / reporting
+
+Basically the hero visual should show orchestration, not just messaging.
+
+credibility strip
+Under hero:
+Answers in seconds
+Voice + SMS
+Appointment setting
+Smart routing
+Broker visibility
+Follow-up automation
+
+Could also say:
+“Built for brokerages buying online leads at scale”
+
+problem section
+Headline:
+“Most brokerages don’t have a lead problem. They have a lead handling problem.”
+
+Cards:
+
+speed dies after hours
+agents don’t do intake consistently
+nobody owns the first five minutes
+ad spend disappears into bad follow-up
+CRMs store leads but do not convert them
+
+This section should make it obvious you are upstream of the CRM.
+
+what leadhandler actually does
+This should be the most important section.
+
+Not fluffy feature cards.
+A serious capabilities section.
+
+Six pillars:
+
+instant voice answer
+instant SMS engagement
+AI qualification
+appointment capture / commitment
+smart routing and escalation
+owner visibility and accountability
+
+Each card should explain business outcome, not just feature.
+
+Example:
+“AI voice response
+When a lead calls, LeadHandler answers immediately, handles first contact naturally, collects intent, and moves the lead toward the right next step before human delay kills momentum.”
+
+system flow section
+Headline:
+“How the system works”
+
+Flow:
+Lead source → AI answers → qualifies → books / commits → routes → follow-up continues → dashboard / reporting
+
+Important:
+This section should visually show a pipeline, not just 3 simple steps.
+Because your product is now broader than “respond, qualify, route.”
+
+product showcase section
+This should be more cinematic than the current dashboard mockup.
+
+Use tabs or stacked cards:
+
+voice call view
+SMS conversation view
+appointment / commitment view
+routing / agent handoff view
+owner dashboard view
+
+The current mockup is good for credibility, but it still looks like a texting tool.
+You now need “multi-surface product proof.”
+
+why broker owners pay premium pricing
+This section should justify the price.
+
+Cards:
+
+replaces missed speed-to-lead
+reduces ISA dependence
+increases agent efficiency
+protects ad spend
+creates accountability
+centralizes lead operations
+
+This is where you make it feel like a category-defining system, not a software subscription.
+
+ROI section
+Not a generic calculator.
+More premium.
+
+Should frame:
+“If you buy internet leads already, the cost of bad handling is usually far higher than the cost of LeadHandler.”
+
+Inputs:
+
+monthly lead volume
+avg close rate without LeadHandler
+assumed improvement in contact / qualification / appointment rate
+avg gross commission per closing
+
+Output:
+
+estimated additional conversations
+estimated additional appointments
+estimated additional closings
+estimated recovered commission
+compare to platform cost
+
+Tone should feel executive, not gimmicky.
+
+objections / trust section
+You need a section that handles premium objections:
+“We already have a CRM”
+“We already have admins / agents”
+“We don’t want AI sounding robotic”
+“We can’t switch numbers overnight”
+“What happens if agents don’t follow up?”
+“Can this work across multiple agents / teams / sources?”
+CTA section
+Not “start free trial.”
+Instead:
+“See how LeadHandler would run your brokerage’s online lead flow.”
+Buttons:
+Book a Demo
+Talk About Your Setup
+
+visual direction for replit
+
+Tell Replit the design should feel like:
+
+premium vertical SaaS
+brokerage infrastructure
+dark, polished, high-contrast
+minimal but dense with signal
+not too “friendly startup”
+not over-animated
+not colorful everywhere
+blue as an accent, not rainbow gradients all over
+strong spacing, sharp hierarchy, glass only where useful
+product-first, not decoration-first
+
+Keywords:
+“Apple x enterprise SaaS x premium operations software for real estate”
+
+Avoid:
+
+cheap startup CTA language
+too many little badges
+“free forever” energy
+fluffy AI buzzwords
+generic chatbot visuals
+long walls of marketing copy
+too many testimonials if you do not have strong real ones yet
+
+what the homepage should say now
+
+core positioning sentence
+
+Use something close to this:
+
+“LeadHandler is the online lead operating system for real estate brokerages — answering inbound calls and texts instantly, qualifying leads, booking next steps, routing to the right agent, and keeping follow-up moving automatically.”
+
+shorter version:
+
+“LeadHandler runs first contact, qualification, appointment setting, routing, and follow-up for your brokerage’s online leads.”
+
+best category statement
+
+Do not call it just:
+
+SMS platform
+texting tool
+chatbot
+qualification bot
+
+Call it:
+
+online lead operating system
+lead conversion infrastructure
+brokerage lead operations system
+AI lead handling system for brokerages
+
+what replit should change in code
+
+Replit should primarily replace or rebuild these:
+
+src/components/marketing/hero-section.tsx
+src/components/marketing/HowItWorks.tsx
+src/components/marketing/product-proof.tsx
+src/components/marketing/why-broker-owners.tsx
+src/components/marketing/pricing-preview.tsx
+src/components/marketing/DashboardMockup.tsx
+src/lib/marketingContent.ts
+src/content/marketing-home.ts
+src/app/(marketing)/page.tsx
+src/components/marketing/Navbar.tsx
+
+Navbar changes:
+Current nav is still too old-site/simple.
+New nav:
+
+Product
+How It Works
+ROI
+Pricing
+Demo
+Log In
+Book a Demo
+
+The CTA in nav should be “Book a Demo”, not “Get Started”.
+
+specific component plan for replit
+
+Tell Replit to build these sections/components:
+
+MarketingHeroV2
+CapabilityPillars
+BrokerageProblemSection
+SystemFlowSection
+MultiChannelShowcase
+ROISimulatorPremium
+ObjectionHandlingSection
+PricingForBrokerages
+FinalDemoCTA
+
+The homepage order should be:
+
+Navbar
+Hero
+Credibility strip
+Brokerage problem section
+Capabilities section
+System flow
+Multi-channel product showcase
+ROI section
+Objections / trust
+Pricing
+Final CTA
+Footer
+
+copy/paste prompt for replit
+
+Here’s the prompt I’d give Replit:
+
+Create a full homepage redesign for LeadHandler.ai that reflects our new premium positioning.
+
+Important: this is no longer just an SMS qualification tool. LeadHandler is now a high-ticket online lead operating system for real estate brokerages. It handles inbound online leads from first contact through qualification, appointment-setting, routing, follow-up, and broker visibility. It should feel like serious revenue infrastructure, not a lightweight startup SaaS.
+
+What the homepage must communicate:
+LeadHandler answers inbound calls and texts instantly, qualifies leads naturally with AI, books next steps, routes to the correct agent, keeps follow-up moving automatically, and gives broker-owners visibility into what is happening with every online lead.
+
+Brand feeling:
+Premium, sharp, operational, high-trust, expensive, minimal, polished, serious.
+Think Apple-quality design mixed with elite vertical SaaS for brokerages.
+Avoid playful startup energy, fluffy AI buzzwords, or cheap “free trial” style messaging.
+
+Do not position us as:
+
+just an SMS tool
+just a chatbot
+just a lead qualification assistant
+
+Position us as:
+
+the online lead operating system for brokerages
+a lead handling and conversion system
+premium brokerage revenue infrastructure
+
+Homepage goals:
+
+Immediately explain what LeadHandler does in one glance
+Show that it covers voice + SMS + qualification + appointment setting + routing + follow-up + visibility
+Justify premium pricing
+Make broker-owners feel this solves a painful operational problem
+Push users toward booking a demo, not signing up for a free trial
+
+Update the homepage structure to:
+
+Hero section
+Credibility strip
+Brokerage problem section
+Core capabilities section
+System flow section
+Product showcase section
+ROI section
+Objection handling / trust section
+Pricing section
+Final CTA
+
+Hero requirements:
+
+Strong premium headline
+Clear subheadline explaining the full system
+Primary CTA: Book a Demo
+Secondary CTA: See the System
+Visual should show orchestration across channels, not just a chat inbox
+Show voice, SMS, qualification, booking, routing, and reporting in the mockup
+
+Sections requirements:
+
+Problem section should explain why most brokerages lose money on online leads
+Capabilities section should show the product as a full operating system
+System flow should show the full pipeline from inbound lead to appointment / agent handoff
+Product showcase should include multiple states/views: call handling, SMS conversation, appointment capture, routing, owner dashboard
+ROI section should feel executive and premium, not gimmicky
+Trust section should handle objections like CRM overlap, AI quality, routing, number migration, and follow-up accountability
+Pricing section should support a premium product and lead users to book a demo
+
+Design system:
+
+Keep dark premium theme
+Clean spacing
+Strong typography
+Limited accent colors
+Use blue as the main accent
+Use subtle gradients and glass only where it improves depth
+No clutter
+No generic stock-landing-page feel
+
+Important copy changes:
+
+Remove “free trial”, “no credit card required”, and “cancel anytime” language from the main hero and main CTA areas
+Remove messaging that frames us mainly as texting software
+Replace low-ticket SaaS language with premium systems language
+Focus on outcomes: speed-to-lead, qualification quality, appointments, routing, accountability, recovered ad spend, broker visibility
+
+Please refactor these files as needed:
+
+src/app/(marketing)/page.tsx
+src/components/marketing/hero-section.tsx
+src/components/marketing/HowItWorks.tsx
+src/components/marketing/product-proof.tsx
+src/components/marketing/why-broker-owners.tsx
+src/components/marketing/pricing-preview.tsx
+src/components/marketing/DashboardMockup.tsx
+src/lib/marketingContent.ts
+src/content/marketing-home.ts
+src/components/marketing/Navbar.tsx
+
+Also create new components if needed for:
+
+brokerage problem section
+capabilities section
+multi-view product showcase
+objection handling section
+premium ROI section
+
+Use clean reusable data-driven content structures where possible, but prioritize a strong final homepage over over-abstraction.
+
+new hero copy option
+
+Headline:
+The operating system for brokerage online leads
+
+Subheadline:
+LeadHandler answers calls and texts instantly, qualifies every inbound lead, books the next step, routes serious opportunities to the right agent, and keeps follow-up moving automatically.
+
+Primary CTA:
+Book a Demo
+
+Secondary CTA:
+See the System
+
+new shorter hero copy option
+
+Headline:
+From first contact to booked appointment — handled.
+
+Subheadline:
+LeadHandler runs the first-contact, qualification, routing, and follow-up layer for your brokerage’s online leads across voice and SMS.

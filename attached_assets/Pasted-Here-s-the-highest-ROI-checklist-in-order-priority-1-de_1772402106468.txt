@@ -1,0 +1,224 @@
+Here’s the highest-ROI checklist in order.
+
+priority 1 — demo → activation bridge (BIGGEST win)
+
+Right now people can see it works. Next step: make them feel it works.
+
+Add to demo section:
+
+“Text this number to try it live”
+
+QR code to open SMS
+
+prefilled example messages:
+
+“I want to buy”
+
+“Just browsing”
+
+“Working with an agent”
+
+Why this matters:
+Broker brains only believe what they can test.
+
+You already mentioned this earlier — yes, this is still top priority after Twilio approval.
+
+priority 2 — broker-first hero clarity
+
+Your homepage should pass the 5-second broker test.
+
+Above the fold must instantly answer:
+
+who it’s for
+
+what it does
+
+what pain it removes
+
+Tight version that usually converts:
+
+Headline:
+Qualify Every Lead Automatically
+
+Sub:
+AI SMS assistant that filters, scores, and routes only serious buyers and sellers to your agents.
+
+CTA:
+See It Qualify a Lead
+
+If a broker has to think, you lose them.
+
+priority 3 — trust stack (conversion multiplier)
+
+Brokerages are skeptical by default.
+
+You need a visible trust section near the top:
+
+add:
+
+“Built for brokerages and teams”
+
+compliance-friendly messaging note
+
+uptime/reliability note
+
+early user quotes (even beta)
+
+Even 2–3 short testimonials dramatically help.
+
+priority 4 — qualification transparency page
+
+This is sleeper powerful for your ICP.
+
+Create a simple page:
+
+How LeadHandler Qualifies Leads
+
+Include:
+
+required signals
+
+readiness scoring concept
+
+human review safety net
+
+routing logic overview
+
+Why this works:
+
+Serious brokers ALWAYS ask:
+“How do you decide a lead is qualified?”
+
+If you answer before they ask → trust jumps.
+
+priority 5 — onboarding friction removal
+
+Your onboarding should feel stupid simple.
+
+Audit:
+
+Can a broker understand setup in under 60 seconds?
+
+If not, add:
+
+step progress bar
+
+“takes ~3 minutes” microcopy
+
+fewer visible fields at once
+
+default smart settings
+
+Goal: reduce perceived setup effort.
+
+priority 6 — agent routing visualization
+
+This is a high-perceived-value feature.
+
+On marketing/demo side, visually show:
+
+Lead → AI → Score → Routed to Agent
+
+Even a simple animated flow increases:
+
+perceived sophistication
+
+perceived automation
+
+willingness to pay
+
+Brokers love seeing the machine.
+
+priority 7 — pricing psychology tune
+
+Your current framing (from what you described) is good, but tighten messaging:
+
+Instead of:
+
+$99/month
+
+Anchor it as:
+
+Less than the cost of one missed closing.
+
+or
+
+Costs less than one ISA hour per week.
+
+Broker math > SaaS math.
+
+priority 8 — mobile polish check (don’t skip)
+
+A LOT of brokers will open on phone.
+
+Quick audit checklist:
+
+hero readable on phone
+
+demo buttons thumb-friendly
+
+no horizontal scroll
+
+inbox mockup readable
+
+QR visible on mobile
+
+This quietly affects conversion more than people think.
+
+priority 9 — error-state polish (advanced but valuable)
+
+Before launch, test ugly paths:
+
+no leads state
+
+no agents state
+
+human_review heavy state
+
+low confidence state
+
+Make sure every empty state explains what’s happening.
+
+Polished empty states = enterprise feel.
+
+priority 10 — launch readiness checklist (final gate)
+
+Before first brokerage:
+
+confirm:
+
+A2P approved
+
+opt-out handling visible
+
+duplicate send protection
+
+retry logic stable
+
+logs readable
+
+demo environment clean
+
+You’re honestly very close.
+
+real talk
+
+At your stage, distribution + trust > more features.
+
+You do NOT need:
+
+more AI complexity
+
+more dashboards
+
+more automations
+
+You need:
+
+brokers to believe it works
+
+brokers to try it
+
+brokers to trust routing
+
+You’re like 1–2 clean polish passes away from being ready to hunt your first brokerage.

@@ -1,0 +1,126 @@
+PROMPT 7: SMS Flow Hardening
+Make sure the core product actually works reliably.
+You are working on LeadHandler.ai. Read CODEBASE_AUDIT.md for context.
+
+TASK: Harden the SMS messaging flow so it's reliable and handles every edge case.
+
+THE CORE FLOW:
+Lead arrives (webhook/form) → System creates lead record → AI generates first message → Twilio sends SMS → Lead replies → Twilio webhook receives reply → AI processes and responds → Loop until qualified → Handoff to agent
+
+REQUIREMENTS:
+
+1. MESSAGE QUEUING:
+   - If Twilio is temporarily unavailable or rate-limited, messages should be queued and retried
+   - Implement a simple retry strategy: retry after 30s, 60s, 5min, then flag as failed
+   - Failed messages should be visible in the admin panel and trigger an alert
+
+2. TWILIO WEBHOOK RELIABILITY:
+   - Verify Twilio signature on ALL inbound webhooks (HMAC-SHA1 validation should already exist — make sure it's enforced)
+   - Return 200 to Twilio quickly (within 5 seconds) even if processing takes longer — process the message asynchronously
+   - Handle duplicate webhooks (Twilio sometimes sends the same message twice) — check message SID for deduplication
+
+3. OPT-OUT HANDLING (LEGALLY REQUIRED):
+   - If a lead texts STOP, UNSUBSCRIBE, CANCEL, END, or QUIT:
+     - Immediately mark the lead as opted_out in the database
+     - Send ONE final message: "You've been unsubscribed. Reply START to opt back in."
+     - NEVER send another automated message to this number
+     - Block the AI from responding to this lead
+     - Log the opt-out with timestamp
+   - If they text START: remove the opt-out flag, resume normal flow
+   - This is required by TCPA law — it must work perfectly
+
+4. TIME-OF-DAY RULES:
+   - Define acceptable messaging hours: 8:00 AM to 8:00 PM in the LEAD's timezone (or brokerage timezone if lead timezone is unknown)
+   - If a lead arrives outside these hours: create the lead record but QUEUE the first message for 8:01 AM the next morning
+   - If a lead REPLIES outside these hours: AI CAN respond (they initiated contact) but keep the response brief
+   - Make these hours configurable per brokerage in Settings
+   - Store the schedule in the brokerage settings table
+
+5. CONVERSATION STATE MANAGEMENT:
+   - Each lead conversation should have a clear state: awaiting_response, ai_conversing, qualified, handed_off, opted_out, dead
+   - The AI should NOT send messages to leads in handed_off state (the agent is handling it now)
+   - The AI should NOT send messages to leads in dead or opted_out state
+   - If an agent "hands back" a lead to AI, the state should change back to ai_conversing
+
+6. ERROR HANDLING:
+   - Invalid phone numbers: detect early (validate format on intake), mark lead as invalid, don't attempt to send
+   - Twilio errors (undeliverable, invalid number, blocked): catch the status callback, update lead status, flag for review
+   - OpenAI errors (timeout, rate limit, API down): queue a retry, if persistent, notify broker: "AI is temporarily delayed, lead [name] will be contacted shortly"
+   - If AI generates an empty or nonsensical response: don't send it, flag for human review
+
+7. CONSENT TRACKING:
+   - Record when and how each lead opted in (form submission timestamp, webhook source)
+   - Before sending any message, check: does this lead have recorded consent? If not, flag for review
+   - Store consent records in a way that could survive a legal audit
+
+8. MESSAGING DASHBOARD STATUS:
+   - The Dashboard already shows a "Messaging" status card (you showed it as "Degraded" in the screenshot). Make this accurate:
+   - Green "Operational" = Twilio is responding, messages are sending
+   - Yellow "Degraded" = Some messages are failing or delayed
+   - Red "Down" = Twilio is unreachable or campaign is suspended
+   - Show last successful inbound and outbound message timestamps
+
+Test the entire flow end-to-end. Create a test script that simulates: webhook intake → first message → lead reply → qualification → handoff, and verify every step works.
+
+
+PROMPT 8: AI Conversation Improvements
+Make the AI smarter and more useful.
+You are working on LeadHandler.ai. Read CODEBASE_AUDIT.md for context.
+
+TASK: Improve the AI conversation system to be smarter, more reliable, and more useful to brokers and agents.
+
+1. AI RESPONSE QUALITY CHECKS:
+   Before sending any AI-generated message to a lead:
+   - Check length: if response is > 300 characters, it's too long for SMS. Shorten or split.
+   - Check for hallucinations: AI should never mention specific listings, prices, or addresses unless the brokerage has provided that data
+   - Check for promises: AI should never say "I'll have an agent call you in 10 minutes" unless that's actually going to happen
+   - Check for empty/garbage: if response is empty, just whitespace, or clearly broken, don't send — flag for review
+
+2. IMPROVE THE HANDOFF MESSAGE:
+   When AI qualifies a lead and is ready to hand off to an agent, the handoff message to the lead should:
+   - Confirm what the AI learned: "Quick recap — you're looking to buy in [area], around [budget], hoping to move by [timeline]. Sound right?"
+   - Introduce the agent by first name: "I'm connecting you with [Agent First Name], who knows that area really well."
+   - Set expectations: "They'll reach out to you shortly."
+   - NOT say "I'm an AI" or "I'm a bot" — keep it natural
+
+3. AGENT HANDOFF NOTIFICATION:
+   When a lead is handed to an agent, the agent notification (SMS and/or in-app) should include:
+   - Lead name and phone number
+   - Score (0-100)
+   - Summary: "Buyer, Cedar Park, $400K, pre-approved, 2-month timeline"
+   - Key detail: "Lead mentioned they need good schools — use this in your first call"
+   - Link to the lead in LeadHandler (deep link to the conversation)
+
+4. KNOWN FIELDS INJECTION — VERIFY IT WORKS:
+   The system should inject known fields about a lead into the AI context so it never asks the same question twice. Test this:
+   - If a lead already provided their budget in message 2, the AI should NOT ask about budget again in message 5
+   - If a lead was imported with a source of "Zillow" and a property address, the AI should reference it: "I see you were checking out [address] on Zillow — are you interested in that property specifically or the area in general?"
+
+5. SMART CONVERSATION ENDINGS:
+   If a lead is clearly not interested, the AI should gracefully close:
+   - "No worries at all! If anything changes, just text back anytime and we'll be here."
+   - Mark lead as dead with reason: "declined_interest"
+   - Do NOT keep pestering them
+
+   If a lead asks to be called instead of texting:
+   - "Absolutely, let me have someone give you a call. What's the best time today?"
+   - Flag for agent with reason: "requested_call"
+   - Mark as needs_action with the call request details
+
+6. CONVERSATION ANALYTICS:
+   Track and store for each conversation:
+   - Number of messages exchanged
+   - Time to qualification (first message → qualified)
+   - Which qualification questions were answered vs skipped
+   - Whether the lead asked any objection-triggering questions
+   - Final outcome (qualified, dead, opted_out, still_conversing)
+
+   Make this data available on the lead detail drawer and aggregated on the Performance page.
+
+7. AI ERROR RECOVERY:
+   If the AI conversation gets stuck in a loop (asking the same thing repeatedly, or lead keeps saying "what?" and AI keeps rephrasing), detect this pattern after 3 repeated exchanges and:
+   - Flag for human review
+   - Send a message: "Let me have someone from the team reach out to you directly — hang tight!"
+   - Notify the broker
+
+Test all of these scenarios with sample conversations to make sure they work correctly.

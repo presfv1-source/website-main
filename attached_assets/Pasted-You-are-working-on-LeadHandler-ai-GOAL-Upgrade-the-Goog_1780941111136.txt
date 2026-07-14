@@ -1,0 +1,88 @@
+You are working on LeadHandler.ai.
+
+GOAL:
+Upgrade the Google Calendar verification appointment flow so Preston can record a Google OAuth verification video with a real, visible, information-rich test appointment.
+
+ISSUE:
+Right now Google Calendar only shows the red current-time line or a missing event message. The test appointment must create an actual Google Calendar event block with realistic LeadHandler context, not a thin placeholder.
+
+REQUIRED CHANGES:
+1. Inspect existing route:
+   - src/app/api/owner/qa/calendar-verification-appointment/route.ts
+   - src/app/app/settings/trust-center/TrustCenterClient.tsx
+   - src/lib/calendar/google.ts
+   - src/lib/calendar/availability.ts if relevant
+
+2. Keep the route owner/super-admin only.
+3. Keep the confirm token:
+   CREATE_CALENDAR_TEST_APPOINTMENT
+4. Create or update the synthetic lead with realistic demo data:
+   - Name: Jordan Ellis
+   - Phone: safe fake/test number
+   - Email: calendar-verification-test@leadhandler.ai
+   - Source: Website / Zillow test inquiry
+   - Status: appointment
+   - Assigned agent: signed-in connected user
+   - Summary: Buyer looking in League City/Webster, $550k-$650k, move within 60 days, wants a callback with an agent, no current agent.
+   - Lead type: buyer
+   - Timeline: 30-60 days
+   - Budget: $550k-$650k
+   - Area: League City / Webster
+   - Next step: 15-minute agent callback
+
+5. Create a real Google Calendar event one hour from now:
+   Title:
+   LeadHandler: Buyer Consult - Jordan Ellis (Test)
+
+   Location:
+   Phone callback - agent calls test lead
+
+   Description must include:
+   Lead: Jordan Ellis
+   Phone: [test phone]
+   Email: calendar-verification-test@leadhandler.ai
+   Lead source: Website / Zillow test inquiry
+   Qualified by: LeadHandler AI assistant
+   Next step: 15-minute agent callback
+   Summary: Buyer looking in League City/Webster, budget $550k-$650k, moving within 60 days, wants agent follow-up.
+   Key facts:
+   - Buyer lead
+   - Budget: $550k-$650k
+   - Timeline: 30-60 days
+   - Area: League City / Webster
+   - No current agent
+   LeadHandler link: [deep link to lead if available]
+   Note: Synthetic test lead created for Google OAuth verification. No real SMS was sent.
+
+6. Insert 3-4 realistic test messages into the messages table so the lead detail page looks believable.
+7. Return calendarEvent.htmlLink and only show success if the Google event was actually created.
+8. If Google returns “could not find requested event” or no eventId/htmlLink, show an error instead of success.
+9. In Trust Center, after success, show:
+   - Google Calendar event created
+   - Appointment time
+   - Lead name
+   - Open event in Google Calendar
+
+ACCEPTANCE CRITERIA:
+- Clicking Create Calendar test creates a visible event block in Google Calendar.
+- Opening the event shows the full LeadHandler appointment details.
+- The event is not just a red current-time line.
+- The event title, description, location, start, and end time are populated.
+- The route does not send real SMS, real lead emails, or attendee updates.
+- The test lead is clearly marked isTest/testLead/calendarVerification.
+- Existing Run a test lead and Clean up test leads still work.
+- npm run typecheck passes.
+- npm run build passes if available.
+
+DO NOT BREAK:
+- Clerk auth
+- Google Calendar OAuth connect/disconnect
+- Existing createCalendarEvent behavior
+- Twilio/SMS sending
+- Lead intake
+- Routing
+- Agent task creation
+- Trust Center simulator
+
+REPORT BACK:
+List exact files changed, what the test appointment now contains, whether typecheck/build passed, and the exact steps Preston should follow to record the Google video.

@@ -1,0 +1,62 @@
+ANSWERS TO YOUR QUESTIONS
+
+1. Organizations screen: I will toggle Organizations OFF in the Clerk Dashboard myself — give me
+   the exact click path. You handle the code side (see scope below).
+
+2. Production repair: yes, build it as a guarded owner-only endpoint on the deployed app,
+   exactly as you proposed: idempotent, prints everything it touches. Additional requirements:
+   - Defaults to DRY-RUN listing every record it WOULD change; executes only with an explicit
+     confirm=true parameter.
+   - It must NEVER modify my existing super_admin account (my main admin login — a different
+     email than presfv1@gmail.com).
+
+3. Replacement admin email: NONE. My current super_admin account stays exactly as it is.
+   presfv1@gmail.com becomes agent-only.
+
+SCOPE — BUILD IN THIS TASK
+
+A. The repair endpoint (super_admin-only, dry-run default, confirm=true to execute):
+   - Detach presfv1@gmail.com from the stray "Preston's Organization" and clean up that org.
+   - Attach presfv1@gmail.com to Test Realty (brokerage id 02569b41-13b8-43c8-9588-cd26515e3a0f)
+     as role = agent, linked to the EXISTING "Preston" agent record on that team (match by email).
+   - Dedupe: Test Realty's rotation shows TWO "Preston" agents — keep the presfv1@gmail.com one,
+     deactivate/remove the duplicate, preserving any lead assignments.
+   - Print a full summary of every record touched.
+
+B. Prevention:
+   - Invite-first: users who sign up via a Team → Invite Agent invite skip any org-creation step
+     and land directly in the inviting brokerage's agent workspace as role=agent, auto-linked by
+     email to their agent record.
+   - Users signed in with no brokerage membership and no pending invite see an in-app
+     "Ask your broker for an invite" screen — never an org-creation flow.
+   - No signup path can ever yield platform admin / super_admin. Platform admin is granted only
+     manually. Also make sure non-platform users never see the "Platform Admin" label anywhere.
+
+CONTEXT FOR A FUTURE TASK — DO NOT BUILD NOW, JUST CONFIRM YOU UNDERSTAND IT
+
+Agent calendar design (premise: agents use their own INDIVIDUAL Google Calendars, no shared team
+calendar). When we build the agent settings page later:
+   - Agents connect their own Google Calendar from a simple agent-level settings page (plus
+     mobile number and notification preferences).
+   - The AI books the callback the INSTANT it locks a time with the lead — booking never waits
+     for an agent to claim.
+   - The canonical booking is a LeadHandler DB record. It is projected as exactly ONE live Google
+     event on the currently-assigned agent's calendar.
+   - On claim / escalation / reassignment, the app MOVES the projection: delete the event from
+     the old agent's calendar, create it on the new agent's. Two live events for one booking must
+     never exist — this is how we prevent double-booking.
+   - Once agents have linked calendars, the AI should only offer slots that are free on the
+     assigned agent's calendar (free/busy check).
+
+GUARDRAILS (unchanged from the original task)
+- Checkpoint before changes; tell me its name.
+- Do NOT touch: /api/webhooks/*, /api/demo/*, sms/twilio/outbound send helpers, the conversation
+  engine, or anything messaging-related. (Sender pinning is a separate later task — leave it alone.)
+- Additive migrations only. Idempotent repair. Existing super_admin sign-in must work exactly as
+  before — verify this yourself and state the result.
+- Typecheck + build must pass.
+
+REPORT BACK
+Checkpoint name; every file changed with a one-line reason; the repair endpoint's URL and its
+dry-run output format; the exact Clerk Dashboard click path for disabling Organizations; and
+explicit confirmation of each guardrail, especially the super_admin sign-in check.

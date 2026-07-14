@@ -1,0 +1,31 @@
+PROMPT 2 — Trial System (Missing Entirely)
+Priority: HIGH — needed before launch
+Your pricing says "14-day free trial, card required upfront." The database has trialStartDate and trialEndDate columns on brokerages, but nothing actually enforces trial logic or sends trial lifecycle emails.
+Build the following:
+2A — Trial Enforcement
+In src/lib/guards.ts, update requireActiveSubscription() so that status === "trialing" is allowed but tracked. This already works — trialing passes through. Good.
+What's MISSING: when a trial expires (trialEndDate has passed but subscriptionStatus is still "trialing"), the brokerage should be blocked. Add a check:
+typescript// In requireActiveSubscription, after the existing status checks:
+if (status === "trialing" && session.trialEndDate) {
+  const expired = new Date(session.trialEndDate) < new Date();
+  if (expired) {
+    return Response.json(
+      { success: false, error: { code: "TRIAL_EXPIRED", message: "Your trial has ended. Please select a plan to continue." } },
+      { status: 402 }
+    );
+  }
+}
+You'll need to add trialEndDate to the Session interface and populate it in getSession().
+2B — Trial Lifecycle Emails
+Create src/lib/trialEmails.ts with these functions using the existing sendEmail() from src/lib/email.ts:
+
+sendTrialDay3Email(to, brokerageName) — "How's it going? Here's your webhook URL to start sending leads in."
+sendTrialDay7Email(to, brokerageName, leadCount, qualifiedCount) — "You've had X leads qualify this week. Here's what you're getting."
+sendTrialDay10Email(to, brokerageName) — "4 days left — which plan fits your team?"
+sendTrialDay12Email(to, brokerageName) — "Trial ends in 2 days. Your card will be charged on [date]."
+sendTrialExpiredEmail(to, brokerageName) — "Your trial ended. Reactivate here."
+
+2C — Cron Job for Trial Emails
+Create src/app/api/cron/trial-emails/route.ts:
+Use the existing cron-auth.ts pattern for auth. Query brokerages where subscriptionStatus = "trialing". For each, calculate days since trialStartDate and send the appropriate email. Use a trialEmailsSent jsonb field on brokerages (add migration) to track which emails have been sent so they only fire once.
+Register this as a daily cron in vercel.json under the existing cron config pattern.

@@ -1,0 +1,96 @@
+Before doing more feature work, verify the current workspace actually contains the latest stabilization changes. The uploaded zip still shows duplicate 0041 migrations and appears to be missing the expected idempotency fields/migration.
+
+Do a consistency audit first.
+
+Check and fix:
+
+1. Migration consistency
+- There must not be two 0041 migrations.
+- Weekly report migration should be resequenced after compliance.
+- Add/verify the idempotency migration for post-commitment side effects.
+- Confirm schema includes fields or durable metadata for:
+  leadConfirmationSentAt
+  agentHandoffNotifiedAt
+  calendarEventId
+  one active commitment task guard
+
+2. Post-commitment idempotency
+- Lead reply "1" or free-form time must create:
+  exactly one lead confirmation SMS
+  exactly one outbound message record
+  exactly one active commitment task
+  exactly one agent handoff
+  exactly one calendar event if calendar verified
+- Add tests proving this.
+
+3. Unified lead ingest
+- Map every lead source:
+  website lead form
+  generic webhook
+  Follow Up Boss/CRM
+  manual lead creation
+  inbound SMS
+  inbound voice/Retell
+  demo/test lead
+  rescue/reactivation
+- Make every source either use the same normalized ingest pipeline or document why it cannot.
+- Do not let direct findOrCreateLead paths bypass consent/dedupe/timeline/AI decision logic.
+
+4. Website lead intake
+- Keep marketing waitlist separate.
+- Add or verify a real brokerage website lead intake path that creates a lead through the normal pipeline.
+- Website lead with consent should be eligible for AI outreach.
+- Website lead without consent should not auto-SMS.
+
+5. Duplicate consent upgrade
+- When an existing/duplicate lead is updated through webhook/CRM/import, upgrade consent proof fields if incoming data is better:
+  consentStatus
+  consentSource
+  consentTimestamp
+  consentSourceUrl
+  consentTextVersion
+  consentCapturedBy
+  sendingPhoneNumber
+
+6. Agent onboarding
+- Do not just create an internal DB user.
+- Ensure the agent can actually access the app.
+- Use Clerk invitation or a clear account-creation flow linked by email.
+- Test:
+  broker invites agent
+  agent receives invite/sign-up link
+  agent logs in
+  agent role is agent
+  agent belongs to the correct brokerage
+  agent only sees assigned leads
+  agent can view handoff packet and mark outcome
+  agent cannot access billing/settings/admin pages
+
+7. Broker-friendly UI cleanup
+- Trust Center must not show raw vendor/dev language to brokers.
+- Replace broker-facing labels:
+  Twilio → Text Messaging
+  Retell → Voice Assistant
+  A2P 10DLC → Texting Approval
+  Messaging Service → Texting System
+  CRM API → Lead Source Connection
+  Webhook → Lead Intake Link
+  API Key → Connection Key
+  JSON/payload → Lead Data
+  Provider Error → Connection Needs Attention
+  SMS failed → Message Couldn’t Be Delivered
+  Consent unknown → Texting Permission Missing
+- Keep raw technical diagnostics only for super-admin screens.
+
+8. Validation
+Run:
+- npm run typecheck
+- npm test
+- npm run build
+
+Report:
+- exact migrations present
+- files changed
+- tests added
+- commands passed/failed
+- remaining launch blockers

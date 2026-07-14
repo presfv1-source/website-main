@@ -1,0 +1,193 @@
+Mobile & logical UX audit — New folder-build/src
+1. Lead drawer / LeadDetailScreen / More context / activity
+File	Issue	Suggested fix
+components/app/LeadDrawer.tsx (~1310–1318, ~1123–1141)
+Duplicate primary actions: header row and “What’s next” card both render the same buildPrimaryActions CTA (e.g. two Reopen on DEAD/OPTED_OUT, two Archive on COMPLETED).
+Drop the card button when it matches header primary/secondary, or remove CTA from the card and keep header only.
+lib/ui/labels.ts (~630–632, ~627–628)
+Reschedule on “closed” canonical states: buildPrimaryActions correctly omits reschedule for DEAD/COMPLETED, but COMMITTED_* / AGENT_WORKING still expose Reschedule if legacy status is Closed while canonical state lags.
+Gate RESCHEDULE on canonicalState + terminal status; after close, force canonical to DEAD/COMPLETED server-side.
+lib/ui/labels.ts (~309–318)
+buildCommandSummary for COMMITTED_ASSIGNED sets ctaKey: "reschedule" but LeadDetailScreen.handleSummaryCta has no reschedule case (no-op on full page).
+Map reschedule → handleAiFollowUp() or runHeaderAction("reschedule") on both surfaces.
+components/app/LeadDrawer.tsx (~2124–2200)
+No activity pagination/virtualization — ActivityTimeline renders all events; long threads inside nested scroll (overview → accordion) cause jank, not true infinite scroll.
+Cap to ~25 items + “Load more”; or virtualize list.
+components/app/LeadDrawer.tsx (~1396–1585, ~1236)
+More context hides score/path/activity behind accordion but duplicates snapshot (grid vs raw fields) — opening it on mobile means very long scroll.
+Mobile: show 3-line activity summary + link; keep heavy blocks desktop-only or collapsed by default with slimmer mobile variant.
+components/app/LeadDrawer.tsx (~1404–1428)
+Path to handoff uses text-[9px] step labels — illegible on small phones.
+Use text-[11px] and vertical stepper on <sm.
+components/app/LeadDrawer.tsx (~407, ~469)
+detailsOpen state is set/reset but never read — dead code from an older UI.
+Remove or wire to accordion default open state.
+components/app/LeadDrawer.tsx (~1236)
+Overview TabsContent is overflow-y-auto with no bottom safe-area padding (only Messages composer has env(safe-area-inset-bottom)).
+Add pb-[max(1rem,env(safe-area-inset-bottom))] on overview scroll container.
+components/app/LeadDrawer.tsx (~509–557)
+Messages tab uses aggressive auto-scroll + ResizeObserver — can fight user scroll on mobile when reading history.
+Only auto-scroll on send or when already within 120px of bottom; disable resize pinning after first paint.
+app/app/leads/[id]/LeadDetailScreen.tsx (~407–576)
+Full page repeats LeadCommandSummary + Actions panel (AI follow-up, Call, Open conversation, Change agent) — triple CTA stack vs drawer.
+On <md, collapse Actions into summary kebab; hide redundant buttons when summary already exposes them.
+app/app/leads/[id]/LeadDetailScreen.tsx (~654–740)
+ActivitySection renders full message bodies in overview (unbounded feed) — worse than drawer timeline.
+Mirror drawer: events only, tap → Messages tab; cap list length.
+app/app/leads/[id]/LeadDetailScreen.tsx (~212)
+Only root pb-[env(safe-area-inset-bottom)] — sticky header + tab bar don’t offset notch when sheet isn’t used.
+Pair with pt-safe on sticky header or rely on AppShell consistently.
+app/app/leads/[id]/LeadDetailScreen.tsx (~226)
+Title uses font-bold / text-gray-900 while app chrome uses font-display + #111.
+Use font-display + design tokens for parity with drawer/leads list.
+2. Exception inbox / yellow rescue click flow
+File	Issue	Suggested fix
+app/app/dashboard/components/ExceptionInboxPanel.tsx (~282–310)
+Row is a full-width button; Assign / Resolve / Re-engage are separate buttons — on narrow screens the row + CTA fight for width (no flex-wrap).
+Stack: row tap → drawer; CTA full-width below on <sm.
+app/app/dashboard/components/ExceptionInboxPanel.tsx (~170–177)
+Re-engage opens TriggerAiActionModal but row tap still opens drawer — correct, but Assign doesn’t open assign picker in drawer (only onOpenLead).
+Pass intent (?assign=1) or call setAssignPickerOpen after drawer open for cta === "assign".
+app/app/dashboard/DashboardClientContent.tsx (~160–165, ~224–231)
+Dashboard always uses drawer; mobile users on leads list get full page — inconsistent rescue/exception flow.
+On <md, onOpenLead → router.push(/app/leads/[id]) instead of drawer.
+app/app/dashboard/components/ExceptionInboxPanel.tsx (~219–223)
+Amber/yellow gradient hero is clear, but system rows aren’t clickable while lead rows are — mixed affordance.
+Make system rows link to Trust Center/settings or remove from tap-target copy.
+app/app/dashboard/components/RescueSummaryPanel.tsx
+“Yellow rescue” is a link to /app/rescue, not lead drawer — not broken, but naming confuses “rescue lead click” with exception inbox.
+Label dashboard card “Rescue queue” vs exception “Needs attention”.
+3. Full page vs drawer lead routes
+File	Issue	Suggested fix
+app/app/leads/LeadsPageClient.tsx (~1135–1138 vs ~1342, ~1513–1517)
+Mobile cards → /app/leads/[id]; desktop table → drawer — same product, two UX models; ?id= opens drawer on desktop only.
+Pick one: drawer everywhere with “Expand” link, or full page everywhere on touch.
+app/app/dashboard/DashboardClientContent.tsx (~94–97, ~224)
+Dashboard panels use drawer only — no full-page path on phone.
+Align with leads mobile rule above.
+components/app/Topbar.tsx (~294), lib/notifications/*, emails
+Deep links use /app/leads?id= (drawer on leads page), not /app/leads/[id].
+On mobile, notifications should deep-link to /app/leads/[id].
+components/app/LeadDrawer.tsx
+No “Open full page” link in drawer (comment in LeadsPageClient references shortcut, not found in drawer).
+Add header link href={/app/leads/${id}} for share/bookmark parity.
+app/app/conversations/page.tsx
+Redirects to /app/leads?id= — preserves drawer path only.
+Redirect mobile to /app/leads/[leadId] when leadId present.
+4. Analytics Performance mobile layout
+File	Issue	Suggested fix
+app/app/analytics/AnalyticsPageContent.tsx (~301–309, ~972–1004)
+sortedAgents + SortableHeader are unused — dead sortable table; mobile gets card/list only.
+Remove dead code or render compact sortable agent table.
+app/app/analytics/AnalyticsPageContent.tsx (~796–805)
+Agent Workload bar chart: XAxis agent first names at fontSize: 11 — overlaps on narrow widths.
+Rotate labels 45°, shorten names, or horizontal bar chart on <sm.
+app/app/analytics/AnalyticsPageContent.tsx (~748–760)
+Best Agents row: name + response + close % in one line — truncates on ~320px.
+Stack metrics under name on <sm.
+app/app/analytics/AnalyticsPageContent.tsx (~915–956)
+Source Performance table is horizontal-scroll only — no card fallback.
+Add stacked cards per source on <md.
+app/app/analytics/AnalyticsPageContent.tsx (~327–332)
+Date range change does window.location.reload() — harsh on mobile.
+Client-side refetch via router/searchParams.
+app/app/analytics/AnalyticsPageContent.tsx (~183, ~347)
+Headings use font-display + #111111 while body uses font-sans — mixed with slate pages.
+Standardize on text-foreground / font-sans for in-app analytics.
+app/app/analytics/MonthlySummary.tsx (~326–353)
+Nested Agent Performance table also overflow-x-auto only.
+Same card fallback as main Performance page.
+5. Agents page mobile table
+File	Issue	Suggested fix
+app/app/agents/AgentsPageContent.tsx (~459–500)
+Only a wide table (overflow-x-auto) — no md:hidden card list like Leads.
+Add mobile agent cards (name, activity score, conv %, tap → drawer).
+app/app/agents/AgentsPageContent.tsx (~465–470)
+On phone, Conv / Avg response / Closed / Handoff columns hidden — only Agent, Active toggle, Activity number.
+Show 2–3 KPI chips under name on mobile instead of hiding columns.
+app/app/agents/AgentsPageContent.tsx (~626–737)
+Entire <tr onClick> — Switch stops propagation but small hit target next to row navigation.
+Move Active switch out of row or use explicit “View” button.
+app/app/agents/AgentsPageContent.tsx (~638)
+Avatar uses font-display on initials while table body is font-sans.
+Use one font for data density.
+6. Inconsistent colors & fonts
+File	Issue	Suggested fix
+app/globals.css (~10–11)
+Tokens: --font-sans (Inter), --font-display (Sora).
+Document: display = marketing/headings; in-app tables use sans.
+app/layout.tsx (~106)
+Body default font-sans.
+—
+app/app/leads/LeadsPageClient.tsx, ExceptionInboxPanel.tsx, LeadDrawer.tsx
+Widespread hardcoded #111, #999, #f0f0f0 vs LeadDetailScreen gray/slate tokens.
+Replace with text-foreground, text-muted-foreground, border-border.
+app/app/leads/LeadsPageClient.tsx (~976)
+Broken class fragment border-[#ebebeb]:text-[#505060] (invalid Tailwind).
+Fix to proper border-[#ebebeb] (and dark variant if needed).
+components/app/LeadDrawer.tsx (~1039)
+SheetTitle uses default sans; lists use font-display.
+Use font-semibold sans for in-drawer titles.
+app/app/analytics/AnalyticsPageContent.tsx
+Charts hardcode #3b82f6, #1a1a1a tooltips — not theme tokens.
+Use hsl(var(--primary)) / popover colors.
+7. Safe area issues
+File	Issue	Suggested fix
+components/app/AppShell.tsx (~76)
+Main content pb-[calc(5rem+env(safe-area-inset-bottom))] for bottom nav — good.
+—
+components/app/MobileBottomNav.tsx (~33)
+Nav uses pb-safe pl-safe pr-safe.
+—
+components/app/LeadDrawer.tsx (~1656)
+Safe area only on message composer, not overview/accordion bottom.
+Add safe padding to all drawer scroll regions.
+components/ui/sheet.tsx (~63)
+Sheet z-50 same as bottom nav — drawer usually covers nav; when partially open, nav may peek.
+Raise sheet to z-[60] or hide bottom nav while drawer open.
+app/app/leads/[id]/LeadDetailScreen.tsx
+Message composer in tab lacks explicit safe-area (relies on page padding).
+Match drawer composer pb-[max(...)] on MessageComposer wrapper.
+8. Redundant buttons (Reopen, Reschedule, closed leads)
+File	Issue	Suggested fix
+components/app/LeadDrawer.tsx + lib/ui/labels.ts
+Reopen twice on DEAD/OPTED_OUT: header secondary + What’s next card (see §1).
+Deduplicate CTAs.
+lib/ui/labels.ts (~652–654)
+Reschedule as secondary for active committed states is correct; shows on closed only when canonical/state drift.
+Sync canonical on close; hide reschedule when status ∈ {converted, dead}.
+components/app/LeadDrawer.tsx (~1082–1108)
+Status <Select> still allows manual override while header shows Won/Lost pill — brokers can reopen via select without using Reopen.
+Disable select options when closed, or sync with Reopen/Archive actions only.
+app/app/leads/[id]/LeadDetailScreen.tsx (~558–568)
+Open Conversation duplicates summary secondary + Messages tab.
+Single “Messages” entry point on mobile.
+9. Sections useless on mobile / should be summarized
+File	Issue	Suggested fix
+components/app/LeadDrawer.tsx (~1431–1508)
+Score breakdown + component bars in More context — analyst UI on a phone.
+Show single score + top 2 gaps on mobile.
+components/app/LeadDrawer.tsx (~1552–1580)
+Good Lead / Bad Lead feedback buried in accordion — low discovery.
+Move to kebab menu or post-close prompt.
+app/app/leads/[id]/LeadDetailScreen.tsx (~587–600)
+Technical Details <details> — correct for owners, useless for agents (hidden by role).
+Keep owner-only; default collapsed.
+app/app/leads/[id]/LeadDetailScreen.tsx (~453–475)
+8-field Lead Snapshot grid on mobile (grid-cols-2) — dense.
+Show 4 key fields + “See all” sheet.
+app/app/analytics/AnalyticsPageContent.tsx (~528–591)
+Full funnel with per-stage conversion text — very long scroll on phone.
+Collapse to top 3 stages + “View full funnel”.
+app/app/analytics/AnalyticsPageContent.tsx (~962–966)
+WeeklySummary + MonthlySummary + LearningLoop below fold — heavy on mobile.
+Accordion sections or separate sub-routes.
+app/app/agents/AgentsPageContent.tsx (~435–441)
+CapacityCard above table — useful, but table below still dominates mobile.
+Merge capacity into per-agent cards.
+Quick priority order (launch-blocking feel)
+Duplicate Reopen/Archive/Reschedule CTAs in LeadDrawer.tsx (header + What’s next).
+Leads mobile → full page vs dashboard → drawer route split.
+Exception Assign not focusing assign flow after tap.
+Agents + Analytics tables without mobile card layouts.
+Activity feed unbounded in drawer accordion + full-page overview.

@@ -1,0 +1,277 @@
+# LeadHandler — Email & SMS Notification System Build Script
+
+## TASK
+Build the qualified lead email and SMS notification system for LeadHandler.ai from scratch. This is a backend-only feature. No UI needed.
+
+---
+
+## STEP 1 — DATABASE MIGRATION
+
+Add these two things to the database schema:
+
+1. Add column `qualification_summary` (text array) to the `leads` table
+2. Create a new `notification_logs` table:
+
+```sql
+CREATE TABLE notification_logs (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  lead_id UUID REFERENCES leads(id),
+  recipient_user_id UUID REFERENCES users(id),
+  channel TEXT CHECK (channel IN ('email', 'sms')),
+  status TEXT CHECK (status IN ('sent', 'failed')),
+  error_message TEXT,
+  sent_at TIMESTAMP DEFAULT NOW()
+);
+
+ALTER TABLE leads ADD COLUMN IF NOT EXISTS qualification_summary TEXT[];
+```
+
+Run this migration now.
+
+---
+
+## STEP 2 — CREATE `src/services/notificationSMS.ts`
+
+Use the existing Twilio integration already in the codebase. Do not reinstall or reconfigure Twilio — just import from wherever it's already set up.
+
+```typescript
+import twilio from 'twilio'; // use existing twilio client from codebase
+
+const client = twilio(process.env.TWILIO_ACCOUNT_SID, process.env.TWILIO_AUTH_TOKEN);
+
+export async function sendLeadQualifiedSMS(
+  to: string,
+  leadName: string,
+  leadId: string,
+  score: number,
+  bullets: string[]
+): Promise<void> {
+  const body = [
+    `New qualified lead via LeadHandler:`,
+    `${leadName} (Score: ${score}/100)`,
+    bullets.map(b => `• ${b}`).join('\n'),
+    `View: https://app.leadhandler.ai/c/${leadId}`
+  ].join('\n');
+
+  await client.messages.create({
+    body,
+    from: process.env.TWILIO_PHONE_NUMBER,
+    to
+  });
+}
+```
+
+---
+
+## STEP 3 — CREATE `src/services/notificationEmail.ts`
+
+Use the Resend integration already connected to this Replit project. Import the Resend client however it's currently set up in the codebase. If it hasn't been initialized yet, initialize it using the `RESEND_API_KEY` environment variable which is already injected by the Replit integration — do not ask the user for this key.
+
+```typescript
+export async function sendLeadQualifiedEmail(
+  to: string,
+  recipientName: string,
+  leadName: string,
+  leadPhone: string,
+  leadId: string,
+  score: number,
+  bullets: string[],
+  agentName: string
+): Promise<void> {
+
+  const conversationUrl = `https://app.leadhandler.ai/conversations/${leadId}`;
+  const timestamp = new Date().toLocaleString('en-US', { timeZone: 'America/Chicago' });
+
+  const html = `
+    <div style="font-family: sans-serif; max-width: 560px; margin: 0 auto;">
+      <div style="background: #0f172a; padding: 20px 24px;">
+        <span style="color: white; font-size: 18px; font-weight: 700; letter-spacing: -0.5px;">LeadHandler</span>
+        <span style="color: #94a3b8; font-size: 13px; float: right; margin-top: 3px;">${timestamp}</span>
+      </div>
+
+      <div style="padding: 32px 24px; background: #ffffff; border: 1px solid #e2e8f0;">
+        <p style="color: #64748b; font-size: 12px; font-weight: 600; letter-spacing: 1px; text-transform: uppercase; margin: 0 0 8px;">New Qualified Lead</p>
+        <h1 style="margin: 0 0 4px; font-size: 24px; color: #0f172a;">${leadName}</h1>
+        <p style="margin: 0 0 24px; color: #475569; font-size: 15px;">${leadPhone} &nbsp;·&nbsp; Score: <strong>${score}/100</strong></p>
+
+        <div style="background: #f8fafc; border-left: 3px solid #0f172a; padding: 16px 20px; margin-bottom: 28px;">
+          ${bullets.map(b => `<p style="margin: 0 0 8px; color: #1e293b; font-size: 14px;">• ${b}</p>`).join('')}
+        </div>
+
+        <a href="${conversationUrl}" style="display: inline-block; background: #0f172a; color: white; text-decoration: none; padding: 12px 24px; border-radius: 6px; font-size: 14px; font-weight: 600;">View Full Conversation →</a>
+
+        <p style="margin: 24px 0 0; color: #94a3b8; font-size: 13px;">Assigned to: ${agentName}</p>
+      </div>
+
+      <div style="padding: 16px 24px; background: #f1f5f9;">
+        <p style="margin: 0; color: #94a3b8; font-size: 12px;">LeadHandler.ai · You're receiving this because a lead was qualified on your account.</p>
+      </div>
+    </div>
+  `;
+
+  await resend.emails.send({
+    from: 'LeadHandler <notifications@leadhandler.ai>',
+    to,
+    subject: `New Qualified Lead — ${leadName}`,
+    html
+  });
+}
+```
+
+---
+
+## STEP 4 — CREATE `src/services/notificationService.ts`
+
+This is the main orchestrator. It gets called whenever a lead is qualified.
+
+```typescript
+export async function sendQualificationNotifications(leadId: string): Promise<void> {
+
+  // 1. Fetch lead with conversation, account, assigned agent, account owner
+  const lead = await db.query(`
+    SELECT 
+      l.*,
+      u.name as agent_name, u.email as agent_email, u.phone as agent_phone,
+      o.name as owner_name, o.email as owner_email, o.phone as owner_phone,
+      a.plan as account_plan,
+      array_agg(m.content ORDER BY m.created_at) as messages
+    FROM leads l
+    LEFT JOIN users u ON l.assigned_agent_id = u.id
+    LEFT JOIN accounts a ON l.account_id = a.id
+    LEFT JOIN users o ON a.owner_id = o.id
+    LEFT JOIN messages m ON m.lead_id = l.id
+    WHERE l.id = $1
+    GROUP BY l.id, u.id, o.id, a.id
+  `, [leadId]);
+
+  if (!lead) return;
+
+  // 2. Get or generate qualification bullets
+  let bullets = lead.qualification_summary;
+
+  if (!bullets || bullets.length === 0) {
+    try {
+      const transcript = lead.messages.join('\n');
+      const aiResponse = await openai.chat.completions.create({
+        model: 'gpt-4o-mini',
+        messages: [
+          {
+            role: 'system',
+            content: 'You are summarizing a real estate lead qualification conversation. Extract exactly 3 bullet points highlighting the most important qualification signals (budget, timeline, location, pre-approval status, motivation). Each bullet must be under 12 words. Return only the 3 bullets as plain lines, no numbers, no dashes, no preamble.'
+          },
+          { role: 'user', content: transcript }
+        ],
+        max_tokens: 150
+      });
+
+      const raw = aiResponse.choices[0].message.content || '';
+      bullets = raw.split('\n').map(l => l.trim()).filter(Boolean).slice(0, 3);
+
+      // Save to lead record
+      await db.query('UPDATE leads SET qualification_summary = $1 WHERE id = $2', [bullets, leadId]);
+
+    } catch (err) {
+      console.error('OpenAI bullet generation failed:', err);
+      bullets = ['Qualification details available in conversation'];
+    }
+  }
+
+  // 3. Build recipient list based on plan
+  const recipients = [
+    { name: lead.agent_name, email: lead.agent_email, phone: lead.agent_phone, userId: lead.assigned_agent_id }
+  ];
+
+  if (lead.account_plan === 'pro' && lead.owner_email !== lead.agent_email) {
+    recipients.push({
+      name: lead.owner_name,
+      email: lead.owner_email,
+      phone: lead.owner_phone,
+      userId: lead.owner_id
+    });
+  }
+
+  // 4. Send to each recipient
+  for (const recipient of recipients) {
+    // EMAIL
+    try {
+      await sendLeadQualifiedEmail(
+        recipient.email,
+        recipient.name,
+        `${lead.first_name} ${lead.last_name}`,
+        lead.phone,
+        leadId,
+        lead.score,
+        bullets,
+        lead.agent_name
+      );
+      await logNotification(leadId, recipient.userId, 'email', 'sent');
+    } catch (err) {
+      console.error(`Email failed for ${recipient.email}:`, err);
+      await logNotification(leadId, recipient.userId, 'email', 'failed', String(err));
+    }
+
+    // SMS
+    if (recipient.phone) {
+      try {
+        await sendLeadQualifiedSMS(
+          recipient.phone,
+          `${lead.first_name} ${lead.last_name}`,
+          leadId,
+          lead.score,
+          bullets
+        );
+        await logNotification(leadId, recipient.userId, 'sms', 'sent');
+      } catch (err) {
+        console.error(`SMS failed for ${recipient.phone}:`, err);
+        await logNotification(leadId, recipient.userId, 'sms', 'failed', String(err));
+      }
+    }
+  }
+}
+
+async function logNotification(leadId: string, userId: string, channel: string, status: string, error?: string) {
+  await db.query(
+    `INSERT INTO notification_logs (lead_id, recipient_user_id, channel, status, error_message) VALUES ($1, $2, $3, $4, $5)`,
+    [leadId, userId, channel, status, error || null]
+  );
+}
+```
+
+---
+
+## STEP 5 — ADD SHORT LINK REDIRECT ROUTE
+
+In the backend routes, add:
+
+```typescript
+app.get('/c/:leadId', requireAuth, (req, res) => {
+  res.redirect(`/conversations/${req.params.leadId}`);
+});
+```
+
+---
+
+## STEP 6 — HOOK INTO LEAD QUALIFICATION
+
+Find the function or route that handles updating a lead's status. After a lead status is set to `"qualified"`, add:
+
+```typescript
+if (newStatus === 'qualified') {
+  sendQualificationNotifications(lead.id).catch(err => 
+    console.error('Notification error (non-blocking):', err)
+  );
+}
+```
+
+Use `.catch()` so notification failures never block or crash the status update.
+
+---
+
+## IMPORTANT RULES
+
+- Do NOT reinstall Twilio or Resend — use existing integrations already in the project
+- Do NOT send notifications for any status other than "qualified"
+- Do NOT send duplicate notifications if status is re-saved without changing
+- Do NOT block the lead status update if notifications fail — always non-blocking
+- Notifications must work for both email-only recipients (no phone) and phone recipients
+- Match existing TypeScript patterns, naming conventions, and DB query patterns in the codebase

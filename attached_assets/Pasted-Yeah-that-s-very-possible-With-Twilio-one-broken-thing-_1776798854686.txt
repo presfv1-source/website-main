@@ -1,0 +1,165 @@
+Yeah, that’s very possible. With Twilio, one broken thing can make it feel like everything is broken.
+
+From everything you’ve told me, the likely failure points are these, in order:
+
+the number itself is not actually SMS-capable
+Go to Twilio → Phone Numbers → Manage → Active Numbers → click your number.
+Check:
+SMS enabled
+not just Voice
+the number is the one your app is actually using
+your app is using the wrong Twilio credentials
+In Replit env, make sure these are correct:
+TWILIO_ACCOUNT_SID
+TWILIO_AUTH_TOKEN
+TWILIO_PHONE_NUMBER
+
+Common issue:
+
+using parent account creds with a subaccount number
+or using a number in one subaccount but credentials from another
+
+That alone will break sending.
+
+your app is trying to send from a number format Twilio rejects
+Make sure all numbers are E.164:
++1713xxxxxxx
++1 then area code + number
+
+If you send 713... or (713) ..., Twilio can fail.
+
+your Twilio account / subaccount is not the one LeadHandler should be sending from
+Since your architecture is one subaccount per brokerage, you need to confirm:
+which subaccount the number lives in
+which subaccount your app is authenticating against
+whether your code is pulling the right brokerage Twilio creds
+
+If the app is still using one global SID/token while the number is in another account, messages won’t send.
+
+you are blocked by A2P / carrier restrictions
+If you’re sending to US mobile numbers and your campaign is not approved, messages may fail or get filtered depending on number type and route.
+
+Check in Twilio:
+
+Messaging → Logs → Errors
+Trust Hub / A2P status
+whether you’re using toll-free vs 10DLC
+whether the number is verified / attached correctly
+your webhook logic is broken before the send step
+Meaning:
+inbound webhook works maybe
+but your pipeline fails before calling client.messages.create(...)
+
+This is super common.
+
+Check your app logs for:
+
+did inbound webhook fire?
+did lead get created?
+did AI response generate?
+did code attempt Twilio send?
+did Twilio return SID or error?
+
+If no send attempt happened, then it’s your app logic, not Twilio.
+
+Twilio signature validation is rejecting inbound requests
+If your /api/webhooks/twilio/sms route is rejecting the request, the whole workflow dies before anything happens.
+
+Look for:
+
+403
+invalid signature
+request URL mismatch
+proxy / deployment URL mismatch
+body parsing changing raw request
+
+This is a very likely issue if inbound texts/calls are not hitting your app correctly.
+
+your messaging service / direct number setup is mismatched
+If your code sends via Messaging Service SID but the number is not attached properly, or vice versa, you can get silent confusion.
+
+Check whether your code sends with:
+
+from: +1...
+or
+messagingServiceSid: MG...
+
+Use one intentional method. Don’t half-configure both and forget which one the code actually uses.
+
+the number is not assigned to the workflow you think it is
+Inside the Twilio phone number config, check:
+incoming message webhook URL
+incoming call webhook URL
+whether those URLs point to your real production domain, not old Replit preview URLs
+
+A super common issue is the Twilio number still pointing to:
+
+old dev URL
+expired preview URL
+wrong route
+typo in endpoint
+Twilio is erroring and you just aren’t seeing the error yet
+You need the exact Twilio error code. Without that, it’s guessing.
+
+Go to:
+
+Twilio Console → Monitor → Logs → Messaging
+click a failed message
+read the error code and description
+
+That tells you way more than guessing.
+
+Best way to debug this fast:
+
+Step 1:
+Inside Twilio console, manually confirm the number exists and is SMS capable.
+
+Step 2:
+In Replit env, verify:
+
+SID
+token
+phone number
+subaccount vs parent account
+
+Step 3:
+Send one hardcoded test message directly from backend using Twilio only, no AI logic, no lead pipeline.
+
+Example test:
+
+const client = require("twilio")(process.env.TWILIO_ACCOUNT_SID, process.env.TWILIO_AUTH_TOKEN);
+
+async function test() {
+  const msg = await client.messages.create({
+    body: "LeadHandler test message",
+    from: process.env.TWILIO_PHONE_NUMBER,
+    to: "+1YOURNUMBER"
+  });
+  console.log(msg.sid);
+}
+
+test().catch(console.error);
+
+If this fails, the problem is Twilio/account/config.
+If this works, the problem is your app pipeline.
+
+Step 4:
+Check Twilio logs for the exact error.
+
+Step 5:
+Check your app logs for whether the send function is even being called.
+
+What I think is most likely from your setup:
+
+wrong subaccount credentials
+wrong webhook URL
+A2P/campaign state confusion
+sending logic never actually firing because pipeline breaks earlier
+
+If you want, paste me these 5 things and I’ll narrow it down fast:
+
+your Twilio env var names/which account they belong to
+whether you use direct number or Messaging Service
+a screenshot or text of one Twilio message error log
+your inbound webhook URL
+the exact send code you’re using

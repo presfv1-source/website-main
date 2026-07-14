@@ -1,0 +1,189 @@
+@import "tailwindcss";
+@import "tw-animate-css";
+@import "shadcn/tailwind.css";
+
+/*
+ * Typography rule (Task #196 — design token + typography pass)
+ * ------------------------------------------------------------
+ *  - `font-display` (Sora):    Marketing & top-level page headings only.
+ *                              Use for <h1> on PageHeader, hero/section
+ *                              headlines, and large in-app billboards
+ *                              (e.g. "Needs attention" dashboard hero).
+ *  - `font-sans` (Inter):      Everything else inside /app/* — tables,
+ *                              drawer/dialog titles, card titles,
+ *                              stat numbers, agent avatars, and any
+ *                              dense data surface. Density reads cleaner
+ *                              in a humanist sans than a display face.
+ *
+ * Rule of thumb: if it sits inside a row, cell, card body, modal, drawer,
+ * tooltip, or pill, it is dense data → use font-sans (no `font-display`).
+ *
+ * Color tokens (do NOT hardcode hex for greys/ink in /app/* components):
+ *  - text-foreground          // primary ink
+ *  - text-muted-foreground    // secondary / helper text
+ *  - border-border            // hairline borders and dividers
+ *  - bg-muted                 // subtle fills (chips, table headers)
+ *  - bg-popover / text-popover-foreground   // tooltips, dropdowns
+ *  Chart palette lives on the --chart-1..5 variables below.
+ */
+
+@custom-variant dark (&:is(.dark *));
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --font-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+  --font-display: var(--font-sora), ui-sans-serif, system-ui, sans-serif;
+  --font-serif: var(--font-sora), Georgia, serif;
+  --font-mono: ui-monospace, monospace;
+  --color-sidebar-ring: var(--sidebar-ring);
+  --color-sidebar-border: var(--sidebar-border);
+  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+  --color-sidebar-accent: var(--sidebar-accent);
+  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
+  --color-sidebar-primary: var(--sidebar-primary);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-sidebar: var(--sidebar);
+  --color-chart-5: var(--chart-5);
+  --color-chart-4: var(--chart-4);
+  --color-chart-3: var(--chart-3);
+  --color-chart-2: var(--chart-2);
+  --color-chart-1: var(--chart-1);
+  --color-ring: var(--ring);
+  --color-input: var(--input);
+  --color-border: var(--border);
+  --color-destructive: var(--destructive);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-accent: var(--accent);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-muted: var(--muted);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-secondary: var(--secondary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-primary: var(--primary);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-popover: var(--popover);
+  --color-card-foreground: var(--card-foreground);
+  --color-card: var(--card);
+  /* Marketing hero accent only; do not replace --primary */
+  --color-burnt-orange: var(--burnt-orange);
+  --radius-sm: calc(var(--radius) - 4px);
+  --radius-md: calc(var(--radius) - 2px);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) + 4px);
+  --radius-2xl: calc(var(--radius) + 8px);
+  --radius-3xl: calc(var(--radius) + 12px);
+  --radius-4xl: calc(var(--radius) + 16px);
+}
+
+/* Theme: primary is blue accent. Use hover:bg-primary/90 for buttons. */
+/* Marketing: single color system for all marketing pages. */
+:root {
+  --bg-dark: #0A0F1E;
+  --bg-mid: #F8FAFC;
+  --bg-white: #FFFFFF;
+  --accent: #111111;
+  --radius: 0.625rem;
+  --background: oklch(1 0 0);
+  --foreground: oklch(0.145 0 0);
+  --card: oklch(1 0 0);
+  --card-foreground: oklch(0.145 0 0);
+  --popover: oklch(1 0 0);
+  --popover-foreground: oklch(0.145 0 0);
+  --primary: oklch(0.45 0.2 264);
+  --primary-foreground: oklch(0.985 0 0);
+  --secondary: oklch(0.97 0 0);
+  --secondary-foreground: oklch(0.205 0 0);
+  --muted: oklch(0.97 0 0);
+  --muted-foreground: oklch(0.556 0 0);
+  --accent: oklch(0.97 0 0);
+  --accent-foreground: oklch(0.205 0 0);
+  --destructive: oklch(0.577 0.245 27.325);
+  --border: oklch(0.922 0 0);
+  --input: oklch(0.922 0 0);
+  --ring: oklch(0.55 0.2 264);
+  --burnt-orange: oklch(0.62 0.18 45);
+  --chart-1: oklch(0.646 0.222 41.116);
+  --chart-2: oklch(0.6 0.118 184.704);
+  --chart-3: oklch(0.398 0.07 227.392);
+  --chart-4: oklch(0.828 0.189 84.429);
+  --chart-5: oklch(0.769 0.188 70.08);
+  --sidebar: oklch(0.985 0 0);
+  --sidebar-foreground: oklch(0.145 0 0);
+  --sidebar-primary: oklch(0.45 0.2 264);
+  --sidebar-primary-foreground: oklch(0.985 0 0);
+  --sidebar-accent: oklch(0.97 0 0);
+  --sidebar-accent-foreground: oklch(0.205 0 0);
+  --sidebar-border: oklch(0.922 0 0);
+  --sidebar-ring: oklch(0.708 0 0);
+
+  /*
+   * Chart palette (Task #196). Kept in sync with
+   * `src/lib/ui/chart-tokens.ts` — that file is the source of truth
+   * for Recharts because SVG presentation attributes don't resolve
+   * CSS `var()` references. These variables exist so the palette is
+   * inspectable / themable from CSS too.
+   */
+  --chart-blue: #3b82f6;
+  --chart-blue-soft: #60a5fa;
+  --chart-green: #10b981;
+  --chart-green-soft: #34d399;
+  --chart-amber: #f59e0b;
+  --chart-amber-soft: #fbbf24;
+  --chart-violet: #8b5cf6;
+  --chart-violet-soft: #a78bfa;
+  --chart-rose: #f43f5e;
+  --chart-rose-soft: #fb7185;
+  --chart-cyan: #06b6d4;
+  --chart-cyan-soft: #22d3ee;
+  --chart-sky: #0ea5e9;
+  --chart-emerald: #059669;
+  --chart-grid: #f0f0f0;
+  --chart-axis-line: #e8e8e8;
+  --chart-axis-text: #999999;
+}
+
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+  }
+  html {
+    transition: background-color 0.2s ease, color 0.2s ease;
+  }
+  html,
+  body {
+    @apply bg-background text-foreground overflow-x-hidden;
+  }
+}
+
+
+@layer utilities {
+  .pb-safe {
+    padding-bottom: env(safe-area-inset-bottom, 0px);
+  }
+  .pt-safe {
+    padding-top: env(safe-area-inset-top, 0px);
+  }
+  .pl-safe {
+    padding-left: env(safe-area-inset-left, 0px);
+  }
+  .pr-safe {
+    padding-right: env(safe-area-inset-right, 0px);
+  }
+  .h-safe-bottom {
+    height: env(safe-area-inset-bottom, 0px);
+  }
+  .min-h-tap {
+    min-height: 44px;
+  }
+  .min-w-tap {
+    min-width: 44px;
+  }
+}
+
+@keyframes shimmer {
+  0% { transform: translateX(-100%); }
+  100% { transform: translateX(100%); }
+}
+
+/* Marketing: hero headings font-black/font-extrabold, section headlines font-bold, body text-gray-500/600 */

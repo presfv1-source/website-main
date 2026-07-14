@@ -1,0 +1,143 @@
+You are continuing work on LeadHandler.ai after cleanup/refactor work.
+
+Do not redesign the whole app.
+Do not add random filler features.
+Do not touch unrelated areas unless required.
+Keep the current design language and current product direction.
+
+Your next objective is to make LeadHandler feel necessary for broker owners, not just impressive.
+
+Core product positioning:
+LeadHandler should feel like a lead operations manager for a brokerage.
+It should feel reliable, clear, premium, and action-oriented.
+
+Build this in 3 parts, in this exact order.
+
+PART 1 — Broker Owner Operations Center
+
+Upgrade the owner/broker dashboard into a real command center.
+
+The dashboard should answer, at a glance:
+- are leads coming in
+- are messages going out
+- is routing working
+- what needs attention right now
+- is anything broken
+
+Add or improve these dashboard sections:
+
+A) summary metrics
+- new leads today
+- contacted today
+- qualified today
+- handoffs today
+- leads awaiting human follow-up
+- stale leads eligible for reactivation
+- appointments / booked outcomes if current data supports it
+
+B) business-facing system health
+Important product rule:
+Do not expose raw Twilio internals to broker owners.
+
+Broker owners should see simple health states like:
+- phone number connected
+- messaging active / degraded / offline
+- registration pending / approved / needs action
+- CRM connected / disconnected
+- last lead received
+- last outbound message
+- failed sends count
+- failed sync count
+- routing healthy / needs attention
+
+Do not show raw webhook URLs, Twilio SIDs, campaign IDs, provisioning payloads, or technical error dumps in broker-owner UI.
+That deeper detail should stay in founder / super admin / internal ops views only.
+
+C) action queue
+Create a prioritized action list with items like:
+- qualified leads waiting for assignment
+- handoffs waiting too long
+- failed notifications
+- failed CRM syncs
+- unassigned leads
+- stale leads ready for rescue
+- leads with no human response after handoff
+
+Each row should be actionable and link into the relevant lead/thread/page.
+
+D) test lead shortcut
+Add a clear Run Test Lead entry point from the owner dashboard.
+If a founder QA workspace already exists, connect to it here cleanly.
+
+Goal:
+This page should feel like a command center, not fluffy analytics.
+
+PART 2 — Human Takeover, Ownership, and Escalation
+
+Build or harden a clear ownership system so leads do not get lost.
+
+Each active lead/thread should have a visible ownership state such as:
+- ai_owned
+- human_owned
+- team_queue
+- closed / completed if appropriate
+
+Required behavior:
+- when AI is handling, it can respond normally
+- when a human takes over, AI must pause
+- ownership must be visible in the UI
+- owner/agent can return a thread to AI manually if allowed
+- handoff state must be obvious
+- no double-replies from AI after human takeover
+
+Add or improve:
+- one-click Take Over
+- one-click Return to AI
+- Assigned to visibility
+- Waiting on agent / Waiting on AI / Needs reassignment states
+- escalation timers for ignored handoffs
+- automatic surfacing of leads waiting too long
+
+If needed, add backend support and audit logging for ownership changes.
+
+Goal:
+A broker owner should trust that qualified leads cannot silently disappear.
+
+PART 3 — ROI / Value Proof Layer
+
+Make the app prove value in broker-owner language.
+
+Add a practical funnel view:
+source -> responded -> qualified -> handed off -> appointment -> closed
+
+Use existing data where possible.
+If appointment/closed tracking is incomplete, support manual status updates cleanly instead of faking precision.
+
+Add useful views like:
+- best lead sources by qualification rate
+- best agents by handoff response / outcome
+- time-to-first-response
+- AI qualification rate
+- influenced opportunities / influenced pipeline if supported by current data
+
+Keep this practical and believable.
+Do not overbuild enterprise BI.
+
+Implementation rules:
+- inspect the current codebase first and reuse existing services/components where possible
+- keep pages modular and avoid giant single-file components
+- avoid duplicate logic
+- prefer improving current owner/broker pages over creating unnecessary new tabs
+- if schema changes are needed, explain them before implementing
+- after coding, provide:
+  1. what changed
+  2. what files changed
+  3. what still needs manual testing
+  4. recommended next steps
+
+Success criteria:
+- broker owner can open the app and instantly know what is happening
+- broker owner can see what needs attention right now
+- broker owner can trust handoffs and ownership
+- broker owner can see proof that LeadHandler is producing value
+- product feels operationally premium, not like a chatbot demo

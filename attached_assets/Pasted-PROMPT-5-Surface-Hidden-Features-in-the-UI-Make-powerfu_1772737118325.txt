@@ -1,0 +1,91 @@
+PROMPT 5: Surface Hidden Features in the UI
+Make powerful features visible to users.
+You are working on LeadHandler.ai. Read CODEBASE_AUDIT.md for context.
+
+TASK: Several powerful features exist in the backend but are not visible or accessible in the UI. Surface them.
+
+1. LEAD SCORE VISIBILITY
+
+   The app computes a 0-100 lead score with field breakdowns (timeline, financing, location, budget, motivation, engagement). Make this visible:
+
+   a) Leads table: Add a "Score" column between the Lead name and Status columns. Display the score as a colored number:
+      - 80-100: text-green-600 font-bold
+      - 60-79: text-yellow-600
+      - 40-59: text-orange-500
+      - 0-39: text-gray-400
+      If no score yet, show "—"
+
+   b) Inbox sidebar: Show the score next to the status badge on each conversation preview. Small text, same color coding.
+
+   c) Lead detail drawer/panel: Add a "Score Breakdown" section. Show the overall score prominently, then below it show each factor:
+      - Timeline: [value extracted] → [points]
+      - Budget: [value extracted] → [points]
+      - Location: [value extracted] → [points]
+      - Financing: [value extracted] → [points]
+      - Motivation: [value extracted] → [points]
+      - Engagement: [value extracted] → [points]
+      Use small progress bars or a simple list for each factor.
+
+   d) Dashboard "Recently Qualified" section: Show the score next to each lead name.
+
+2. QUALIFICATION SUMMARY VISIBILITY
+
+   The AI generates a plain-English summary explaining why a lead scored the way it did. Surface this:
+
+   a) Lead detail drawer: Show the summary prominently at the top of the lead detail, in a highlighted card (bg-blue-50 border border-blue-200 rounded-lg p-4). Example: "Buyer in Cedar Park area, $400K budget, pre-approved with First National, wants to move within 60 days. High engagement — responded to all questions quickly."
+
+   b) Agent notification: When a lead is assigned to an agent (and they get an SMS notification), include the summary in the text message. The agent should know exactly who they're about to call without opening the app.
+
+   c) Inbox conversation view: Show the summary in a collapsible card at the top of the conversation, above the messages. Label it "AI Qualification Summary."
+
+3. GHOSTING RECOVERY STATUS
+
+   The app has a 4-step re-engagement cadence. Show where each lead is in the sequence:
+
+   a) On the lead detail drawer, if a lead is in a re-engagement sequence, show: "Re-engagement: Step [X] of 4 — Next message in [time]" with a subtle progress indicator.
+
+   b) On the Leads table, leads currently in re-engagement should have a small icon or indicator next to their status (like a small refresh/retry icon).
+
+   c) In Settings, if there's a Win Back Leads tab, show the re-engagement sequence steps so brokers understand what will happen: Step 1 (24hr): Quick check-in, Step 2 (72hr): Value offer, Step 3 (7d): Timeline re-check, Step 4 (14d): Close or keep. Allow brokers to toggle this on/off and adjust timing.
+
+4. ESCALATION VISIBILITY
+
+   a) Dashboard: If any qualified leads are waiting for agent response and approaching the escalation timeout, show a prominent warning card: "⚠️ 2 qualified leads waiting for agent response — escalation in 15 min." Color it amber/orange. This should be highly visible.
+
+   b) Leads table: Leads that have been escalated should show a small warning icon and "Escalated" indicator.
+
+5. INTEGRATION STATUS
+
+   In the Settings > Integrations tab, show real-time status for each connected integration:
+   - Connection status: green dot + "Connected" or red dot + "Disconnected"
+   - Last webhook received: timestamp
+   - Leads received this week: count
+   - Any recent errors: show last error message if applicable
+
+   For Follow Up Boss specifically: show the OAuth connection status and a "Test Connection" button.
+
+6. OBJECTION HANDLING SHOWCASE
+
+   In Settings > Assistant tab (where the conversation style picker is), add a section below the style picker called "Built-in Intelligence":
+   Show a collapsible list of capabilities the AI handles automatically:
+   - "Handles 'just browsing' responses"
+   - "Handles 'already working with an agent'"
+   - "Handles price pushback"
+   - "Handles 'send me listings' requests"
+   - "Handles scheduling requests"
+   - "Never asks the same question twice"
+   - "Separate buyer vs seller qualification flows"
+   This builds confidence for brokers that the AI is sophisticated.
+
+7. USAGE STATS ON BILLING PAGE
+
+   On the Billing page, below the plan cards, add a "This Month" usage section:
+   - Messages sent: [count]
+   - Leads received: [count]
+   - Leads qualified: [count]
+   - Leads auto-routed: [count] (Pro only)
+   - Average qualification time: [time]
+
+   This helps brokers see the value they're getting and justifies the monthly cost.
+
+For all of these changes, use the design system components (StatCard, DetailCard, StatusBadge, etc.) that should already exist from the previous task. Keep the styling consistent with the rest of the app.

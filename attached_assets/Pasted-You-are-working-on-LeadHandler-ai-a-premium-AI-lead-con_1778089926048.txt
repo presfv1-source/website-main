@@ -1,0 +1,68 @@
+You are working on LeadHandler.ai, a premium AI lead conversion system for real estate brokerages.
+
+Context:
+LeadHandler charges $1,997/month base. Brokers who haven't subscribed (or whose subscription has lapsed) should not have access to the main application. They should be redirected to a billing/upgrade page. This is essential before we take any real paying customers.
+
+Goal:
+Implement robust Stripe subscription gating so that all authenticated broker/agent/owner users must have an active subscription to access the main app.
+
+Current issue:
+Subscription gating may not be fully enforced — users who complete Clerk auth but haven't paid (or whose subscription has lapsed) may still reach the dashboard.
+
+Required changes:
+
+1. SUBSCRIPTION CHECK MIDDLEWARE
+In middleware.ts (Next.js middleware), after Clerk auth:
+  - For any authenticated user accessing protected app routes (e.g., /dashboard, /leads, /settings, and all subroutes):
+    - Check if the user's brokerage has an active Stripe subscription (status = "active" or "trialing")
+    - If not: redirect to /billing or /subscribe
+  - Exclude from the subscription check: /billing, /subscribe, /onboarding, /terms, /privacy, /api/webhooks/stripe (Stripe webhooks must always be accessible)
+
+2. HOW TO CHECK SUBSCRIPTION STATUS
+The subscription status should be stored on the brokerage record in the database (e.g., brokerages.stripeSubscriptionStatus or similar). Do NOT make a live Stripe API call in middleware — it's too slow. Instead:
+  - Stripe webhooks (customer.subscription.updated, customer.subscription.deleted, invoice.payment_failed) should update the brokerage's subscription status in the DB
+  - Middleware reads the DB (or checks a session/JWT claim) to gate access
+  Inspect the existing Stripe webhook handler to see if it already updates the brokerage record. If not, add the relevant event handlers.
+
+3. BILLING PAGE
+If /billing or /subscribe doesn't exist, create a simple page that:
+  - Explains that an active subscription is required
+  - Shows a "Subscribe Now" button that launches Stripe Checkout
+  - Shows the price: $1,997/month, includes 5 seats
+  - Is accessible without a subscription (obviously)
+
+4. STRIPE WEBHOOK EVENTS TO HANDLE (if not already handled)
+  - customer.subscription.created → set brokerage.stripeSubscriptionStatus = "active"
+  - customer.subscription.updated → update status field
+  - customer.subscription.deleted → set status = "canceled"
+  - invoice.payment_failed → set status = "past_due" and ideally send owner an alert
+
+5. OWNER EXCEPTION (optional but good)
+Owners with a "past_due" subscription should see a banner/warning but may still access the app for a grace period (e.g., 7 days) before full lockout. This prevents accidental lockouts from a failed payment card.
+
+Broker-facing language rules:
+- Billing page copy: "Your subscription is required to access LeadHandler. Start your subscription below to get started." 
+- Do not say "Stripe" on broker-facing pages. Say "billing" or "subscription."
+- Use clean, premium styling consistent with the rest of the app.
+
+Do not break:
+- Clerk auth flow
+- Existing Stripe webhook handling
+- Onboarding flow (should not be blocked by subscription gate)
+- /api routes that don't require a subscription (webhooks, public endpoints)
+- Lead intake API (this must never require a subscription check — it's called by external sources)
+
+Acceptance criteria:
+- A user who signs up via Clerk but has not paid cannot reach /dashboard
+- A user with an active subscription can reach /dashboard
+- A user whose subscription is cancelled is redirected to /billing
+- Stripe webhook correctly updates subscription status in the DB when subscription is cancelled/updated
+- Lead intake webhook (/api/webhooks/leads or similar) is NOT behind the subscription gate
+
+Test checklist:
+- Run typecheck/build
+- Test: log in as a user with no subscription — confirm redirect to /billing
+- Test: log in as a user with an active subscription — confirm normal access
+- Simulate a Stripe subscription.deleted webhook and confirm brokerage status updates in DB
+- Confirm /api/webhooks/* routes are never redirected
+- Report all changed files

@@ -1,0 +1,283 @@
+LeadHandler.ai — 2 Main Systems Vision Context
+
+Do not think about LeadHandler as a bunch of disconnected features.
+Do not think about it as a CRM with AI layered on top.
+
+LeadHandler should be understood as 2 top-level systems:
+
+==================================================
+SYSTEM 1 — LEAD EXECUTION INTELLIGENCE SYSTEM
+(this is the main customer-facing product)
+==================================================
+
+Definition:
+This system exists to manage brokerage leads from entry to real human follow-through.
+
+Its job is to:
+- engage leads instantly
+- understand each lead deeply
+- identify what is missing
+- decide what should happen next
+- coordinate commitment / handoff
+- support humans until real follow-through happens
+- prevent leads from dying silently
+
+Best one-line summary:
+AI owns the lead until a human is needed, then supports the human until follow-through happens.
+
+This system is the real product.
+This is the priority.
+This must be built before worrying about the internal operator/manager AI.
+
+--------------------------------------------------
+SYSTEM 1 is comprised of these core subsystems:
+--------------------------------------------------
+
+1. Intake / Ingress
+- lead enters from CRM / webhook / portal / form / ad / call
+- source detection
+- consent state
+- dedup / reopen / existing-owner logic
+- initial lead creation/update
+
+2. Conversation / Interaction
+- AI qualification
+- follow-up
+- objection handling
+- source-aware messaging behavior
+- voice / SMS behavior
+- question asking
+
+3. Lead State Intelligence
+- single source of truth for the live state of the lead
+- known facts
+- missing facts
+- blockers
+- urgency
+- ownership
+- conversation state
+- promise state
+- readiness
+- risk
+- pending human questions
+- suggested next question
+- suggested opener
+
+4. Orchestration / Next-Best-Action
+- decides what should happen next
+- ask one more question
+- continue qualification
+- secure commitment
+- assign to agent
+- send to broker review
+- re-engage later
+- escalate
+- stop / nurture
+
+5. Post-Qualification Decision + Commitment
+- what exact next step should be created once the lead is actionable
+- callback
+- consult
+- expectation-setting
+- task creation
+- deadline / urgency
+- preventing “qualified but no one acted”
+
+6. Handoff Intelligence
+- what happened
+- what matters
+- what is missing
+- what was promised
+- what the agent should do next
+- suggested opener
+- deadline / urgency
+- structured handoff packet
+
+7. Human Execution
+- broker approve / assign / reassign / rescue
+- agent contact / convert / update outcome
+- manual override only when useful
+- role-correct workflows
+
+8. Continuity / Rescue
+- did the agent act?
+- did the lead reply after handoff?
+- did the promised step happen?
+- should AI re-engage?
+- should broker be alerted?
+- should ownership change?
+- should the lead be rescued?
+
+9. Learning / Improvement
+- what messages work
+- what handoffs convert
+- what agents follow through
+- what sources convert
+- what missing fields matter most
+- what policies hurt/help outcomes
+
+--------------------------------------------------
+SYSTEM 1 current built foundations vs not-yet-built final layers
+--------------------------------------------------
+
+Already built or partially built foundations in current codebase:
+- inbound lead/message pipeline
+- real score engine
+- missing-fields computation
+- contradiction detection
+- ownership state
+- conversation state
+- soft handoff behavior
+- loop detection
+- source-specific playbooks
+- commitment/task basics
+- re-engagement cron
+- escalation cron
+- basic role split
+- notification basics
+- some routing logic
+- some voice/SMS pipeline behavior
+
+Not yet fully built / still needs to be built or completed:
+- final shared Lead State Intelligence layer as the central product brain
+- final next-best-action engine
+- final post-qualification decision + commitment engine
+- final handoff packet system
+- final continuity system
+- final broker operator control center
+- final agent execution layer
+
+These unfinished layers are the main product gap.
+The current code has foundations, but the full operating system experience is not complete yet.
+
+--------------------------------------------------
+Important System 1 philosophy
+--------------------------------------------------
+
+The product should not feel like:
+- a generic CRM
+- status dropdowns
+- a bunch of manual compose boxes
+- brokers acting like front-line texters
+
+The product should feel like:
+- an AI-operated lead conversion system
+- an ISA team in software
+- a system that understands what is going on in every situation
+- a system that recommends and coordinates the best next move
+
+For every lead, the system should always be able to answer:
+- what happened?
+- what do we know?
+- what is missing?
+- what is blocking progress?
+- who owns this lead?
+- what should happen next?
+- by when?
+- what was promised?
+- what is the risk if nothing happens?
+
+==================================================
+SYSTEM 2 — LEADHANDLER OPERATOR INTELLIGENCE SYSTEM
+(this is the internal manager / CEO / operator layer for LeadHandler itself)
+==================================================
+
+Definition:
+This is NOT the customer-facing lead-execution product.
+This is the internal intelligence layer that helps run LeadHandler as a business and platform.
+
+Its job is to understand:
+- brokerage health
+- lead-flow bottlenecks
+- where conversion is failing
+- where agents are not following through
+- where certain brokerage policies are hurting outcomes
+- where the product is weak
+- what system changes would improve ROI
+
+This system is long-term valuable, but it is NOT the first priority.
+
+--------------------------------------------------
+SYSTEM 2 is comprised of these core subsystems:
+--------------------------------------------------
+
+1. Brokerage Health Intelligence
+- which brokerages are succeeding / failing
+- which routing modes work
+- which brokerages have weak follow-through
+- where SLA or compliance problems exist
+
+2. Conversion Diagnostics
+- where leads stall
+- qualification-to-commitment drop-off
+- commitment-to-agent-action drop-off
+- agent silence
+- source-level issues
+- handoff failure points
+
+3. Product Operations Intelligence
+- system bottlenecks
+- broken workflows
+- weak automations
+- underperforming prompts/playbooks
+- recommendation of product/policy changes
+
+4. Platform Risk / Reliability Intelligence
+- webhook failures
+- message failures
+- retry / monitoring problems
+- escalation failures
+- subscription / brokerage state issues
+
+5. Internal Recommendation Layer
+- recommend brokerage policy changes
+- recommend routing adjustments
+- recommend continuity changes
+- recommend feature priorities
+- recommend operational fixes
+
+--------------------------------------------------
+SYSTEM 2 current built status
+--------------------------------------------------
+
+Mostly NOT built as a true system.
+
+Possible partial ingredients may exist:
+- logs
+- alerts
+- some dashboards
+- some metrics
+- some audit tables
+- some cron/reporting pieces
+
+But the final internal “manager of LeadHandler” product-ops AI is NOT built.
+
+This should be treated as a later-layer system after System 1 is strong.
+
+==================================================
+PRIORITY ORDER
+==================================================
+
+Build priority:
+
+1. System 1 — Lead Execution Intelligence System
+2. Then System 2 — LeadHandler Operator Intelligence System
+
+Do NOT let System 2 distract from finishing System 1.
+
+==================================================
+WHAT I NEED YOU TO DO NEXT
+==================================================
+
+Using the actual current codebase, I want you to map what is:
+- already built
+- partially built
+- missing
+
+for System 1 first, using the subsystem breakdown above.
+
+Then tell me the exact build order needed to complete System 1 in the cleanest way.
+
+Important:
+Do not answer with vague product theory.
+Use the actual repo/codebase and map it to these 2 main systems and their subsystems.

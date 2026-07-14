@@ -1,0 +1,46 @@
+Read replit.md first — it has the full project context (470 lines covering architecture, features, security, pipeline, billing, everything).
+
+This is LeadHandler.ai — an AI-powered SMS lead qualification and routing SaaS for real estate brokerages. Here's how to navigate:
+
+## Stack
+- Next.js 16 (App Router) + TypeScript + Tailwind CSS v4 + shadcn/ui
+- PostgreSQL (Neon) via Drizzle ORM
+- Clerk auth, Stripe billing, Twilio SMS, OpenAI AI, Resend email
+- NO Make.com. NO Airtable. Everything runs in this Next.js app.
+
+## Key directories
+- src/lib/db/schema.ts — database schema (all tables, columns, relations)
+- src/lib/db/queries.ts — all database queries
+- src/lib/pipeline/ — lead processing pipeline (ingest → qualify → score → route → notify)
+- src/lib/llm.ts — AI prompt system + conversation logic
+- src/lib/auth.ts — session + RBAC
+- src/lib/roles.ts — role hierarchy (agent < broker_essential < broker_pro < owner)
+- src/lib/entitlements.ts — plan-based feature gating
+- src/lib/guards.ts — API route protection
+- src/lib/stripe.ts — billing helpers
+- src/lib/twilio.ts + twilio-numbers.ts — SMS + number provisioning
+- src/app/api/ — all API routes
+- src/app/api/webhooks/ — Twilio SMS, Stripe, lead intake webhooks
+- src/app/api/cron/ — scheduled jobs (escalation, re-engage, sequences, trial emails)
+- src/app/app/ — protected app pages (dashboard, leads, inbox, settings, etc.)
+- src/app/(marketing)/ — public marketing pages
+- src/components/app/ — app UI components
+- src/components/marketing/ — landing page components
+- src/content/marketing-home.ts — all homepage marketing copy
+- src/lib/ui.ts — design system tokens
+- .cursor/rules/ — AI agent rules (Phase 0 guardian, coding standards)
+- vercel.json — cron job config for production
+
+## Critical rules
+- Light mode only — no dark: classes
+- Phase 0: no new features, no rewrites, no vanity UI — reliability only
+- Pipeline flow is load-bearing: ingest → qualify → score → route → notify — don't reorder
+- Twilio webhook paths are registered on live numbers — don't rename
+- Stripe webhook handler has idempotency logic — don't simplify
+- Marketing copy in marketingContent.ts is approved verbatim — don't rewrite
+- Pricing: Essentials $349/mo, Pro $999/mo (must stay in sync across Stripe, marketing, billing UI)
+
+## Current status
+- Pre-launch, pre-revenue
+- Blocked on Twilio A2P 10DLC campaign approval
+- All core features working (AI SMS, scoring, routing, billing, onboarding, notifications)

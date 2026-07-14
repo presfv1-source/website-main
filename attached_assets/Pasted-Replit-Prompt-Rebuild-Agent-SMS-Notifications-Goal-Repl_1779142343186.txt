@@ -1,0 +1,103 @@
+Replit Prompt — Rebuild Agent SMS Notifications
+Goal
+Replace the current agent-notification SMS system with two clean, distinct templates and kill duplicate sends. Agent SMS should look premium and force a clear next action.
+Current problem (do not ship as-is)
+When a lead is qualified, routed, and committed, the assigned agent receives:
+
+A long Lead assigned to you: SMS with the full AI scheduling proposal pasted into it
+A separate New lead / Intent: ... SMS
+
+This fires twice on a single state transition, AND the manual nudge button fires the same long template, so agents can get the same wall of text 2–3 times. The text also leaks internal plumbing (Source: sms, raw E.164 phone +14092043334, unlabeled Score: 64/100, last AI message dumped verbatim).
+What to build
+1. Three SMS templates (single send each)
+agentLeadRouted — fires once when a lead is routed BEFORE the callback commitment is locked.
+New qualified lead — {leadFirstName}
+{intent} · {area} · {budgetFormatted} · {timelineShort}{cashFlag}
+
+AI is locking in a callback time.
+Status: Awaiting lead confirmation
+
+{phoneFormatted}
+{leadLink}
+agentCommitmentLocked — fires once when the AI confirms a callback time with the lead.
+Callback locked — {leadFirstName}
+{committedDateTimeFormatted}
+
+{intent} · {area} · {budgetFormatted}{cashFlag}
+Confirm by {confirmDeadlineFormatted}.
+
+{phoneFormatted}
+{leadLink}
+agentNudgeReminder — fires only on manual broker nudge. Short, distinct.
+Reminder — {leadFirstName} ({committedDateTimeFormatted})
+{nextStepShort}
+
+{phoneFormatted}
+{leadLink}
+2. Helpers
+Find existing formatter utilities; otherwise create lib/sms/formatters.ts.
+
+formatPhone(e164) — +14092043334 → (409) 204-3334. Non-US falls back to original.
+formatSource(s) — sms→Text inbound, form→Online form, zillow→Zillow, idx→Website (IDX), webhook→Online lead. Unknown → Online lead.
+formatBudget(n) — 600000 → $600k, 1250000 → $1.25M.
+formatTimelineShort(raw) — "sometime in the summer" → Summer.
+formatCommittedDateTime(iso, tz) — Thu May 14 · 1:16 PM.
+formatConfirmDeadline(commitISO) — same-day cutoff like 6 PM today.
+cashFlag(lead) — return  · Cash if paymentMethod === 'cash', else empty.
+
+3. Trigger consolidation
+Audit every site that sends an agent SMS:
+
+Routing/assignment logic
+Commitment-confirmed event handler
+Manual broker nudge endpoint
+
+Rules:
+
+agentLeadRouted fires ONCE on assignment, even across retries.
+agentCommitmentLocked fires ONCE when commitment flips to committed.
+agentNudgeReminder fires only on manual nudge, uses the short template.
+If routed AND committed in the same flow, send agentCommitmentLocked only and skip agentLeadRouted.
+
+Add idempotency: persist last-sent template + timestamp on the lead-agent assignment so the same notification cannot fire twice within 60 seconds.
+4. Strip from all agent SMS
+
+The Source: sms line
+The numeric Score: 64/100 line (in-app only)
+The Latest: line dumping the AI's last message
+Any second link / duplicate preview card
+Raw E.164 phone numbers
+
+5. Link format
+One URL per SMS: https://leadhandler.ai/l/{shortId}. If short-link route doesn't exist, fall back to https://app.leadhandler.ai/leads/{id} and flag in the report.
+Acceptance criteria
+
+Intake → qualify → route → commit results in exactly TWO agent SMS, not three, no duplicates.
+Manual nudge produces exactly ONE agentNudgeReminder.
+Phone numbers all render as (XXX) XXX-XXXX.
+No agent SMS contains Source, Score: N/100, or Latest:.
+Exactly one tappable link per SMS.
+Typecheck passes. Build passes if applicable.
+
+Test checklist
+
+ Seed test lead via SMS source → agentLeadRouted arrives once, formatted as spec.
+ Confirm callback time → agentCommitmentLocked arrives once.
+ Hit manual nudge → agentNudgeReminder arrives once.
+ Seed lead via non-sms source → formatSource doesn't leak sms.
+ Lead with paymentMethod: cash → · Cash appears.
+ Lead with paymentMethod: financed → no Cash flag.
+ Simulate webhook retry firing agentLeadRouted twice in 30s → only one SMS sent.
+
+Do NOT break
+
+Lead intake / webhook handlers
+Lead detail page rendering
+Routing / assignment logic
+STOP / opt-out handling and consent tracking
+The first-touch AI-identity SMS to the lead
+Twilio infrastructure or A2P metadata
+Anything in the Post-Qualification Commitment System
+
+Preserve working logic
+This task changes only: agent-facing SMS text, the trigger/dedupe layer, and new formatter helpers. Do not rewrite the routing engine, qualification logic, or PQCS state machine. Flag unrelated bugs in the report, don't fix them.

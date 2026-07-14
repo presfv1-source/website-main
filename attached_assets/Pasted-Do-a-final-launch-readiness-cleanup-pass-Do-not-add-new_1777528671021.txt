@@ -1,0 +1,70 @@
+Do a final launch-readiness cleanup pass. Do not add new features.
+
+Fix these specific issues:
+
+1. Agent welcome/login link
+- In sendAgentWelcome, stop using /sign-in.
+- Use the real app route: /login or /signup.
+- Make sure NEXT_PUBLIC_APP_URL defaults to https://leadhandler.ai, not app.leadhandler.ai, unless production env explicitly says otherwise.
+- Welcome message should say: "Create your account or sign in to view your assigned leads."
+- Add/adjust tests so the agent welcome link points to an existing route.
+
+2. Agent onboarding
+- Verify the full flow:
+  broker adds agent → DB user created → welcome email/SMS sent → agent signs up/logs in with same email → syncRoleToClerk links Clerk user to existing DB user → role is agent → brokerageId is correct → agent lands in dashboard/leads.
+- If there is no Clerk invitation flow, make the copy clear that the agent needs to create an account using the invited email.
+- Agent must not access billing, settings, owner/admin pages, or other agents' leads.
+
+3. Real brokerage website lead intake
+- Keep /api/real-estate-inquiry as marketing/waitlist if needed.
+- Add or verify a real brokerage website lead intake endpoint that uses ingestLeadFromImport.
+- Website lead with consent should create a real lead and allow AI outreach if triggerAi is enabled.
+- Website lead without consent should not auto-SMS and should mark missing consent/manual review.
+
+4. Broker-facing copy cleanup
+Search broker/agent-facing UI and replace:
+- A2P SMS registration → Texting Approval
+- webhook URL → Lead Intake Link
+- webhook integration → Lead Source Connection
+- Set up webhook integration → Connect a lead source
+- CRM sync errors → Lead source issues
+- JSON export → Download lead data
+- API / payload / SID / provider / cron / Retell / Twilio should only appear in super-admin or collapsed advanced diagnostics.
+
+Check these files specifically:
+- src/app/app/onboarding/page.tsx
+- src/app/app/leads/page.tsx
+- src/app/app/dashboard/components/SystemHealthPanel.tsx
+- src/app/app/settings/page.tsx
+- src/app/app/settings/webhook/page.tsx
+- src/app/app/settings/sections/CrmIntegrationSection.tsx
+- src/app/app/settings/trust-center/TrustCenterClient.tsx
+
+5. Brokerage-specific texting readiness
+- Do not show texting as ready based only on platform env vars.
+- Broker readiness should depend on the brokerage having an assigned sender number and texting approval/system status.
+- Update settings/trust/dashboard health if they use global TWILIO_FROM_NUMBER instead of brokerage.twilioFromNumber.
+
+6. Migration/schema reproducibility
+- Verify DB schema has:
+  leadConfirmationSentAt
+  agentHandoffNotifiedAt
+  calendarEventId
+  partial unique index for one active commitment task per lead.
+- If using migrations, include the migration files.
+- If using drizzle push only, document exactly how production DB gets updated.
+
+7. Run validation
+Run:
+- npm run typecheck
+- npm test
+- npm run build
+- npm run test:e2e:flows if possible
+
+Report:
+- files changed
+- tests changed
+- commands passed/failed
+- whether agent invite/login was tested
+- whether website lead intake was tested
+- remaining launch blockers

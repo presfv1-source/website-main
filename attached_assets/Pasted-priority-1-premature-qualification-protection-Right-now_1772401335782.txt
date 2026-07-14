@@ -1,0 +1,134 @@
+priority #1 — premature qualification protection
+
+Right now you have hard gates (good)… but elite systems also add:
+
+intent certainty threshold
+
+Add a rule:
+
+if intent confidence < 0.7
+→ force human_review
+
+Why this matters:
+
+Internet leads often say vague stuff like:
+
+“maybe buying”
+
+“just looking”
+
+“seeing what’s out there”
+
+Without intent confidence gating, false positives creep in.
+
+priority #2 — contradiction detector (big accuracy boost)
+
+You mentioned some pipeline triggers — but make sure you explicitly catch:
+
+must-flag contradictions:
+
+timeline = “just browsing” AND urgency signals high
+
+says preapproved → later says not talking to lender
+
+says working with agent → later asks for showings
+
+price range unrealistic vs area (optional later)
+
+When detected:
+
+→ auto human_review
+→ reason code: CONTRADICTION_DETECTED
+
+This alone can cut bad routes noticeably.
+
+priority #3 — early conversation friction reduction
+
+Your micro-commitments are good.
+
+But elite ISA SMS flows also:
+
+✅ delay heavy questions
+✅ front-load easy wins
+✅ build momentum first
+
+Make sure your order is roughly:
+
+identity + context
+
+micro commitment
+
+intent
+
+timeline
+
+ONLY THEN financing/budget
+
+If you ask financing too early, reply rate drops.
+
+This is one of the most common hidden killers.
+
+priority #4 — broker-facing explanation layer (trust multiplier)
+
+Your LeadDrawer visuals are strong.
+
+But to really win brokers, add:
+
+“Why we qualified this lead” paragraph
+
+Auto-generate something like:
+
+Qualified because lead confirmed buying intent, 3–6 month timeline, and preapproval in progress.
+
+This reduces broker skepticism massively.
+
+Brokers don’t trust scores — they trust reasoning.
+
+priority #5 — agent feedback loop (future moat)
+
+This is your biggest long-term edge.
+
+Add a simple agent button:
+
+👍 Good lead
+👎 Not qualified
+
+Store:
+
+agentFeedback
+
+feedbackTimestamp
+
+agentId
+
+Weekly you can compute:
+
+false positive rate
+
+per-broker tuning
+
+model improvements later
+
+This becomes your data moat.
+
+priority #6 — ghost recovery smart stop
+
+Your cadence is good, but add:
+
+stop conditions:
+
+lead explicitly cold
+
+lead working with agent
+
+lead opts out
+
+confidence drops below threshold
+
+Otherwise you risk:
+
+carrier filtering later
+
+broker annoyance
+
+brand damage

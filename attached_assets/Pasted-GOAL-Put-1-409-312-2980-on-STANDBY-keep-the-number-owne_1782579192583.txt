@@ -1,0 +1,47 @@
+GOAL
+Put +1 409 312-2980 on STANDBY: keep the number owned in the Twilio account, but
+remove it from the live messaging service so it no longer routes to any brokerage
+(ready to assign to a new brokerage later). Also add a report that enforces the
+rule: one phone number per brokerage, one brokerage per messaging service.
+
+CONTEXT (live, verified 2026-06-27 — re-verify before mutating, don't trust blindly)
+- Live brokerage: "Test Realty" (id 02569b41-13b8-43c8-9588-cd26515e3a0f),
+  live number +18327803970 (PN14e60909cfb721658b9419111b4c7626) — KEEP.
+- Registered messaging service "Customer Care A2P Messaging Service":
+  MG5f7bb13264833ee4098a95e91755594f. Sender pool currently = +18327803970 (keep)
+  and +14093122980 (the 409 — remove from pool). 409 SID: PN7edc8841d1d80a39f9a31d1f15443194.
+
+HARD SAFETY RULES
+- NEVER release/delete a number (no incomingPhoneNumbers(...).remove()). Standby = stays owned.
+- NEVER remove +18327803970 from the pool; NEVER modify Test Realty.
+- After the change the pool MUST still contain +18327803970.
+- DRY-RUN by default; only mutate with --apply.
+
+BUILD scripts/standby-number.ts
+1. Twilio client from env. List MG5f7bb...'s sender pool; print {phoneNumber, sid}.
+2. Assert pool contains +18327803970 (abort if not). Find the +14093122980 entry.
+3. DRY-RUN: print the planned removal + resulting pool, change nothing.
+4. With --apply: remove ONLY the 409 entry via
+   client.messaging.v1.services('MG5f7bb13264833ee4098a95e91755594f').phoneNumbers(<409 sid>).remove();
+   re-list, assert pool == [ +18327803970 ], and confirm +14093122980 still appears
+   in client.incomingPhoneNumbers.list() (proves it's parked, not released).
+   Do NOT change the 409 number's own webhooks/config.
+
+BUILD scripts/check-one-number-per-brokerage.ts (report-only, never writes)
+- From the DB, FAIL if any number is on >1 brokerage, any service is on >1 brokerage,
+  or any brokerage has >1 number. Else PASS. Print brokerage -> number -> service.
+
+ACCEPTANCE
+- Dry-run changes nothing. After --apply: pool = [ +18327803970 ] only; 409 still
+  owned in the account; Test Realty unchanged; check script = PASS; build passes.
+
+TEST CHECKLIST
+1. Run both scripts dry-run, paste me the output before applying.
+2. After I confirm, run standby-number with --apply.
+3. Re-check /api/owner/twilio-debug: 409 still under numbersInAccount, Customer Care count = 1.
+4. Text 832 → AI still replies.
+
+DO-NOT-BREAK: 832 live path, Test Realty, the registered service (only remove 409 from
+its pool — don't delete the service), ownership of every number.
+
+REPORT BACK: dry-run output, then post-apply pool + proof 409 is still owned + PASS/FAIL.

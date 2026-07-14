@@ -1,0 +1,112 @@
+You are working on LeadHandler.ai, a premium AI lead conversion system for real estate brokerages.
+
+Important product rules:
+- Broker-facing UI must feel premium, clean, and non-technical.
+- Do not expose Twilio/provider/webhook jargon in normal broker-facing screens.
+- Preserve working auth, billing, routing, messaging, and lead intake logic.
+- Mobile iOS layout must be tested where UI is touched.
+- Do not overpromise AI behavior that is not implemented.
+
+============================================================
+GOAL
+============================================================
+Implement Gap 2 "persistent commitment pursuit" from the Hands-Off Workflow Audit: when a lead has been offered callback slots (initial offer OR post-reschedule) and goes silent, the system must NOT go quiet for days. Run an automated SMS cadence, then escalate to the broker exception surface.
+
+This fixes the canonical failure: lead qualified → offered times → replied "Reschedule" → AI offered alternates → lead silent 5+ days with no follow-up and no broker alert.
+
+============================================================
+CONTEXT (current code — read before editing)
+============================================================
+- Slot offer timestamp: `metadata.proposedSlotsAt` (ISO string), set in:
+  - `src/lib/pipeline/index.ts` ~732, ~753 (initial qualify → awaiting_commitment)
+  - `src/lib/commitment/confirmation-sms.ts` ~614 (`offerFreshSlotsAroundHint` resets slots + proposedSlotsAt)
+- Stale escalation today (WRONG for reschedule ghosts):
+  - `src/app/api/cron/commitment-timeout/route.ts` — only `conversationState === 'awaiting_commitment'` (lines 44–47), default window `policy.commitmentAttemptWindowMins` = 120 (`schema.ts` DEFAULT 120). One-shot escalate to `needs_action` + fallback SMS.
+- Qualification re-engage (DO NOT reuse for this feature):
+  - `src/app/api/cron/re-engage/route.ts` — `metadata.ghostRecoveryStep`, cadence 3h/1d/3d/7d, broad stale-lead query. NOT slot-pick pursuit.
+- Reschedule inbound:
+  - `handleReschedule` in `confirmation-sms.ts` ~222–287 sets `reschedule_requested` (~244). Keyword path (~272–283) sends two slot labels in SMS but does NOT write `proposedSlots` / `proposedSlotsAt` — fix this in this task.
+- Slot refresh helper to reuse:
+  - `offerFreshSlotsAroundHint` (~586–620) — updates `proposedSlots`, `proposedSlotsTimezone`, `proposedSlotsAt`, sets `awaiting_commitment`. For pursuit step 2 (+2h), call this or extract shared `refreshProposedSlots(leadId, preface)` — do NOT duplicate slot math.
+- Manual broker nudge (not a substitute for cron):
+  - `src/lib/leads/ai-follow-up.ts` — `commitment_nudge` intent for UI "Send follow-up"; keep behavior; cron is the automated Gap 2 path.
+- In-app notify on final escalation:
+  - `createInAppNotificationForBrokerage` in `src/lib/notifications/in-app.ts` (roles: owner). Type `escalation` or `system`.
+
+============================================================
+REQUIRED CHANGES
+============================================================
+
+1) NEW cron route: `src/app/api/cron/commitment-pursuit/route.ts`
+   - `GET`, `validateCronSecret` from `src/lib/cron-auth.ts`, `dynamic = "force-dynamic"`, `maxDuration = 60`.
+   - Query leads where:
+     - `conversationState IN ('awaiting_commitment', 'reschedule_requested')`
+     - `optedOut = false`, `consentedAt IS NOT NULL`
+     - `metadata.proposedSlotsAt` is a parseable ISO string
+     - brokerage has `twilioFromNumber` (or messaging service sid)
+   - Per lead, compute `elapsedMs = now - proposedSlotsAt`.
+   - Skip if lead replied after last slot offer:
+     - Compare latest inbound vs latest outbound `messages` for this lead (same pattern as `re-engage/route.ts` ~170–184). If inbound is newer than outbound, skip (and optionally reset `commitmentPursuitStep` to 0).
+   - Skip if `canSendOutbound` denies.
+   - Use NEW metadata keys (do NOT reuse `ghostRecoveryStep`):
+     - `commitmentPursuitStep`: number 0–5 (0 = no pursuit sent yet)
+     - `commitmentPursuitLastSentAt`: ISO string
+   - Cadence from `proposedSlotsAt` (hard cap 5 outbound pursuit messages):
+
+     | Step | After proposedSlotsAt | Action |
+     |------|----------------------|--------|
+     | 1 | +30 minutes | Soft check SMS: "Just making sure those times reached you — were any going to work?" |
+     | 2 | +2 hours | Call slot refresh (reuse `offerFreshSlotsAroundHint` or shared helper) with preface "Here are a few other windows:" — must persist `proposedSlots` + refresh `proposedSlotsAt` |
+     | 3 | +24 hours | Different angle: mention assigned agent name if `assignedAgentId` else "a specialist" — weekend/human tone, no new slots required |
+     | 4 | +48 hours | Escalation SMS: "I'll have {agentName} reach out personally to find a time that fits." |
+     | 5 | +72 hours | FINAL: set `status: 'needs_action'`, `needsActionReason` appropriate (e.g. `no_lead_response`), `conversationStateReason` documents pursuit exhausted. `createInAppNotificationForBrokerage` to owner. `recordLeadEvent` type e.g. `commitment.pursuit_exhausted`. Optionally `runPostQualificationDownstream` with `escalated: true` (mirror `commitment-timeout` ~133–142). Do NOT send a 6th pursuit SMS. |
+
+   - Only fire the step whose threshold is met AND `commitmentPursuitStep < stepNumber`. After send, set `commitmentPursuitStep = stepNumber` and `commitmentPursuitLastSentAt = now`.
+   - Use `sendSms` + `insertMessage` + respect `messagingServiceSid` like other crons.
+   - Global per-run cap (e.g. 200) to avoid timeout.
+
+2) FIX `handleReschedule` keyword path (`confirmation-sms.ts` ~272–284):
+   - When offering two formatted slots, persist `metadata.proposedSlots` (array of `{iso, label}`), `proposedSlotsTimezone`, and `proposedSlotsAt = new Date().toISOString()` on the lead row (same shape as pipeline).
+   - Keep `conversationState: 'reschedule_requested'` until lead picks; pursuit cron must include this state.
+
+3) Register route in Replit/deployment docs comment at top of file:
+   - Schedule: `GET /api/cron/commitment-pursuit` every **15 minutes** with `Authorization: Bearer $CRON_SECRET`.
+
+4) Tests: extend `src/__tests__/commitment-flow.test.ts` or add `commitment-pursuit.test.ts`:
+   - Lead `reschedule_requested`, `proposedSlotsAt` 31m ago, step 0 → step 1 SMS sent.
+   - Lead with inbound after outbound → skipped.
+   - Step 5 does not send SMS, updates status + notification mocked.
+
+============================================================
+ACCEPTANCE CRITERIA
+============================================================
+- Preston-pattern lead (`reschedule_requested`, stale `proposedSlotsAt`) receives automated follow-ups on schedule, not infinite silence.
+- `re-engage` cron behavior unchanged for qualification ghosts.
+- `ghostRecoveryStep` and `commitmentPursuitStep` never mixed on the same lead.
+- Pursuit SMS count ≤ 5 per slot-offer cycle; resetting `proposedSlotsAt` (new slot offer from inbound) resets `commitmentPursuitStep` to 0.
+- All outbound pursuit messages pass `canSendOutbound`.
+
+============================================================
+DO-NOT-BREAK RULES
+============================================================
+Do not rewrite unrelated systems.
+Do not remove existing working routes/components.
+Do not break Clerk auth, Stripe billing, Twilio webhooks, Retell webhooks, lead intake, or role gating.
+Do not change `commitment-timeout` in this prompt — Prompt B aligns it (avoid double-escalation).
+Do not repurpose `re-engage` route for slot pursuit.
+If you touch shared types/schema, update all references.
+
+============================================================
+TEST CHECKLIST
+============================================================
+After implementation:
+- Run `npm run typecheck` (and `npm run build` if env allows).
+- Seed or use owner test-lead API: lead in `reschedule_requested` with `proposedSlotsAt` backdated 35m → hit cron manually with Bearer secret → one soft-check SMS.
+- Backdate 2h5m → fresh slots SMS + metadata refresh.
+- Confirm `commitment-timeout` does not fire duplicate final SMS on same lead before Prompt B (note in report).
+- Report exactly what files changed and cron schedule added.
+
+============================================================
+EXPECTED REPORT BACK
+============================================================
+List files changed, cron schedule, sample JSON from manual cron GET, and any remaining gap (e.g. calendar only on verified Google — out of scope).

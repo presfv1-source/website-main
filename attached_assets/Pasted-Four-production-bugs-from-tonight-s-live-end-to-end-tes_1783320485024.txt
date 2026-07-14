@@ -1,0 +1,62 @@
+Four production bugs from tonight's live end-to-end tests, with evidence. Checkpoint first;
+tell me its name. Fix in this order. Typecheck + build must pass. Do not touch /api/webhooks/*
+transport, /api/demo/*, or Twilio config.
+
+ISSUE 1 — Booked callbacks don't create the calendar event when the commit is "unverified"
+Evidence: lead 385e92cc, commit metadata: commitmentVerified: false, calendarConnectedAtCommit:
+false on run 1; agent (presfv1@gmail.com, user 205601f9) connected their Google Calendar and a
+later booking STILL produced no event. Root cause to confirm: the post-commit flow only creates
+an event when `verified && agent.calendarConnected` — unverified commits (free-form times,
+slot picks without a fresh free/busy check) create NOTHING.
+Fix: whenever a commitment task is created and the ASSIGNED agent has a connected calendar,
+ALWAYS create the calendar event at the committed time (task deadline), verified or not. Keep
+the existing sentinel-claim/one-live-event logic and the move-on-reassign behavior. If the slot
+was not free/busy-verified, still create the event (the agent needs to see their commitment).
+
+ISSUE 2 — Agent handoff SMS is never sent (and never logged)
+Evidence: booking completed at Jul 6 2:14 AM, lead assigned to agent 205601f9; owner console
+Notification Logs show NO sms attempt at all (not sent, not failed, not skipped). The agent got
+the email but no text.
+Fix: on booking/handoff, send the agent an SMS to users.phone of the ASSIGNED agent. Diagnose
+why nothing fired (missing phone? quiet-hours gate? notification-tier gate? canSendOutbound?)
+and report the exact root cause. Requirements:
+- EVERY skip must write a Notification Logs row with a human-readable reason
+  ("skipped: agent_missing_phone" etc.) — silent skips are forbidden.
+- Agent/internal notifications are exempt from LEAD quiet-hours logic (agents want the buzz).
+- If the agent has no phone on file, say so in the log and send email only.
+
+ISSUE 3 — Accepted commitment gets forgotten, then slots are re-offered
+Evidence (tonight 1:43 AM): mid-qualification the lead wrote "12 15 works for me can we do
+Tuesday tho" → AI correctly replied "got it, we'll call you Tuesday at 12:15 PM. are you already
+working with an agent?" → lead answered "Nope" (final gate) → AI then RE-OFFERED slots: "let's
+lock in a quick call. Would Monday, Jul 6, 9:15 AM work, or is Monday 12:15 PM better?" The
+accepted Tuesday commitment was lost.
+Fix: once a commitment is accepted (commitmentAcceptedFor/committedAt in metadata, from ANY
+source — slot pick or free-form), the conversation must never offer slots again. When the final
+qualification gate completes after an accepted commitment, the closing message CONFIRMS the
+existing time ("you're all set — Preston will call you Tuesday, Jul 7 at 12:15 PM") and hands
+off. One commitment task per lead (respect the existing unique-active-task constraint).
+
+ISSUE 4 — Slot-pick parser booked the WRONG slot on a contradictory reply
+Evidence (run 1, 2:14 AM): offered "Monday 9:15 AM or 12:15 PM"; lead replied "12 15 works for
+me can we do Tuesday tho"; system logged sms_slot_pick and booked 9:15 AM (metadata
+commitmentSlotIso 2026-07-06T14:15:00Z) — wrong slot AND ignored Tuesday.
+Fix: (a) numeric variants "12 15", "1215", "12.15" must match the 12:15 slot, never fall back to
+slot #1; (b) when a reply contains BOTH a slot pick and an alternative day/time request, prefer
+the free-form alternative (like tonight's second run correctly did) or ask ONE clarifying
+question — never silently book the first slot.
+
+BONUS — jargon leak: the leads-list "Next Step" chip renders the raw internal string
+"callback_window: Monday, Jul 6, 9:15 AM". Route it through the humanize/label layer:
+"Call — Monday, Jul 6, 9:15 AM".
+
+ACCEPTANCE (state pass/fail with evidence)
+- Fresh test: qualification → plain slot pick → task created → calendar event EXISTS on the
+  assigned agent's connected calendar even when unverified → agent SMS logged as sent (or
+  logged-skipped with a reason if phone missing).
+- Mid-flow free-form commit ("can we do Tuesday at 12:15") → final gate answered → closing
+  message confirms Tuesday; no re-offer; exactly one active task; event at the Tuesday time.
+- "12 15" picks the 12:15 slot in a slots-only reply.
+- Leads list shows no raw callback_window text.
+
+REPORT: checkpoint name; per-issue root cause you found; files changed; each acceptance item.

@@ -1,0 +1,18 @@
+Flow 1: Lead comes in → AI responds → lead gets scored → lead gets routed to an agent
+This is the entire product. A lead texts the Twilio number, your webhook receives it, the AI engages in conversation, scores the lead 0–100, and routes it to the right agent based on the routing rules they set up in onboarding. If this flow breaks at any point, you don't have a product. Test this by texting the number yourself and walking through the full conversation until it routes you.
+Flow 2: Signup → onboarding → everything actually saves
+Someone signs up with Clerk, goes through all the onboarding steps (brokerage info, team setup, routing rules, CRM connection, SMS number), and all of that data actually persists to the database and configures their account correctly. Test this by creating a fresh account and going through onboarding end to end, then check the database to make sure everything landed.
+Flow 3: Trial → billing → payment
+Someone signs up, starts their 14-day Pro trial, and on day 14 Stripe actually charges the card they entered. Also make sure plan selection works — if they downgrade to Essentials before trial ends, they get charged $249 not $749. And the early-bird 50% discount needs to actually apply. Tell Replit: "Walk me through exactly what happens on trial day 14. Does Stripe auto-charge? What happens if their card fails? Where is the trial expiration logic — is it a cron job, a Stripe subscription schedule, or webhook-driven?"
+Flow 4: Ghosting recovery fires
+When a lead stops responding mid-conversation, does the system actually send follow-up messages on the right schedule? Or is that logic written but not hooked up to a scheduler? Ask Replit: "How does ghosting recovery get triggered? Is there a cron job or background process that checks for stale conversations and sends follow-ups?"
+Flow 5: Lead escalation works
+When a lead hits certain thresholds (high score, requests human, says something urgent), does it actually notify the assigned agent? How — email, SMS, in-app notification? Test this by texting the AI something like "I need to talk to someone right now" and see if escalation fires.
+Flow 6: Agent roles and permissions (RBAC)
+This is on your known bug list. Can an agent only see their own leads? Can a team lead see everyone's? Can an admin manage settings? Can an agent accidentally access the billing page or change routing rules? This is the RBAC fix you still need to ship.
+Flow 7: Webhook intake from lead sources
+Brokerages get leads from Zillow, Realtor.com, their website, PPC campaigns. Those leads need to flow into LeadHandler via webhook. Test that your webhook endpoint actually accepts a lead payload, creates the lead record, and triggers the AI to reach out.
+Flow 8: FUB integration pushes correctly
+When a lead gets qualified and routed, and the brokerage has FUB connected, does the lead actually show up in Follow Up Boss? Test this with your own FUB trial account — connect it in onboarding, run a lead through the full flow, and check FUB.
+How to systematically verify all of this: Tell Replit this —
+"I need you to audit every critical flow in the application and tell me, for each one, whether the logic is fully implemented, partially implemented, or just UI with no backend. Here are the flows I need verified: lead intake via webhook, AI conversation and scoring, lead routing to agents, ghosting recovery scheduling, escalation triggers, Stripe trial-to-paid conversion, RBAC enforcement, and Follow Up Boss push. For anything that's not fully wired up, tell me exactly what's missing.

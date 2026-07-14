@@ -1,0 +1,158 @@
+Replit — Update Role Access + Feature Placement (based on broker-realistic usage)
+
+Apply the following changes to the role access matrix + UI placement. This is important for real-world brokerage usage and prevents chaos in production.
+
+====================================================
+1) AGENT MUST HAVE LIMITED SETTINGS ACCESS
+====================================================
+
+Current: Agent has Settings ❌ and Profile/Notifications ❌
+Change: Give Agent a LIMITED Settings area so they can manage themselves.
+
+Agent should have:
+- Settings page ✅ (limited)
+- Settings > Profile ✅ (limited)
+  - allow: name, photo (optional), contact info display
+  - do NOT allow: brokerage-level settings
+- Settings > Notifications ✅
+  - allow: text/email toggles, quiet hours, notification preferences
+- Settings > Quick Replies ✅ (optional but recommended)
+  - allow: personal quick replies for faster responses
+  - broker can still have shared quick replies later if desired
+
+Agent should NOT have:
+- Billing
+- Routing
+- Agents management
+- Assistant Behavior controls
+- Integrations
+- Danger Zone
+
+UI NOTE:
+If Agent opens Settings, only show the tabs they can use.
+Do not render locked tabs for Agent.
+
+====================================================
+2) ASSISTANT (BEHAVIOR) SHOULD BE OWNER-CONTROLLED
+====================================================
+
+Reason:
+If broker_pro can freely change assistant behavior, you’ll get “AI started acting weird” support nightmares.
+This should be controlled by Owner (and Super Admin).
+
+Change access:
+- broker_pro: either VIEW-ONLY or VERY LIMITED controls (tone only)
+- owner: FULL edit access
+- super_admin: FULL access
+
+Recommended split:
+Assistant Behavior sections:
+A) “Tone & style” (safe)
+- broker_pro ✅ (edit allowed)
+- owner ✅
+B) “Qualification requirements + logic” (high risk)
+- broker_pro ❌ (view-only if you want)
+- owner ✅ (edit)
+C) “Compliance text + business hours behavior” (high risk)
+- broker_pro ❌
+- owner ✅
+D) “Advanced/system” (platform)
+- super_admin ✅
+
+UI NOTE:
+In broker_pro, either hide the tab completely OR show a read-only tab with a lock next to advanced controls.
+
+====================================================
+3) ROUTING CONTROLS LIVE IN ROUTING PAGE (NOT SETTINGS)
+====================================================
+
+Routing page must contain:
+- routing mode selection
+- routing weights (Pro)
+- capacity controls (Pro)
+- escalation toggles (Pro)
+- routing guarantees + routing health
+
+Settings page should NOT become a routing page.
+Settings is for preferences/config, Routing is for assignment logic.
+
+====================================================
+4) PERFORMANCE VS ROUTING SPLIT (KEEP IT CLEAN)
+====================================================
+
+Routing page:
+- “controls” only (toggles, weights, capacity, escalation rules)
+- minimal metrics (health: unassigned qualified, last routed)
+
+Performance page (Pro):
+- charts and breakdowns that justify routing decisions:
+  - avg time to qualify trends
+  - qualification rate
+  - agent performance charts
+  - lead sources ROI
+  - funnel
+
+No charts on Routing page.
+
+====================================================
+5) AVG TIME TO QUALIFY METRIC (ESSENTIAL VS PRO)
+====================================================
+
+Your current gating:
+- avg time to qualify stat is Pro-only
+
+This is okay for upsell, but do it in one of these two ways:
+
+Option A (upsell-friendly, recommended):
+- Essential: show the tile but display “—” with a small lock + tooltip “Pro metric”
+- Pro/Owner: show real value
+
+Option B (trust-friendly):
+- Essential: show the metric (because it proves the system works)
+- Pro: unlocks breakdowns (by agent/source/range)
+
+Pick one and apply consistently across Overview + Performance.
+
+====================================================
+6) SMS NUMBER TAB NAMING (BROKER-FRIENDLY)
+====================================================
+
+Even if the internal tab is “Twilio SMS Number”, the UI label must be:
+- “Business Texting Number”
+
+Access stays:
+- owner ✅
+- super_admin ✅
+- everyone else ❌
+
+====================================================
+7) FINAL MATRIX DELTAS (APPLY THESE)
+====================================================
+
+Navigation:
+- Settings:
+  - Agent: ✅ (limited)
+  - Broker Essential: ✅
+  - Broker Pro: ✅
+  - Owner: ✅
+  - Super Admin: ✅
+
+Settings Tabs:
+- Profile:
+  - Agent ✅ (limited)
+- Notifications:
+  - Agent ✅
+- Quick Replies:
+  - Agent ✅ (recommended)
+
+Assistant Behavior:
+- Broker Pro: view-only OR only “Tone & style”
+- Owner: full edit
+- Super Admin: full edit
+
+Everything else remains as currently defined:
+- Performance Pro-only
+- Billing owner+ only
+- Integrations + Danger Zone super_admin only
+
+END

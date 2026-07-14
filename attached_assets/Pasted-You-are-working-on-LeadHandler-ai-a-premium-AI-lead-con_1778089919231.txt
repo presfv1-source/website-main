@@ -1,0 +1,73 @@
+You are working on LeadHandler.ai, a premium AI lead conversion system for real estate brokerages.
+
+Context:
+Twilio A2P 10DLC and toll-free messaging verification requires that the business operating the messaging campaign has publicly accessible Terms of Service and Privacy Policy pages that include messaging-specific language. These pages must exist before we submit our messaging campaign for approval.
+
+Goal:
+Create /terms and /privacy routes with compliant, professional content. These are LeadHandler's own pages (not broker-facing legal pages).
+
+Current issue:
+We do not have confirmed /terms or /privacy routes. They may not exist or may be stubs.
+
+Required changes:
+
+1. Create or update app/terms/page.tsx (or pages/terms.tsx depending on routing style)
+Content must include:
+  - Company name: LeadHandler.ai
+  - What the service does (AI lead conversion for real estate brokerages)
+  - How the service is used (automated SMS and voice contact on behalf of subscribing brokerages)
+  - Messaging terms section: explain that end users (leads) may receive automated SMS messages from brokerages using LeadHandler; include how to opt out (reply STOP)
+  - Data use: we collect name, phone, lead source, conversation data for qualification purposes
+  - Standard ToS sections: acceptable use, limitation of liability, modifications to terms
+  - Effective date and contact email (use: legal@leadhandler.ai as placeholder — Preston will update)
+
+2. Create or update app/privacy/page.tsx (or pages/privacy.tsx)
+Content must include:
+  - What data we collect: name, phone, email, lead source, qualification data, conversation transcripts
+  - How we use it: to deliver the lead conversion service on behalf of subscribing brokerages
+  - SMS/messaging section: leads may receive automated messages; they can reply STOP to opt out; we do not sell phone numbers to third parties; message and data rates may apply
+  - Data retention and deletion
+  - Third-party services: Twilio (messaging), Retell (voice AI), OpenAI (AI processing), Clerk (auth), Stripe (billing)
+  - Contact email: legal@leadhandler.ai (placeholder)
+  - Effective date
+
+3. Both pages should:
+  - Use LeadHandler's standard layout/header/footer
+  - Be clean, readable, professional
+  - Not require authentication (publicly accessible)
+  - Be linked from the marketing landing page footer
+  - Be linked from the signup/onboarding flow footer
+
+4. Verify footer links:
+  - Check the main layout footer and add /terms and /privacy links if not already there
+  - Check the onboarding layout and add them there too
+
+Broker-facing language rules:
+- These are public pages, plain English is correct
+- No raw technical jargon about webhook payloads or database schemas
+
+Do not break:
+- Existing auth flow
+- Existing routes
+- Clerk auth
+- Stripe billing
+
+Acceptance criteria:
+- /terms loads publicly without login
+- /privacy loads publicly without login
+- Both pages contain messaging-specific language (automated SMS, opt-out instructions)
+- Both pages are linked in the site footer
+
+Test checklist:
+- Run typecheck/build
+- Navigate to /terms while logged out — it should load
+- Navigate to /privacy while logged out — it should load
+- Check footer on landing page for both links
+- Check footer in onboarding layout for both links
+- Report all changed files
+
+Before coding:
+- Check if /terms or /privacy routes already exist
+- Check the existing layout structure for where footer links live
+- Make the smallest safe changes
+- Do not rewrite unrelated systems

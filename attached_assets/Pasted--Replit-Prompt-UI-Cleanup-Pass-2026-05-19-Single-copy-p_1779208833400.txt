@@ -1,0 +1,198 @@
+# Replit Prompt — UI Cleanup Pass 2026-05-19
+
+Single copy-pasteable prompt covering five issues found in the live app walkthrough on 2026-05-19. See [[../../04-Product/UI-UX/UI Audit 2026-05-19]] for context behind each change.
+
+---
+
+## Copy-paste from here ↓
+
+```text
+You are working on LeadHandler.ai, a premium AI lead conversion system for real estate brokerages.
+
+Important product rules:
+- Broker-facing UI must feel premium, clean, and non-technical.
+- Do not expose Twilio/provider/webhook/database jargon in normal broker-facing screens.
+- No raw field names (e.g. `callback_window`, `lead_source_id`) visible to brokers.
+- Preserve working auth, billing, routing, messaging, and lead intake logic.
+- Mobile iOS layout must be tested.
+- Do not overpromise AI behavior that is not implemented.
+
+============================================================
+GOAL
+============================================================
+Ship a UI cleanup pass that fixes five issues uncovered in a live walkthrough on 2026-05-19. Each issue below is independent — implement all of them in one PR, in the order listed. Do not refactor anything outside these areas.
+
+============================================================
+ISSUE 1 — Lead detail side panel: workflow-first rebuild
+============================================================
+
+Current problems:
+- Header shows three competing status indicators (`5797m overdue`, `Agent working`, `Ready for Agent`) and no clear primary action.
+- The badge `5797m overdue` literally renders the minutes-since-due integer with an "m" suffix. Unreadable.
+- Six stacked cards with no hierarchy: Lead Profile, Assigned Agent, Still Needed, Conversation, Qualification Details, Overdue Task.
+- Raw field name `callback_window:` is shown directly to the broker.
+- `LATEST FROM LEAD: RESCHEDULE` renders the lead's literal message as an all-caps header instead of a message bubble.
+- `Still Needed Before Agent Handoff: Appointment not secured` is redundant with the header status and the overdue task card.
+
+Required changes:
+
+1. Header row (top of side panel), one row only:
+   - Left: lead name (truncated), phone number, source pill.
+   - Right: single status pill (computed below), primary action button, kebab menu for secondary actions.
+   - Primary action follows status: `Call now` if waiting on agent, `Confirm` if appointment booked, `Message` if mid-conversation, etc.
+   - Secondary actions in kebab: Reassign, Mark followed up, Reset, View technical details.
+
+2. Status pill — collapse the three current indicators into ONE label:
+   - Compute from existing state, do not add new fields.
+   - Labels: `New`, `Contacting`, `Qualifying`, `Waiting on agent`, `Booked`, `Closed`, `Lost`.
+   - If a task is overdue, append ` · Overdue Nd` where N is days, rounded down. If overdue < 1 day, show ` · Overdue`. Never render raw minutes.
+
+3. Body — replace the six stacked cards with this exact structure:
+   a. AI one-line summary (uses existing summary field if present; otherwise hide).
+   b. "What's next" block — single action with human-readable deadline. If a callback is scheduled, display:
+      `Callback window: Thu, May 14 · 1:15 PM` (or `Past due` in red if overdue)
+      One `Mark done` button.
+   c. Snapshot — 2-column tight grid: Type, Timeline, Budget, Area, Last seen, Agent. No card-within-card. No `Engagement: Active today` — replace with `Last seen: today` or remove if data unavailable.
+   d. Latest exchange — render last lead message and last sent message as actual chat bubbles (not labeled headers). Single `View full conversation` link.
+   e. `More context` — collapsed accordion containing what is currently called "Qualification Details."
+
+4. Tabs — keep two only: `Overview` and `Messages (N)`. If an Activity tab exists, fold its content into a collapsed section inside Overview.
+
+5. Strip raw field names everywhere on this panel:
+   - `callback_window` → `Callback window` (display label only, never the raw key).
+   - Any other `snake_case` strings rendered to the user must be replaced with Title Case display labels.
+
+Acceptance:
+- One status indicator in the header, not three.
+- No string matching the regex `\d+m overdue` is ever rendered.
+- No `snake_case` field name visible anywhere on this panel.
+- Lead detail panel fits a single mobile viewport without scrolling for the header + What's next + Snapshot.
+
+============================================================
+ISSUE 2 — Dashboard "Committed Leads" line
+============================================================
+
+Current problem: card body shows `callback_window: Thursday, May 14, 1:15 PM`.
+
+Required:
+- Replace with: `Callback scheduled: Thu, May 14 · 1:15 PM`
+- Reduce the row's status pills from four (`Warm` `Completed` `Consultation Booked` `Waiting for Agent`) to one: `Consultation booked · Waiting for agent`.
+- Apply this fix anywhere the same dashboard row component is reused.
+
+Acceptance: no `callback_window` string anywhere on the dashboard; max one status pill per committed-lead row.
+
+============================================================
+ISSUE 3 — Unify navigation
+============================================================
+
+Current problem: the app ships BOTH a bottom tab bar (Home, Leads, Inbox, Settings) AND a slide-out side drawer (Dashboard, Leads, Conversations, Rescue, Agents, Analytics, Routing, Billing, Settings, Admin, QA Workspace) with overlapping but inconsistently named destinations.
+
+Required:
+1. Delete the slide-out side drawer / hamburger menu from broker-facing pages. (Keep it only on Admin / QA Workspace.)
+2. On mobile and narrow viewports (< 768px): show a 4-icon bottom tab bar — `Home`, `Leads`, `Inbox`, `Settings`. These are the only top-level destinations.
+3. On wide viewports (≥ 768px): show a single left rail (~64px collapsed icons, ~220px expanded). Primary section at top contains the same four items. A "More" expander contains secondary items: `Agents`, `Routing`, `Analytics`, `Billing`. `Admin` and `QA Workspace` appear only for platform admin role.
+4. Reconcile naming — pick one label per destination:
+   - `Home` (not `Dashboard`)
+   - `Leads`
+   - `Inbox` (not `Conversations`)
+   - `Settings`
+5. Update all internal links, breadcrumbs, and route guards to match.
+
+Acceptance:
+- Only one navigation surface visible at a time per breakpoint.
+- No route in the app surfaces both "Home" and "Dashboard" labels for the same page.
+- Hamburger / drawer icon is gone from broker-facing pages.
+
+============================================================
+ISSUE 4 — Merge Leads + Conversations into one Inbox
+============================================================
+
+Current problem: `/leads` and `/conversations` are separate destinations. They are conceptually the same thing — every lead has a thread, every thread belongs to a lead.
+
+Required:
+1. Consolidate into a single page at `/leads`:
+   - Left column: list of leads, sorted by most-recent-activity by default. Keep all existing filter chips (status, source, agent).
+   - Right column: the redesigned lead detail panel from Issue 1.
+   - On mobile, the list is the default view; tapping a lead opens the detail panel as a full-screen sheet.
+2. Redirect `/conversations` → `/leads` permanently.
+3. Update the `Inbox` bottom tab to deep-link into `/leads` with a filter preset of "unread / has new message."
+4. Remove the old Conversations list component if nothing else uses it.
+
+Acceptance:
+- `/conversations` redirects to `/leads`.
+- Only one list-of-leads UI exists in the codebase.
+- The `Inbox` tab loads `/leads?filter=unread` (or equivalent).
+- Filter chips from the old Leads page still work.
+
+============================================================
+ISSUE 5 — Account page polish
+============================================================
+
+Current problems:
+- Account page sits on a blank canvas with hamburger-only navigation context.
+- 2FA row shows a "Coming soon" placeholder toggle.
+- Save Changes button is matte black, inconsistent with the app's blue accent.
+- Billing & Subscription is bolted onto the bottom of the Account screen.
+
+Required:
+1. Move the Account screen inside Settings as a sub-tab: `Settings → Account`. Inherit the unified left rail / bottom tab from Issue 3.
+2. Remove the 2FA row entirely. Do not ship "Coming soon" placeholders.
+3. Change the Save Changes button to the standard primary button (blue accent, matches the rest of the app).
+4. Split Billing & Subscription out into its own Settings sub-tab: `Settings → Billing`. Account screen should be one viewport tall.
+5. Account screen final layout: Profile card (avatar, name, email, role badge, Save Changes), Password row (Change), Sign out button. Nothing else.
+
+Acceptance:
+- `Settings → Account` is reachable from the unified nav; standalone `/account` route redirects there.
+- No "Coming soon" UI is visible to brokers.
+- Save Changes button matches primary button styling used elsewhere.
+- Billing has its own sub-tab.
+
+============================================================
+FILES / ROUTES LIKELY INVOLVED (verify before editing)
+============================================================
+- Lead detail side panel component (search for the file rendering "QUALIFICATION DETAILS" or "callback_window")
+- Dashboard committed-leads card component
+- Bottom tab bar component
+- Side drawer / hamburger component
+- App shell / layout wrapper
+- `/leads`, `/conversations`, `/account`, `/billing` routes
+- Settings page tab structure
+
+============================================================
+DO-NOT-BREAK RULES
+============================================================
+Do not rewrite unrelated systems.
+Do not remove existing working routes/components beyond what is explicitly called out.
+Do not break Clerk auth, Stripe billing, Twilio webhooks, Retell webhooks, lead intake, or role gating.
+Do not change the underlying data model — these are display-layer changes. If you must touch shared types/schema, update all affected references.
+Do not change any AI prompt or messaging logic.
+Preserve mobile iOS layout — test on a 390px-wide viewport at minimum.
+
+============================================================
+TEST CHECKLIST
+============================================================
+After implementation:
+- Run typecheck and build. Both must pass.
+- Open a lead with an overdue callback and verify: one status pill, no "Nm overdue" text, no `callback_window` string, action button is `Call now` or appropriate.
+- Open a lead with a booked consultation and verify the dashboard shows `Callback scheduled: ...` (no underscores).
+- Resize the window through 390px → 767px → 1024px and verify nav transitions from bottom tabs to left rail at 768px, with no hamburger drawer.
+- Hit `/conversations` and confirm redirect to `/leads`.
+- Tap the Inbox tab and confirm it lands on the unified leads page with the unread filter applied.
+- Open Settings → Account and verify no 2FA "Coming soon" row, blue Save Changes button, Billing has moved to its own sub-tab.
+- Test owner, broker, and agent roles. Admin and QA Workspace links only appear for platform admin.
+- Check empty / loading / error states on the lead list and lead detail panel.
+
+============================================================
+REPORT BACK
+============================================================
+When done, report:
+- Exact list of files changed.
+- Any places you found duplicate logic (e.g., two components rendering the same lead row) and whether you consolidated them.
+- Anything you could not finish or that remains unverified.
+- Screenshots (mobile 390px + desktop 1280px) of: lead detail panel, dashboard, unified inbox, settings → account.
+```
+
+## Notes
+- This prompt is intentionally bundled. Five issues, one PR — Preston confirmed this approach with the launch-readiness frame in [[../../01-Command-Center/Launch Readiness Scorecard]]: ship cohesive polish passes, not five separate small ones that drift.
+- All language replacements come from the rules in [[../../CLAUDE]] (`product language rules` section).
+- Source audit: [[../../04-Product/UI-UX/UI Audit 2026-05-19]].

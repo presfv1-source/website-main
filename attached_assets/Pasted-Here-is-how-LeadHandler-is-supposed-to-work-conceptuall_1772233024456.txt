@@ -1,0 +1,42 @@
+Here is how LeadHandler is supposed to work conceptually.
+
+The product is built for real estate brokerages. The core job of the system is to immediately engage new inbound leads by text, qualify them through natural conversation, and then route only the serious, ready leads to the right agent automatically.
+
+The biggest value is removing grunt work and protecting agents from junk leads.
+
+When a new lead comes in (from Zillow, HAR, website forms, etc.), the system should respond instantly by text in a professional, human-sounding way. The AI’s job is to have a short back-and-forth conversation that figures out what the person actually wants and how serious they are.
+
+While the conversation is happening, the system is quietly collecting key information like whether they are buying or selling, their timeframe, their price range or area, and whether they are ready to talk to an agent. The AI should not feel robotic or interrogative — it should feel like a helpful assistant guiding the conversation.
+
+Once the system has enough signal that the lead is legitimately worth an agent’s time, the lead is considered qualified. At that moment, LeadHandler’s job shifts from “qualification mode” to “routing mode.”
+
+If the brokerage is on the basic plan, the system does not automatically assign the lead. Instead, it notifies the broker or owner with a clean summary of the qualified lead so they can forward it manually if they want.
+
+If the brokerage is on the pro plan, the system automatically assigns the qualified lead to the most appropriate available agent based on the brokerage’s routing rules (like round robin or other distribution logic). The assignment should only happen once per lead and should feel fair and predictable to the brokerage.
+
+After assignment, the assigned agent is immediately notified with the important context so they can jump in without asking the same questions again. From the lead’s perspective, the handoff should feel smooth — like they are simply being connected to the right person.
+
+The AI should continue to act as a lightweight assistant in the conversation when appropriate, but it should never create confusion about who the human agent is. The experience must feel professional and trustworthy to both the lead and the brokerage.
+
+Reliability is extremely important. The system must avoid duplicate sends, double assignments, or missed leads. If something fails, the system should fail gracefully and still keep the lead engaged.
+
+From the broker’s point of view, the product must feel simple and hands-off. They should feel like:
+
+leads are being responded to instantly
+
+junk conversations are being filtered out
+
+good opportunities are being surfaced and routed automatically
+
+agents are getting fair distribution
+
+and they don’t have to babysit the system
+
+Everything in the UI and backend should support that core promise.
+
+The north star of the product is:
+
+Respond instantly.
+Qualify intelligently.
+Route fairly.
+Remove grunt work for the brokerage.

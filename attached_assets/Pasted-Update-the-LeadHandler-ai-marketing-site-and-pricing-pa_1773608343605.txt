@@ -1,0 +1,103 @@
+Update the LeadHandler.ai marketing site and pricing page to match a more premium brokerage-focused positioning.
+
+Do not redesign the whole site from scratch.
+Keep the current visual style unless a section clearly needs cleanup.
+Do not make the copy sound generic, overhyped, or cheesy.
+
+Main objective:
+Position LeadHandler as a serious lead operations platform for broker owners and teams, not just an AI texting tool.
+
+Pricing direction:
+- Essential: $349/month
+- Pro: $999/month
+
+Important:
+The site must justify these prices through positioning, clarity, and business outcomes.
+
+What to change:
+
+1. Homepage messaging
+Shift the core message away from generic “AI assistant” language and toward:
+- faster response to inbound leads
+- automatic qualification
+- cleaner routing and handoff
+- fewer dropped leads
+- stale lead rescue
+- broker-owner visibility and ROI
+
+The homepage should feel like:
+“LeadHandler runs lead operations for your brokerage.”
+
+2. Hero section
+Rewrite the hero and subheadline so they speak to broker-owner pain:
+- leads sitting too long
+- agents missing follow-up
+- poor visibility into source performance
+- wasted marketing spend
+- no clear accountability
+
+Avoid technical wording.
+Avoid talking about Twilio, webhooks, prompts, or infrastructure in customer-facing copy.
+
+3. Pricing page
+Update pricing to:
+- Essential: $349/month
+- Pro: $999/month
+
+Rewrite pricing cards so each plan clearly answers:
+- who it is for
+- what business problem it solves
+- what outcome it creates
+
+Do not present the plans as a giant random feature list.
+Group features by value and workflow.
+
+4. Plan comparison
+Rewrite the comparison table around business outcomes and operator value.
+
+Essential should feel like:
+- capture and respond fast
+- qualify leads automatically
+- route to the right agent
+- surface what needs attention
+- basic broker visibility
+
+Pro should feel like:
+- everything in Essential
+- human takeover and escalation
+- stale lead rescue
+- source-specific playbooks
+- stronger ROI and source reporting
+- higher accountability and broker-owner control
+
+5. Proof and trust sections
+Strengthen any sections related to:
+- why brokers trust the product
+- what happens after a lead comes in
+- visibility / accountability
+- proof of value
+- operational reliability
+
+If testimonials or logos are missing, create tasteful placeholder structure for them without faking customer claims.
+
+6. CTA strategy
+Make CTA language sharper and more premium.
+Prioritize actions like:
+- book demo
+- start trial
+- see how it works
+- run a test lead
+
+7. Final polish
+Audit the marketing site for:
+- weak or vague copy
+- underpriced-looking messaging
+- overly technical language
+- inconsistent plan language
+- sections that make the product feel smaller than it is
+
+After updating, provide:
+1. what changed
+2. files changed
+3. any copy decisions that still need founder input
+4. any sections that should be improved next

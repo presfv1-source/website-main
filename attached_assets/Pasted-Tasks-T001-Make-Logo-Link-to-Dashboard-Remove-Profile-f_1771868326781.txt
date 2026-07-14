@@ -1,0 +1,48 @@
+Tasks
+T001: Make Logo Link to Dashboard & Remove Profile from Sidebar
+Blocked By: []
+Details:
+In src/components/app/Sidebar.tsx, the logo already links to /app/dashboard for owners — verify it works for all roles
+Remove "Profile" / "Account" item from sidebar navigation in src/lib/nav.ts (line 68, the /app/account entry)
+Also remove it from mobile nav if present in src/components/app/MobileNav.tsx
+Keep the sign-out button accessible from the user section at bottom of sidebar or topbar account menu
+Files: src/components/app/Sidebar.tsx, src/lib/nav.ts, src/components/app/MobileNav.tsx
+Acceptance: Logo navigates to home/dashboard; no "Profile" link in sidebar
+T002: Fix Billing Page — Remove Fake Data, Payment Method, and Download Buttons
+Blocked By: []
+Details:
+In src/app/app/billing/BillingPageClient.tsx:
+Remove the entire "Payment Method" card section (lines ~222-248) — Stripe portal already handles this
+Remove the "Billing History" section with hardcoded fake invoice rows and non-functional Download buttons (lines ~250-296)
+Replace with a simple "View billing history & invoices" button that opens the Stripe customer portal (reuse existing handlePortal)
+Files: src/app/app/billing/BillingPageClient.tsx
+Acceptance: No fake data shown; billing history accessible via Stripe portal link
+T003: Consolidate Twilio/Intake Phone Number in Settings
+Blocked By: []
+Details:
+In SettingsPageContent.tsx, "Lead Intake Number" and "Twilio Phone Number" are separate fields but represent the same value
+Merge into a single "Your SMS Number" field with a copy button, editable by owners
+Files: src/app/app/settings/SettingsPageContent.tsx
+Acceptance: Single phone number field, copy-able, saves correctly
+T004: Wire Up Notifications Save Button in Settings
+Blocked By: []
+Details:
+The Notifications section Save button has no onClick handler
+Add notification preference columns to brokerages table and wire up save/load
+Files: src/app/app/settings/SettingsPageContent.tsx, src/lib/db/schema.ts, src/app/api/v2/brokerage/route.ts, src/lib/db/queries.ts
+Acceptance: Notification toggles save and reload correctly
+T005: Wire Up Advanced Section Save & Reset Buttons
+Blocked By: []
+Details:
+The Advanced section has qualification prompt and message template textareas with non-functional Save and Reset buttons
+Add schema columns (qualificationPrompt, firstMessageTemplate, followUpTemplate) to brokerages
+Wire Save to PATCH /api/v2/brokerage and Reset to restore defaults
+Files: src/app/app/settings/SettingsPageContent.tsx, src/lib/db/schema.ts, src/app/api/v2/brokerage/route.ts, src/lib/db/queries.ts
+Acceptance: Templates persist and Reset restores defaults
+T006: Remove Non-functional Dashboard "More Options" Buttons
+Blocked By: []
+Details:
+Dashboard has "more options" icon buttons on activity/chart cards with no handlers
+Remove them cleanly
+Files: src/app/app/dashboard/DashboardClientContent.tsx
+Acceptance: No dead buttons on dashboard

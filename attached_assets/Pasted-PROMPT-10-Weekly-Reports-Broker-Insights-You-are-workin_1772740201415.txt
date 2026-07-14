@@ -1,0 +1,47 @@
+PROMPT 10: Weekly Reports & Broker Insights
+You are working on LeadHandler.ai. Read CODEBASE_AUDIT.md for context.
+
+TASK: Build an automated weekly report system that emails brokers every Monday morning with performance insights.
+
+1. REPORT CONTENT:
+   Subject: "LeadHandler Weekly Report — [Brokerage Name] — [Date Range]"
+
+   Include:
+   - Total leads received (and +/- vs prior week)
+   - Leads qualified (count and % of total)
+   - Leads assigned to agents
+   - Leads converted (if tracked)
+   - Average qualification time
+   - Top lead source by volume and by qualification rate
+   - Top performing agent (by conversion rate or response time)
+   - Number of leads that went dead and top reasons
+   - Escalation count (leads reassigned due to slow agent response)
+   - AI insight: one data-driven recommendation, for example:
+     "Your Zillow leads qualify at 58% vs Facebook at 29%. Consider reallocating ad spend."
+     "Agent [Name] responds in an average of 8 minutes — 3x faster than your team average."
+     "12 leads went dead after asking about pricing. Consider adjusting your market area's price messaging."
+
+2. EMAIL TEMPLATE:
+   Clean, professional HTML email. Not overly designed — just clear and readable.
+   Brokerage logo if available, otherwise LeadHandler branding.
+   "View Full Dashboard" button linking to the Performance page.
+
+3. SCHEDULING:
+   - Send every Monday at 8:00 AM in the brokerage's timezone
+   - Use a cron job or scheduled task
+   - Only send to active brokerages with at least 1 lead in the past week
+   - Configurable: broker can turn this off in Settings > Notifications
+
+4. DATA AGGREGATION:
+   Create a backend service/function that:
+   - Queries lead data for the past 7 days for a given brokerage
+   - Computes all the metrics above
+   - Compares to the prior 7-day period for trend arrows
+   - Generates the AI insight by analyzing the data patterns
+
+5. IN-APP VERSION:
+   Also show this same report data on the Performance page under a "Weekly Summary" section.
+   Let brokers view past weeks (dropdown: "This week", "Last week", "2 weeks ago", etc.)
+
+Build this as a standalone service that can be triggered by a cron job. Test it with sample data before wiring up the email sending.
+

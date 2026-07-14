@@ -1,0 +1,59 @@
+You are working on LeadHandler.ai, a premium AI lead conversion system for real estate brokerages.
+
+Context:
+LeadHandler has three roles: Owner (full access including billing), Broker/Admin (operational access), and Agent (limited to assigned leads, tasks, conversations). The navigation and accessible routes should change by role. Agents should never see billing, brokerage settings, or team management. Broken/disabled pages for a role should not show in nav at all.
+
+Goal:
+Implement clean role-based navigation and route access control using Clerk roles/metadata.
+
+Current issue:
+Role gating may not be fully enforced — agents may see routes they shouldn't, and owners may not have clear separation from broker-level access.
+
+Required changes:
+
+1. INSPECT CURRENT ROLE IMPLEMENTATION
+First, inspect how roles are currently stored:
+  - Are they in Clerk's publicMetadata (e.g., role: "owner" | "broker" | "agent")?
+  - Are they in a custom database users/members table?
+  - How is the role read in the app (useUser(), auth(), server-side session)?
+Report what you find before making changes.
+
+2. NAVIGATION FILTERING
+In the main nav component (sidebar or top nav):
+  - Owner sees: Dashboard, Leads, Team, Settings, Billing, Analytics, Admin/Debug (if exists)
+  - Broker/Admin sees: Dashboard, Leads, Team, Settings, Analytics (NO Billing, NO Admin)
+  - Agent sees: My Leads, My Tasks, Conversations (nothing else)
+Filter nav items based on the current user's role. Do not show greyed-out/disabled items — just omit them.
+
+3. ROUTE PROTECTION
+For routes that should be role-restricted:
+  - /billing and /settings/billing → Owner only. Others redirect to /dashboard.
+  - /settings/team and /settings/integrations → Owner and Broker. Agents redirect to /dashboard.
+  - /admin or /debug → Owner only.
+  - /leads, /conversations → Owner and Broker and Agent (agents see only assigned ones — that filtering may already exist, just confirm).
+Implement this protection either in middleware.ts or in the layout/page server components using the Clerk auth() helper.
+
+4. AGENT LEAD FILTERING
+Confirm that when an agent views /leads or /conversations, they only see records assigned to them (via assignedAgentId field). If this filtering is not implemented, add a WHERE clause filtering by the current user's agentId.
+
+Broker-facing language rules:
+- If an agent accidentally hits a restricted route, redirect silently rather than showing an "Access Denied" error page. Just redirect to /dashboard.
+
+Do not break:
+- Existing Clerk auth
+- Existing Stripe billing
+- Existing lead/conversation data
+- Any existing working routes
+
+Acceptance criteria:
+- Logged in as Agent: nav shows only agent-appropriate items; /billing redirects to /dashboard
+- Logged in as Broker: nav shows broker items; /billing redirects; /leads shows all brokerage leads
+- Logged in as Owner: nav shows all items including billing; /billing loads correctly
+- Agent on /leads sees only their assigned leads
+
+Test checklist:
+- Run typecheck/build
+- Log in (or impersonate) as Owner — verify full nav
+- Log in (or impersonate) as Broker — verify no billing in nav, /billing redirects
+- Log in (or impersonate) as Agent — verify narrow nav, /leads filtered to assigned leads
+- Report all changed files and anything that could not be verified

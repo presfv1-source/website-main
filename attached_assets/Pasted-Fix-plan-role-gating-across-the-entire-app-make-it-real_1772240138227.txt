@@ -1,0 +1,110 @@
+Fix plan/role gating across the entire app (make it real, not cosmetic)
+
+Problem:
+Right now a lot of Pro-only features are only “UI-gated” inconsistently (or not at all), so when I switch POV to Essentials I can still see things like AI scoring, etc. The site feels like a blueprint because access control isn’t enforced centrally.
+
+Goal:
+Make plan + role gating consistent across:
+
+UI rendering
+
+API responses
+
+server actions / queries
+So Essentials literally cannot access Pro-only data even if they hack the UI.
+
+Create a single source of truth for entitlements
+Add src/lib/entitlements.ts (or similar) that defines what each plan can do/see.
+
+Example:
+
+canSeeAiScore
+
+canUseAdvancedRouting
+
+canSeePerformanceMetrics
+
+canUsePersonalLines
+
+canSeeAnalyticsPage
+
+etc
+
+And export one function:
+getEntitlements({ plan, role, platformRole })
+
+Then the entire app uses this, not random if-statements.
+
+Enforce on the server first (most important)
+Anywhere we fetch Pro-only data (aiScore, performance metrics, advanced analytics), the API should:
+
+check entitlements
+
+if not allowed:
+
+either omit the fields from the response (preferred)
+
+or return 403 for the endpoint if it’s purely Pro-only
+
+Do NOT rely on “hiding it in the UI.” It must be removed server-side.
+
+Concrete example:
+If Essentials requests lead details, response should NOT include:
+
+aiScore
+
+performance breakdown
+
+pro-only fields
+
+Make UI consume entitlements
+On app load (server-side), fetch entitlements once and pass down to pages/components.
+
+Then:
+
+components check entitlements.canSeeAiScore before rendering score
+
+pricing page comparison checks entitlements when user is logged in and viewing their plan POV
+
+routes like /app/analytics should redirect Essentials to an upgrade screen (or show locked state)
+
+Add “PlanGate” component
+Create a reusable component like:
+<PlanGate feature="aiScore" fallback={<UpgradeCard/>}>…</PlanGate>
+So the UI stays consistent.
+
+Audit the whole site with a “Pro-only inventory”
+Make a checklist of every Pro-only element and ensure it’s gated using entitlements.
+At minimum:
+
+AI score / AI insights
+
+performance metrics / leaderboards
+
+advanced routing modes
+
+personal line settings
+
+analytics page / sections
+
+any Pro-only exports/webhooks (if applicable)
+
+Add regression tests (lightweight)
+We don’t need a full framework, but we need a script/checklist that proves:
+
+Essentials API responses omit Pro fields
+
+Essentials cannot view Pro pages (redirect/locked)
+
+Pro can view everything
+
+Deliverable:
+A short “entitlements audit” PR that:
+
+adds entitlements.ts
+
+updates key endpoints to omit fields
+
+updates key UI components/pages to use PlanGate
+
+includes a checklist or small test script

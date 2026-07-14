@@ -1,0 +1,62 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 760" role="img" aria-labelledby="title desc">
+  <title id="title">LeadHandler LH logo options v3</title>
+  <desc id="desc">Four black, white, graphite, and silver uppercase LH aerospace wordmark options.</desc>
+  <style>
+    .page { fill: #f5f6f8; }
+    .panel { fill: #ffffff; stroke: #dfe3e8; stroke-width: 1; }
+    .darkPanel { fill: #05070a; stroke: #161b22; stroke-width: 1; }
+    .label { fill: #303846; font: 700 17px Arial, Helvetica, sans-serif; }
+    .darkLabel { fill: #d9dee7; font: 700 17px Arial, Helvetica, sans-serif; }
+    .note { fill: #7d8795; font: 500 12px Arial, Helvetica, sans-serif; }
+    .ink { fill: #05070a; }
+    .graphite { fill: #30343b; }
+    .silver { fill: #c9ced8; }
+    .white { fill: #f8fafc; }
+    .strokeInk { fill: none; stroke: #05070a; stroke-width: 20; stroke-linecap: square; stroke-linejoin: miter; }
+    .strokeWhite { fill: none; stroke: #f8fafc; stroke-width: 20; stroke-linecap: square; stroke-linejoin: miter; }
+  </style>
+
+  <rect class="page" width="1200" height="760"/>
+  <text x="60" y="48" class="label">LeadHandler.ai - black aerospace LH options</text>
+  <text x="60" y="70" class="note">No teal, no blue, no app-icon colors. Just L and H in black, white, graphite, and silver.</text>
+
+  <rect class="panel" x="60" y="104" width="520" height="270" rx="12"/>
+  <text x="92" y="146" class="label">A / black flight mark</text>
+  <g transform="translate(116 182) scale(.78) skewX(-12)">
+    <path class="ink" d="M16 0h34L31 136H0L16 0Z"/>
+    <path class="ink" d="M4 108h205l-29 28H0l4-28Z"/>
+    <path class="ink" d="M275 0h34l-19 136h-31L275 0Z"/>
+    <path class="ink" d="M472 0h34l-19 136h-31L472 0Z"/>
+    <path class="ink" d="M297 55h177l-4 28H293l4-28Z"/>
+  </g>
+
+  <rect class="darkPanel" x="620" y="104" width="520" height="270" rx="12"/>
+  <text x="652" y="146" class="darkLabel">B / white flight mark</text>
+  <g transform="translate(676 182) scale(.78) skewX(-12)">
+    <path class="white" d="M16 0h34L31 136H0L16 0Z"/>
+    <path class="white" d="M4 108h205l-29 28H0l4-28Z"/>
+    <path class="white" d="M275 0h34l-19 136h-31L275 0Z"/>
+    <path class="white" d="M472 0h34l-19 136h-31L472 0Z"/>
+    <path class="white" d="M297 55h177l-4 28H293l4-28Z"/>
+  </g>
+
+  <rect class="panel" x="60" y="420" width="520" height="270" rx="12"/>
+  <text x="92" y="462" class="label">C / graphite stencil</text>
+  <g transform="translate(116 498) scale(.78) skewX(-12)">
+    <path class="graphite" d="M16 0h38L34 136H0L16 0Z"/>
+    <path class="graphite" d="M5 108h207l-30 28H0l5-28Z"/>
+    <path class="graphite" d="M276 0h38l-20 136h-34L276 0Z"/>
+    <path class="graphite" d="M476 0h38l-20 136h-34L476 0Z"/>
+    <path class="graphite" d="M298 54h180l-5 29H294l4-29Z"/>
+    <path fill="#ffffff" d="M43 31h91l-26 29H17l26-29Z"/>
+    <path fill="#ffffff" d="M382 54h96l-28 29h-96l28-29Z"/>
+  </g>
+
+  <rect class="darkPanel" x="620" y="420" width="520" height="270" rx="12"/>
+  <text x="652" y="462" class="darkLabel">D / silver rail mark</text>
+  <g transform="translate(690 502) scale(.82) skewX(-10)">
+    <path class="strokeWhite" d="M17 0 0 126h172"/>
+    <path class="strokeWhite" d="M256 126 273 0M269 63h172M455 0 438 126"/>
+    <path class="silver" d="M164 112h70l-14 14h-70l14-14Z"/>
+  </g>
+</svg>

@@ -1,0 +1,97 @@
+Build a temporary AI Audit Preview mode so ChatGPT can inspect the app without using Clerk login.
+
+Do not create a production auth bypass for real users.
+Do not expose real customer data.
+Do not disable Clerk/MFA.
+Do not use my real account/session.
+
+Create a safe, temporary route group like:
+
+/audit-preview
+
+Access requirements:
+- Must require an environment variable secret, for example AI_AUDIT_TOKEN.
+- If token is missing or wrong, return 404.
+- Only enabled when AI_AUDIT_ENABLED=true.
+- Use seeded fake/demo data only.
+- Do not allow writes, sends, SMS, email, billing actions, or database mutations.
+- Make all actions disabled/read-only with labels like “Preview only.”
+- Add a clear top banner: “AI Audit Preview — fake demo data — read only.”
+- This should be easy to remove after audit.
+
+The goal:
+Let ChatGPT open static/read-only pages and review the product UX by role without Clerk login.
+
+Add routes/views for:
+
+1. Broker dashboard
+/audit-preview?token=...&role=broker&page=dashboard
+
+2. Broker leads list
+/audit-preview?token=...&role=broker&page=leads
+
+3. Broker lead detail
+/audit-preview?token=...&role=broker&page=lead-detail&state=committed-assigned
+/audit-preview?token=...&role=broker&page=lead-detail&state=committed-unassigned
+/audit-preview?token=...&role=broker&page=lead-detail&state=needs-review
+
+4. Agents/team page
+/audit-preview?token=...&role=broker&page=agents
+
+5. Trust Center / Launch Readiness
+/audit-preview?token=...&role=broker&page=trust-center
+
+6. Settings/onboarding overview
+/audit-preview?token=...&role=broker&page=onboarding
+
+7. Agent dashboard
+/audit-preview?token=...&role=agent&page=dashboard
+
+8. Agent assigned leads
+/audit-preview?token=...&role=agent&page=leads
+
+9. Agent lead detail
+/audit-preview?token=...&role=agent&page=lead-detail
+
+10. Agent blocked pages / permission preview
+/audit-preview?token=...&role=agent&page=settings
+/audit-preview?token=...&role=agent&page=billing
+/audit-preview?token=...&role=agent&page=agents
+
+For agent blocked pages, show the actual unauthorized/redirect-style state that agents would see.
+
+Use realistic fake data:
+- Zillow buyer lead
+- Realtor.com seller lead
+- Website lead with consent
+- Imported CRM lead with missing consent
+- Committed assigned lead
+- Committed unassigned urgent lead
+- Overdue agent task
+- Failed message / needs attention
+- Opted-out lead
+- Demo/test lead
+
+The preview must show the real visual components where possible:
+- dashboard cards
+- lead list
+- lead detail top summary
+- handoff packet
+- task/deadline
+- timeline
+- Trust Center sections
+- agents list
+- launch readiness statuses
+- agent view
+
+Also add an index page:
+
+/audit-preview?token=...
+
+It should link to all preview pages.
+
+Important:
+- Broker-facing pages should not show raw technical terms like Twilio, Retell, webhook, JSON, SID, API, cron, RAG, embeddings, provider error, env var unless inside an advanced/admin-only detail.
+- Agent pages should only show assigned lead workflow and no broker/admin controls.
+- The preview should not mutate database or send any external messages.
+- After implementing, output the audit preview index URL with the token.

@@ -1,0 +1,193 @@
+REPLIT BUILD SCRIPT — CRM/ZAPIER LEAD INTAKE (MVP, PRODUCTION-SAFE)
+
+Goal
+Let brokerages connect their CRM via Zapier/Make (or direct POST) to LeadHandler so new leads flow into LeadHandler with rich fields (intent/budget/timeline/property/etc.). AI must NOT ask questions already answered. Integration setup must live inside onboarding + settings.
+
+Non-negotiables (must add beyond current plan)
+1) Webhook security: require secret on every request (x-leadhandler-secret).
+2) Idempotency + dedupe: CRMs/Zapier resend. Prevent double outreach.
+3) Consent gate: never auto-text (triggerAi) unless consent is OK or brokerage override is enabled.
+4) Deterministic “next question” selection: do not rely only on LLM ordering.
+5) Test connection button in onboarding/settings that verifies webhook works.
+
+Existing
+- POST /api/webhooks/lead exists (src/app/api/webhooks/lead/route.ts).
+- AI has buildKnownFields logic (KNOWN_FIELDS) and can skip questions if metadata contains keys.
+
+----------------------------------------------------------------------
+TASK A — Expand webhook payload + normalize to lead record
+Update POST /api/webhooks/lead to accept optional rich fields:
+
+Required
+- brokerageId (string) OR infer brokerage from token (see Task B)
+- phone (string)
+
+Strongly recommended
+- externalLeadId (string)  // idempotency key from CRM
+- source (string)          // e.g. "followupboss", "kvcore", "zillow"
+- sourceDetail (string)    // optional: campaign, portal, etc.
+
+Optional qualification fields
+- name, email
+- intent (buy/sell/both)
+- budgetMin, budgetMax OR budget (string)
+- timeline (string)
+- area (string)
+- preapproval (boolean or string)
+- financing (cash/loan/unknown)
+- propertyAddress (string)
+- listingUrl (string)
+- priceExpectation (string)
+- notes (string)
+- tags (string[])
+
+Consent fields
+- consentStatus: "opted_in" | "unknown" | "opted_out" (default "unknown")
+- consentSource: "portal" | "website" | "manual" | "unknown" (default "unknown")
+
+Control fields
+- triggerAi: boolean (default false)
+
+Storage rules
+- Store simple columns directly on Lead (name, phone, email, source, sourceDetail if columns exist)
+- Store all qualification fields into lead.metadata JSONB using the SAME keys buildKnownFields expects:
+  metadata.intent, metadata.area, metadata.timeline, metadata.budgetMin/budgetMax (or budget),
+  metadata.preapproval, metadata.financing, metadata.propertyAddress, metadata.listingUrl,
+  metadata.priceExpectation, metadata.notes, metadata.tags
+- Persist consentStatus/consentSource on lead (either columns or metadata; but MUST be queryable for gating)
+
+Backward compatibility
+- If only {name, phone, source, brokerageId} sent, still works.
+
+----------------------------------------------------------------------
+TASK B — Webhook auth + brokerage resolution (SECURITY)
+Add webhookSecret per brokerage.
+
+1) During onboarding brokerage creation:
+- generate webhookSecret = crypto.randomUUID()
+- store on brokerage record
+
+2) Webhook must require secret:
+- require header: x-leadhandler-secret
+- either:
+  a) also include brokerageId in body and verify secret matches that brokerage, OR
+  b) encode brokerageId + secret into a signed token in querystring and verify
+Preferred MVP:
+- body includes brokerageId
+- header includes x-leadhandler-secret
+- reject 401 if missing/invalid
+
+Add endpoint:
+- POST /api/v2/settings/webhook-secret regenerate (owner-only) (already in plan T003)
+
+----------------------------------------------------------------------
+TASK C — Idempotency / dedupe (ABSOLUTELY REQUIRED)
+Add fields to Lead model (or lead.metadata):
+- externalLeadId (string)
+- lastImportedAt (timestamp)
+
+Deduping logic in webhook:
+- if externalLeadId present:
+  unique key = (brokerageId, source, externalLeadId)
+  If exists, update missing fields only, do NOT re-trigger outreach unless explicitly forced.
+
+- if externalLeadId missing:
+  dedupe window = 10 minutes
+  key = (brokerageId, phone, propertyAddress/listingUrl if present)
+  If exists in window, treat as same lead.
+
+Also log every inbound webhook attempt to an IntakeLog table:
+- id, brokerageId, source, externalLeadId, phone, receivedAt, status (ok/rejected/error), errorMessage
+Keep last 50 visible in Settings for debugging.
+
+----------------------------------------------------------------------
+TASK D — Consent gate (COMPLIANCE + TRUST)
+Rules:
+- Always honor STOP and opt-out (already exists).
+- For CRM-imported leads:
+  - default consentStatus="unknown"
+  - If triggerAi=true AND consentStatus != "opted_in":
+      do NOT text; set lead status="imported_no_consent" (or similar) and return 200 with warning.
+
+Add brokerage setting:
+- assumePortalConsentForCrmImports: boolean (default false)
+If enabled:
+- allow triggerAi when consentStatus is "unknown" BUT still store consentStatus and show disclaimer in UI.
+
+----------------------------------------------------------------------
+TASK E — Deterministic next-question selector (to avoid dumb AI)
+Create function:
+- computeKnownFields(lead) using existing buildKnownFields or same metadata keys
+- requiredFields order:
+  if has property context (propertyAddress or listingUrl):
+    order = [intent(if missing), timeline, financing/preapproval, budget(if missing), area(if missing)]
+  else:
+    order = [intent, area, budget, timeline, financing/preapproval]
+
+nextField = first missing in that order
+
+Update AI prompt build:
+- include "NEXT_FIELD_TO_ASK=<nextField>"
+- add hard rule: "Only ask for NEXT_FIELD_TO_ASK. Do not ask for known fields."
+
+This makes the convo feel smart and consistent.
+
+----------------------------------------------------------------------
+TASK F — Smart initial outreach for CRM leads (wire triggerAi)
+Implement sendCrmLeadOutreach(leadId, brokerageId):
+- load lead + metadata + consent
+- if messagingPaused => no-op
+- if consent gate fails => no-op
+- if lead already fully qualified => set status=qualified and run scoring/routing, no SMS
+- else:
+  - build prompt (KNOWN_FIELDS already works)
+  - force LLM to ask NEXT_FIELD_TO_ASK
+  - send SMS via Twilio
+  - save outbound message
+  - set status=contacted
+
+Wire this into webhook when triggerAi=true.
+
+----------------------------------------------------------------------
+TASK G — Onboarding: add “Connect Leads” step (native UX)
+Insert step between Routing and SMS Number.
+UI requirements:
+- headline: "Connect Leads"
+- subtext: "So the AI starts with what you already know."
+
+Show:
+1) Webhook URL (copy): {origin}/api/webhooks/lead
+2) Webhook Secret (masked + copy + reveal toggle)
+3) A dropdown: "Your CRM" with options: Follow Up Boss, kvCORE, BoomTown/Sierra, Other (Zapier/Make)
+(Do NOT imply Zillow direct webhook unless we truly support it; portals usually flow into CRM.)
+
+Provide “Zapier setup” button:
+- opens a help modal with exact steps + a template link placeholder
+
+Add “Test connection” button:
+- calls internal endpoint that sends a test POST to /api/webhooks/lead using the secret
+- shows live status: Waiting… Received ✅
+- creates a dummy test lead thread visible in Inbox
+
+Include “Skip for now”.
+
+Also add same “CRM Integration” section to Settings page.
+
+----------------------------------------------------------------------
+TASK H — Optional: /api/v2/leads/import endpoint (internal/admin)
+Keep it, but note:
+- Zapier should use the webhook endpoint with secret header.
+- /import can be owner-only session auth for bulk migration.
+
+----------------------------------------------------------------------
+Acceptance criteria
+- A Zapier “New lead in CRM → Webhook POST” can send a payload with intent/budget/timeline/property and the AI will NOT ask those again.
+- Duplicate sends from Zapier do NOT create duplicate lead threads or duplicate texts.
+- triggerAi cannot send without consent unless brokerage override is enabled.
+- Onboarding has Connect Leads step with copy buttons + Test Connection works.
+- IntakeLog shows last inbound payload results for debugging.
+
+Implementation notes
+- Keep backward compatibility on /api/webhooks/lead.
+- Use metadata JSON keys that buildKnownFields already reads.
+- Add minimal new DB fields only where needed (webhookSecret, externalLeadId, consentStatus).

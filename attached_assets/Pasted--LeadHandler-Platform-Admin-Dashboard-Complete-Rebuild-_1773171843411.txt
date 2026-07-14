@@ -1,0 +1,108 @@
+# LeadHandler — Platform Admin Dashboard (Complete Rebuild)
+
+## CONTEXT
+There is already an admin section in the app with Brokerages, Phone Numbers, and Feature Flags pages. Keep those — do not remove them. What we're building is a proper **Admin Dashboard** that gives the platform owner (Preston) full visibility and control over the business. This is only accessible to users with the `platform_admin` role.
+
+---
+
+## WHAT TO BUILD
+
+Replace or enhance the current Admin Dashboard page with the following sections. This is a single page at `/app/admin` or wherever the current admin dashboard lives.
+
+---
+
+## SECTION 1 — BUSINESS OVERVIEW (top of page, stat cards)
+
+Show these numbers live, pulled from the database:
+
+- **Total MRR** — sum of all active subscriptions (Essentials = $249, Pro = $749). Show the number and how many paying accounts make it up. Ex: "$998/mo across 2 accounts"
+- **Total Active Brokerages** — count of brokerages with status = active
+- **Total Leads (All Time)** — count of all leads across all brokerages
+- **Leads This Week** — leads created in the last 7 days
+- **Qualified Leads This Week** — leads with status = qualified in the last 7 days
+- **Qualification Rate** — qualified leads / total leads as a percentage, all time
+- **Trial Accounts** — brokerages currently in trial period
+- **Churned / Inactive** — brokerages that signed up but went inactive
+
+---
+
+## SECTION 2 — BROKERAGE ACCOUNTS TABLE
+
+A full table of every brokerage with more useful columns than the current one:
+
+| Brokerage Name | Owner Email | Plan | Status | MRR | Leads Total | Leads 7d | Qualified 7d | Trial End | Joined | Actions |
+|---|---|---|---|---|---|---|---|---|---|---|
+
+- **MRR column** — show $249 or $749 based on plan, $0 if inactive/trial
+- **Trial End** — show days remaining if in trial (e.g. "8 days left"), or "—" if paying
+- **Actions** — "Open", "Impersonate", "Upgrade Plan", "Cancel"
+
+Clicking "Open" goes to the existing brokerage detail page.
+"Impersonate" logs the admin in as that brokerage's owner so Preston can see exactly what they see (use existing impersonation logic if it exists, otherwise add a route that sets a session override).
+"Upgrade Plan" opens a small modal to switch them between Essentials and Pro.
+"Cancel" marks them inactive and cancels their Stripe subscription.
+
+---
+
+## SECTION 3 — RECENT SIGNUPS FEED
+
+A simple chronological list of the last 10 brokerages that signed up. Show: brokerage name, owner email, plan they picked, date signed up, and whether they've had any lead activity yet. This helps Preston know who just signed up so he can do a personal Day 3 check-in.
+
+---
+
+## SECTION 4 — NOTIFICATION LOGS
+
+Pull from the `notification_logs` table (just built). Show a filterable table:
+- Filter by: brokerage, channel (email/sms), status (sent/failed), date range
+- Columns: timestamp, brokerage, lead name, recipient, channel, status, error message if failed
+- This lets Preston debug notification issues without touching the database
+
+---
+
+## SECTION 5 — PLATFORM HEALTH
+
+Show simple status indicators for all critical integrations:
+- **Twilio** — A2P campaign status (pending/approved), total SMS sent this month, any failed SMS in last 24h
+- **Resend** — total emails sent this month, any failed emails in last 24h  
+- **OpenAI** — total API calls this month (pull from a counter or logs), estimated cost
+- **Stripe** — link out to Stripe dashboard, show total revenue this month if accessible via API
+- **Database** — total rows in leads, messages, notification_logs tables
+
+These can be simple green/yellow/red indicators. Don't overcomplicate it.
+
+---
+
+## SECTION 6 — QUICK ACTIONS (sidebar or button row)
+
+- **Create Brokerage** — shortcut to create a new brokerage manually (for when Preston onboards someone in person)
+- **Assign Phone Number** — shortcut to the Numbers page
+- **Send Test Notification** — sends a test email + SMS to Preston's own number/email to verify the notification system is working
+- **View All Leads** — filtered leads view showing all leads across all brokerages (not just one)
+- **Export CSV** — download a CSV of all brokerages with their stats
+
+---
+
+## ACCESS CONTROL
+
+This entire page and all its data endpoints must be behind a `platform_admin` role check. If a non-admin hits any of these routes, return 403. Brokers and agents should never see this page or its API endpoints. Use the existing RBAC/role system.
+
+---
+
+## CLEANUP
+
+Remove or demote the current sparse Admin Dashboard if it exists. The new one replaces it. Keep Brokerages, Numbers, and Flags pages as sub-pages under the Platform section in the sidebar — they're still useful but they're management tools, not the dashboard.
+
+---
+
+## STYLE
+
+Match the existing LeadHandler UI exactly — same sidebar, same card styles, same color scheme. Don't introduce new component libraries. Use the existing shadcn/ui components already in the project. Keep it clean and data-dense, not flashy.
+
+---
+
+## DO NOT
+
+- Do not remove the existing Brokerages, Numbers, or Flags pages
+- Do not make any of this visible to broker owners or agents
+- Do not hardcode any revenue numbers — pull everything live from the database
+- Do not add fake/mock data — if a number isn't available yet, show 0 or "—"

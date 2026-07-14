@@ -1,0 +1,354 @@
+Yeah — the full operational backend workflow for your launch version should look like this:
+
+brokerage setup layer
+
+Before any lead ever comes in, the system already has:
+
+brokerage record
+assigned phone/voice number
+agents
+routing rules
+business hours
+callback windows
+notification settings
+AI prompt/personality settings
+fallback owner / overflow rules
+
+This is the system config layer.
+
+lead intake layer
+
+A new lead enters the system from one of these:
+
+inbound call
+inbound text
+website lead
+portal/webhook lead
+manual entry
+
+Backend actions:
+
+create or find the lead
+dedupe by brokerage + phone + recent activity
+log source
+store raw payload / intake event
+check consent / allowed outreach rule
+create conversation record
+set lead status = new
+channel decision layer
+
+System decides how to engage:
+
+if they called in → voice AI handles live
+if it is a fresh inbound lead from form/webhook → outbound AI call first or text first based on brokerage rules
+if call fails / no answer → fallback to SMS
+if text comes in first → SMS AI starts immediately
+
+Backend actions:
+
+choose primary outreach channel
+create session
+attach correct AI prompt
+set conversationState = qualifying
+live conversation logging layer
+
+While AI is talking or texting, the backend is constantly capturing:
+
+transcript
+message history
+extracted fields
+timestamps
+channel used
+confidence / qualification progress
+
+Backend actions:
+
+save transcript chunks
+update lead fields live
+append messages/call events
+store structured data like:
+intent
+budget
+area
+timeline
+motivation
+readiness
+special notes
+qualification engine
+
+The AI asks only for missing important information.
+
+Qualification completes when enough objective data is gathered.
+
+Example rule:
+
+intent
+plus at least two of: budget, timeline, area
+plus readiness signal
+
+Backend actions:
+
+calculate qualification completeness
+score the lead
+generate short handoff summary
+mark qualification result:
+qualified
+partially qualified
+not qualified
+dead / spam / wrong number
+
+If conversation ends early:
+
+mark as qualified_pending_commitment
+or
+needs_followup
+instead of pretending it is complete
+routing pre-selection layer
+
+Before the AI promises a next step, the system should already know who will most likely own it.
+
+Backend actions:
+
+run routing logic
+choose assigned agent or fallback owner
+respect:
+round robin
+fixed assignee
+source-based owner
+active/inactive agent status
+overflow rules
+
+At this point the system has a reserved owner even if commitment is not confirmed yet.
+
+next-step commitment engine
+
+Once the lead is qualified, AI does not stop at “I’ll pass this along.”
+
+It moves into commitment mode:
+
+recap what it learned
+offer the next step
+get agreement to a real time or time window
+
+Backend actions:
+
+pull valid callback windows from brokerage config
+offer available time options
+handle vague responses like:
+after work
+tomorrow afternoon
+just have someone call me
+store:
+commitment_type
+committed_for_start
+committed_for_end
+committed_at
+assigned_agent_id
+set lead status = committed
+set conversationState = confirmation_only
+
+If the lead does not commit:
+
+status = commitment_pending
+queue follow-up or leave for later human touch
+confirmation layer
+
+The system confirms the commitment to the lead.
+
+Backend actions:
+
+send confirmation SMS
+include:
+agent/team wording
+callback/consult time
+reschedule instruction
+cancel instruction
+
+Example outcome:
+“Your 15-minute consult is set for tomorrow at 11am. Reply RESCHEDULE if needed.”
+
+task creation layer
+
+As soon as commitment is secured, the backend creates an operational obligation for the human side.
+
+Backend actions:
+
+create agent_task
+attach:
+lead_id
+agent_id
+deadline
+task type
+status
+handoff summary
+transcript link
+set task status = pending
+
+This is what turns the conversation into a tracked human follow-up obligation.
+
+agent notification layer
+
+The system now pushes the opportunity to the assigned agent.
+
+Backend actions:
+
+send SMS notification
+send in-app notification
+optionally email owner/broker
+include clean handoff packet:
+lead name
+phone
+buyer/seller intent
+budget
+area
+timeline
+important notes
+commitment detail
+deadline
+transcript link
+dashboard visibility layer
+
+Everything now appears in the product UI.
+
+Broker/owner sees:
+
+committed lead
+assigned agent
+deadline
+task status
+escalation risk
+
+Agent sees:
+
+their assigned committed lead
+summary
+transcript
+mark complete action
+reschedule/cancel updates
+confirmation-only inbound handler
+
+After commitment, the AI should not go back into open-ended selling or re-qualification.
+
+If the lead texts again, backend checks conversationState first.
+
+If conversationState = confirmation_only:
+
+RESCHEDULE → offer new times, update commitment + task deadline
+CANCEL → cancel commitment, update lead/task status
+general reassurance → confirm they are still scheduled
+logistics question → answer briefly without restarting sales flow
+
+Backend actions:
+
+bypass normal qualification pipeline
+use confirmation-only handler
+update statuses accordingly
+reminder layer
+
+Before the deadline passes, the system should try to prevent failure.
+
+Backend actions:
+
+remind agent before due time
+optionally remind lead before callback window
+log reminder events
+
+This is your “prevent drop-off” layer.
+
+task completion layer
+
+When the agent has made contact or completed the consult, the task gets closed.
+
+Backend actions:
+
+agent marks task complete in dashboard
+task status = completed
+lead status = contacted or completed_consult
+store completion timestamp
+optionally store notes/outcome
+
+For MVP, manual dashboard completion is enough.
+
+overdue monitoring layer
+
+If the deadline passes and the task is still open, the system catches it.
+
+Backend actions:
+
+scheduled cron scans pending tasks
+if now > deadline and task not completed:
+mark overdue
+send escalation to broker owner
+create in-app alert
+optionally notify original agent again
+
+This is the anti-human-gap protection.
+
+post-overdue handling layer
+
+After escalation, the system needs a clear owner.
+
+Backend actions:
+
+leave with original agent until manual action
+or
+allow owner to reassign
+or
+auto-reassign later if you add that rule
+
+For launch, manual owner intervention after escalation is fine.
+
+audit + analytics layer
+
+Every step gets logged so the brokerage can see what happened.
+
+Backend stores:
+
+intake event
+call/text history
+transcript
+extracted lead data
+qualification result
+routing result
+commitment details
+task creation
+reminders
+escalation events
+completion outcome
+
+This powers analytics like:
+
+lead to qualified %
+qualified to committed %
+overdue rate
+response failure rate
+completion rate
+edge-case recovery layer
+
+The system also needs fallback rules for when things go wrong.
+
+Examples:
+
+no answer on call → send SMS
+routing fails → assign fallback owner
+agent inactive → overflow rule
+lead ghosts after qualification → commitment_pending
+lead reschedules → update time + deadline
+lead cancels → close task cleanly
+webhook failure → retry queue / error log
+
+So the full backend flow in one line is:
+
+Lead enters → system logs and dedupes → chooses channel → AI qualifies → system extracts data → routing reserves owner → AI secures next step → confirmation sent → agent task created → agent notified → dashboard updated → reminders run → agent completes or system escalates.
+
+The clean launch version of your product is really this:
+
+Lead response engine
+→ qualification engine
+→ commitment engine
+→ routing engine
+→ task + notification engine
+→ reminder/escalation engine
+→ dashboard visibility layer
+
+That is the full operational backend.

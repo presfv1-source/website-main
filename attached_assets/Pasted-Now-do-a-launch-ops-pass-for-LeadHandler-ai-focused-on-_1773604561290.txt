@@ -1,0 +1,56 @@
+Now do a launch-ops pass for LeadHandler.ai focused on email, notifications, and support workflows.
+
+Do not redesign the app.
+Do not add unrelated features.
+Make the product feel polished and production-ready.
+
+Main goals:
+
+1) transactional email architecture
+Use these roles clearly:
+- notifications@leadhandler.ai = transactional product emails
+- support@leadhandler.ai = customer-facing support address
+- preston@leadhandler.ai = founder/internal alerts only
+
+Update email sending utilities and templates so the app supports:
+- from: notifications@leadhandler.ai for product emails
+- reply-to: support@leadhandler.ai for customer-facing emails when appropriate
+- internal failure alerts to preston@leadhandler.ai for critical issues if useful
+
+2) notification settings polish
+Make sure owner/broker users can clearly control whether they receive:
+- qualified lead emails
+- qualified lead SMS
+- weekly reports / digests
+- escalation alerts
+- critical failure alerts if applicable
+
+Keep the UI simple and premium.
+
+3) support workflow polish
+The contact flow should not rely only on SMS to the founder.
+Improve it so inbound contact requests can also notify support cleanly by email.
+Make support feel like a real product function, not a personal workaround.
+
+4) internal alerting
+Create a clean internal alert path for important operational issues such as:
+- Stripe webhook failures
+- Twilio delivery failures
+- failed CRM sync spikes
+- failed cron jobs if detectable
+- notification send failures if severe
+
+These internal alerts should go to founder/internal ops surfaces, not normal broker-owner UI.
+
+5) final polish
+Audit the existing email templates and notification copy so they feel professional, consistent, and on-brand.
+
+Implementation rules:
+- reuse current email and notification systems where possible
+- keep broker-visible UI simple
+- avoid exposing technical internals to customers
+- after coding, provide:
+  1. what changed
+  2. files changed
+  3. manual setup still needed
+  4. testing checklist

@@ -1,0 +1,52 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 760" role="img" aria-labelledby="title desc">
+  <title id="title">LeadHandler compact LH logo options</title>
+  <desc id="desc">Four tightly integrated uppercase LH monogram directions.</desc>
+  <style>
+    .page { fill: #f6f7f9; }
+    .panel { fill: #ffffff; stroke: #dde2ea; stroke-width: 1; }
+    .dark { fill: #050505; }
+    .white { fill: #ffffff; }
+    .graphite { fill: #20242b; }
+    .silver { fill: #cfd4dc; }
+    .label { fill: #2f3642; font: 700 17px Arial, Helvetica, sans-serif; }
+    .note { fill: #7a8492; font: 500 12px Arial, Helvetica, sans-serif; }
+  </style>
+
+  <rect class="page" width="1200" height="760"/>
+  <text x="60" y="48" class="label">LeadHandler.ai - compact LH monogram directions</text>
+  <text x="60" y="70" class="note">New direction: tighter, heavier, connected letters. No teal, no blue, no spaced-out wordmark.</text>
+
+  <rect class="panel" x="60" y="104" width="520" height="270" rx="12"/>
+  <text x="92" y="146" class="label">A / connected block</text>
+  <g class="dark" transform="translate(190 174)">
+    <path d="M0 0h34v140h72v36H0V0Z"/>
+    <path d="M78 0h34v56h36V0h34v176h-34V92h-36v84H78V0Z"/>
+    <path d="M34 104h114v28H34v-28Z"/>
+  </g>
+
+  <rect class="panel" x="620" y="104" width="520" height="270" rx="12"/>
+  <text x="652" y="146" class="label">B / shared spine</text>
+  <g class="dark" transform="translate(748 166)">
+    <path d="M0 0h42v180H0V0Z"/>
+    <path d="M0 138h122v42H0v-42Z"/>
+    <path d="M122 0h42v180h-42V0Z"/>
+    <path d="M36 68h98v40H36V68Z"/>
+  </g>
+
+  <rect class="panel" x="60" y="420" width="520" height="270" rx="12"/>
+  <text x="92" y="462" class="label">C / angular cut</text>
+  <g class="graphite" transform="translate(184 482)">
+    <path d="M0 0h42v144h86l-30 36H0V0Z"/>
+    <path d="M104 0h42v62h48V0h42v180h-42v-76h-48v76h-42V0Z"/>
+    <path fill="#ffffff" d="M42 78h72l-24 26H42V78Z"/>
+  </g>
+
+  <rect class="panel" x="620" y="420" width="520" height="270" rx="12"/>
+  <text x="652" y="462" class="label">D / black badge option</text>
+  <rect x="798" y="476" width="170" height="170" rx="38" fill="#050505"/>
+  <g class="white" transform="translate(834 510)">
+    <path d="M0 0h24v98h54v28H0V0Z"/>
+    <path d="M58 0h24v39h28V0h24v126h-24V67H82v59H58V0Z"/>
+    <path class="silver" d="M24 76h86v18H24V76Z"/>
+  </g>
+</svg>

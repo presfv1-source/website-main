@@ -1,0 +1,55 @@
+From the quick code/readiness pass, the good news is: the app already has real safeguards for the exact kind of collision you’re worried about. There’s a canonical lead-state layer, commitment accountability function, claim guards, notification dedupe, STOP/START gates, committed-mode SMS handling, and task dedupe. That is not nothing. That’s serious product plumbing.
+
+The main remaining collision risks are these:
+
+Claim Lead vs Claim Appointment
+This is the big one you found. If a lead is merely qualified, “Claim” means “I’ll work this lead.” If a lead already committed, “Claim” means “I’ll take this booked callback.” Those should be visually and textually different.
+Better labels:
+
+Qualified but not booked: Claim lead
+Booked but unassigned: Claim callback
+Booked and assigned: Open appointment / Mark complete
+Assigned First vs Scheduled First
+Best workflow is: assign agent first, then offer that agent’s real available times. If the system schedules before knowing the agent, calendar trust can break.
+Rule:
+
+If assigned agent + connected calendar = confirmed appointment.
+If no assigned agent = committed callback needs assignment/claim.
+If no calendar verification = callback window, not “confirmed calendar appointment.”
+AI-Owned vs Human-Owned
+Once a human owns the lead, AI should stop trying to “sell” or qualify. It can only support confirmation/reschedule/cancel if the lead is already committed. This seems mostly protected in code, but it needs live testing.
+
+Voice vs SMS
+Retell/voice and SMS can both discover commitment intent. The code seems to route commitment through a single accountability function, which is good. But live Retell still needs smoke testing because provider setup can fail even when code is right.
+
+CRM Assignment vs LeadHandler Routing
+If Follow Up Boss says one agent owns the lead, but LeadHandler routing picks another, that can break trust fast. For pilot, keep the rule simple: either honor CRM assignment or let LeadHandler assign, but don’t secretly do both.
+
+Committed Lead vs Agent Task
+A committed lead must always have one clear task. Not two tasks, not no task, not stale old tasks. The code has dedupe/reconciliation here, but this is one of the top smoke-test items.
+
+Calendar Event vs Internal State
+If Google Calendar event exists but LeadHandler says “needs assignment,” or vice versa, trust dies. Your fake Google verification appointment should prove the full “committed callback” version.
+
+My simple verdict: the workflows are structurally in the right shape, but you need a workflow audit smoke test, not more guessing.
+
+The test should create 6 fake leads:
+
+New lead, AI contacting.
+Qualified lead, not committed, needs claim.
+Qualified lead, awaiting commitment.
+Committed callback, unassigned, needs assignment/claim callback.
+Committed callback, assigned, calendar event created.
+Opted-out or human-review lead, AI suppressed.
+If those 6 states render clearly and trigger the right notifications, your trust should go way up.
+
+The product truth is this:
+
+LeadHandler should only bother agents when there is something real to do.
+Either:
+
+“Claim this qualified lead.”
+“Take this booked callback.”
+“You missed this follow-up.”
+“This lead needs human review.”
+Everything else should be quiet. That’s the workflow standard.

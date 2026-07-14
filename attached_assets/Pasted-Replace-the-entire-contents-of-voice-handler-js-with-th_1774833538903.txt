@@ -1,0 +1,75 @@
+Replace the entire contents of voice-handler.js with this:
+JavaScriptconst express = require('express');
+const app = express();
+app.use(express.urlencoded({ extended: true }));
+app.use(express.json());
+
+const { RetellClient } = require('@retellai/sdk');
+const retell = new RetellClient(process.env.RETELL_API_KEY);
+
+// ==================== YOUR REAL QUALIFICATION FUNCTION ====================
+// Paste your existing qualification code here (the one that extracts budget, timeline, area, intent, readiness score, etc.)
+async function qualifyLead(conversationHistory, fromNumber) {
+  // ← YOUR REAL CODE GOES HERE
+  // Example placeholder — replace with your actual logic
+  return {
+    status: "qualified",
+    summary: "Buyer looking in Katy, $450k-$550k budget, 45-day timeline",
+    budget: "450k-550k",
+    timeline: "45 days",
+    area: "Katy",
+    readiness: "high"
+  };
+}
+
+// ==================== POST-QUALIFICATION COMMITMENT SYSTEM ====================
+async function handlePostQualification(leadData) {
+  const twiml = `
+    <Response>
+      <Say voice="Polly.Joanna">Got it — you're looking in ${leadData.area}, around $${leadData.budget}, and hoping to move in the next ${leadData.timeline}.</Say>
+      <Pause length="1"/>
+      <Say>The best next step is a quick 15-minute consult with your dedicated agent. I can help set that up right now.</Say>
+      <Pause length="1"/>
+      <Say>Would tomorrow at 11am or 2pm work better for you?</Say>
+    </Response>`;
+  return twiml;
+}
+
+// ==================== VOICE INBOUND ENDPOINT (from Twilio) ====================
+app.post('/voice-inbound', async (req, res) => {
+  const from = req.body.From;
+  const to = req.body.To;
+
+  console.log(`📞 Voice call received from ${from}`);
+
+  try {
+    // Start Retell call with your Agent and dynamic variables
+    const call = await retell.calls.create({
+      fromNumber: to,
+      toNumber: from,
+      agentId: "YOUR_RETELL_AGENT_ID_HERE",   // ← Paste your actual Retell Agent ID here
+      variables: {
+        assistant_name: "LeadHandler AI Assistant",
+        brokerage_name: "Your Brokerage Name",   // change this dynamically per brokerage later
+        agent_name: "Your Agent",
+        lead_name: "the caller",
+        // Add any other dynamic variables you want here
+      }
+    });
+
+    // Retell will handle the full conversation (qualification + post-qualification commitment)
+    // We just acknowledge the call
+    const twiml = `<Response><Say voice="Polly.Joanna">Connecting you to the AI assistant...</Say></Response>`;
+
+    res.type('text/xml');
+    res.send(twiml);
+  } catch (error) {
+    console.error('Error creating Retell call:', error);
+    res.type('text/xml');
+    res.send('<Response><Say>Sorry, something went wrong. Please try again later.</Say></Response>');
+  }
+});
+
+app.listen(3000, () => {
+  console.log('✅ Voice handler running on port 3000');
+});

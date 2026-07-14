@@ -1,0 +1,68 @@
+You are working on LeadHandler.ai, a premium AI lead conversion system for real estate brokerages.
+
+Important product rules:
+- Broker-facing UI: premium, clean, non-technical.
+- No raw field names (`callback_window`, webhook, Twilio SID) in broker UI.
+- Preserve auth, billing, messaging, routing.
+- Test mobile at 390px and desktop lead page.
+
+============================================================
+GOAL
+============================================================
+Close remaining Pass 1 gaps from Launch Audit 2026-05-19 / Lead Panel V2 prompt: primary CTA color, desktop Activity tab, legacy /conversations URL, broker-safe commitment labels.
+
+============================================================
+CURRENT ISSUE
+============================================================
+- `src/components/app/LeadDrawer.tsx` ~1128 and ~1314: primary buttons use `bg-slate-900` (matte black), spec wants primary blue (match tab accent `text-blue-600` in same file).
+- `src/components/app/LeadCommandSummary.tsx` ~103: same slate primary.
+- `src/app/app/leads/[id]/LeadDetailScreen.tsx` ~263: still has third tab `{ id: "activity", label: "Activity" }`. Mobile drawer already folded Activity into Overview (~1221, ~1538 per Task #181).
+- `/app/messages` redirects to `/app/leads` (`src/app/app/messages/page.tsx`) but `/app/conversations` does not exist — add redirect like messages.
+- `callback_window` may leak in broker UI: `labels.ts` ~476 maps to "Follow-up window"; `CommittedLeadsPanel.tsx` ~287 strips prefix; `leads/[id]/page.tsx` ~101 comment says humanize — verify no raw string in rendered DOM.
+
+============================================================
+REQUIRED CHANGES
+============================================================
+
+1) Primary CTA color (drawer + summary):
+   - Replace header/hero primary `bg-slate-900 hover:bg-slate-800` with `bg-blue-600 hover:bg-blue-700 text-white` on dynamic primary action buttons only (not marketing footer).
+   - Files: `LeadDrawer.tsx` (~1128, ~1314), `LeadCommandSummary.tsx` (~103).
+
+2) Desktop `LeadDetailScreen.tsx`:
+   - Remove Activity from tab list (~259–264); fold activity timeline into Overview tab (mirror `LeadDrawer.tsx` Overview section ~1538–1543 `ActivityTimeline`).
+   - Keep Messages tab; deep-links from activity events should call `onOpenMessages` / set tab to messages.
+
+3) Add `src/app/app/conversations/page.tsx`:
+   - Same pattern as `messages/page.tsx`: redirect to `/app/leads` preserving `leadId` → `id`, plus `filter` / `status` query params.
+
+4) Broker-safe commitment display:
+   - Grep `callback_window` under `src/app/app`, `src/components/app` (exclude `__tests__` and `owner/` dev tools).
+   - Any broker-visible commitment string must use `labels.ts` humanizer or strip prefix like `CommittedLeadsPanel.tsx`.
+   - Do not change backend metadata keys — display layer only.
+
+============================================================
+ACCEPTANCE CRITERIA
+============================================================
+- Preston canonical lead (if in env): primary header action is blue; DOM grep `callback_window` → 0 in lead drawer/detail.
+- Desktop lead URL: only Overview | Messages tabs.
+- `/app/conversations?leadId=x` lands on `/app/leads?id=x`.
+
+============================================================
+DO-NOT-BREAK RULES
+============================================================
+Do not rewrite unrelated systems.
+Do not break Clerk, Stripe, Twilio, lead intake, role gating.
+Do not remove working drawer actions (Reassign, tel: link, dynamic primary).
+
+============================================================
+TEST CHECKLIST
+============================================================
+- typecheck/build
+- 390px drawer: 10-second test (name, phone tap-to-call, one obvious blue CTA)
+- Desktop `/app/leads/[id]`: two tabs
+- Visit `/app/conversations` redirect
+
+============================================================
+EXPECTED REPORT BACK
+============================================================
+Files changed, before/after screenshots optional, grep output for `callback_window` in broker paths.

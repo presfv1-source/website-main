@@ -1,0 +1,1 @@
+ALTER TABLE "rescue_campaign_runs" ADD COLUMN "projected_pipeline_dollars" integer DEFAULT 0 NOT NULL;

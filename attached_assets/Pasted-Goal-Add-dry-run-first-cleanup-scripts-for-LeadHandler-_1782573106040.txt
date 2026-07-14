@@ -1,0 +1,52 @@
+Goal: Add dry-run-first cleanup scripts for LeadHandler Twilio Messaging Services and empty test brokerages, then run DRY-RUN REPORTS ONLY in this current Replit workspace.
+
+Hard safety rules:
+- DO NOT run either script with --apply.
+- DO NOT delete, detach, release, or modify any Twilio phone number.
+- DO NOT touch Trust Hub, A2P brands, or campaigns.
+- DO NOT publish/republish the app for this task.
+- NEVER delete or modify Messaging Service MG5f7bb13264833ee4098a95e91755594f (Customer Care A2P Messaging Service, production).
+- NEVER delete Messaging Service MG5ae1a36144bce8011b4f3082823ab42c (leadhandler-messaging, live webhook keep).
+- NEVER delete brokerage 02569b41-13b8-43c8-9588-cd26515e3a0f (Test Realty, live).
+- Preserve existing working logic and adapt to the current Replit source; do not overwrite the workspace from any old zip.
+- Do not print secret values.
+
+Required changes:
+1) Add scripts/cleanup-twilio-services.ts.
+   - Use the existing twilio npm dependency and env credentials.
+   - Load env the same way local tsx scripts can see Replit env/secrets.
+   - List ALL Messaging Services with full pagination/list pageSize 1000.
+   - For each service, fetch attached phone number count from client.messaging.v1.services(sid).phoneNumbers.list({ pageSize: 1000 }).
+   - Mark DELETE_CANDIDATE only when all are true:
+     * phoneNumberCount === 0
+     * usAppToPersonRegistered !== true
+     * SID is not in keep set [MG5f7bb13264833ee4098a95e91755594f, MG5ae1a36144bce8011b4f3082823ab42c]
+     * inboundRequestUrl is empty OR inbound URL host is NOT exactly leadhandler.ai
+   - Print table: SID | friendlyName | #numbers | registered | inboundHost | DECISION.
+   - Default dry-run: print candidates and total, then stop.
+   - --apply path may exist but must delete one candidate at a time with try/catch and final summary. DO NOT RUN --apply.
+
+2) Add scripts/cleanup-test-brokerages.ts.
+   - Use the existing Drizzle db connection/schema.
+   - First make texting fix idempotent: if brokerage 97b8c045-9b09-4c7a-8656-32a02b54cc50 still has twilioMessagingServiceSid set, clear it only when --apply. In dry-run, print that it WOULD clear it.
+   - For EVERY brokerage, print: id | name | twilioFromNumber | messagingServiceSid | subscriptionStatus | leadCount | messageCount. Also include userCount if useful.
+   - Delete candidates are ONLY these explicit IDs, and ONLY if leadCount === 0 AND messageCount === 0:
+     * 1d9091ab-a641-47bf-be00-58b5ba41b376 (Test Brokerage 2)
+     * 45604c30-9492-46c8-ac97-79b3203187ad (Test broker 1)
+     * 97b8c045-9b09-4c7a-8656-32a02b54cc50 (main test broker)
+   - Print these as REVIEW / left untouched if present: IDs starting 4bfe85a1 (preston realty), IDs starting 17fff3bd (preston realty v2), and 02569b41-13b8-43c8-9588-cd26515e3a0f (Test Realty KEEP live).
+   - Reuse/refactor existing brokerage-deletion/cascade logic from src/app/api/owner/wipe-brokerage/route.ts and/or src/app/api/owner/admin/factory-reset/route.ts into a helper if needed. The normal wipe route must preserve its existing behavior; full brokerage deletion should only happen in the cleanup script when --apply is used.
+   - Default dry-run prints full table and candidates; deletes nothing. DO NOT RUN --apply.
+
+Verification to run:
+- npm run typecheck
+- npm run build if feasible in this workspace. If build requires production env that is already present in Replit, use normal build. If build fails for unrelated existing reasons, report exact error.
+- npx tsx scripts/cleanup-twilio-services.ts   (no --apply)
+- npx tsx scripts/cleanup-test-brokerages.ts   (no --apply)
+
+Report back exactly:
+- Files changed.
+- Typecheck/build result.
+- Full dry-run report for Twilio cleanup.
+- Full dry-run report for brokerage cleanup.
+- Confirm explicitly that --apply was NOT run and nothing was deleted.

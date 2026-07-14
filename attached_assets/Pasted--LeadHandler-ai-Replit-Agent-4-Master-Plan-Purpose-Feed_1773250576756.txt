@@ -1,0 +1,342 @@
+# LeadHandler.ai — Replit Agent 4 Master Plan
+
+**Purpose:** Feed this to Replit's multi-agent system to maximize parallel work across the codebase. Each section is a self-contained task block that one agent can own without stepping on others.
+
+**Stack:** Next.js 16 (App Router) · TypeScript · Tailwind CSS v4 · shadcn/ui · Drizzle ORM · PostgreSQL · Clerk Auth · Twilio · OpenAI · Stripe
+
+**Key files the agents should NOT touch simultaneously:** `src/lib/db/schema.ts`, `src/lib/db/queries.ts`, `src/app/globals.css`, `src/app/layout.tsx`
+
+---
+
+## AGENT 1: UI Consistency & Design System Enforcement
+
+**Goal:** Make every dashboard page match the Linear/Vercel aesthetic. Light-only app theme, consistent spacing, typography, and component patterns.
+
+### Design Tokens (enforce everywhere)
+
+- Font: `Plus Jakarta Sans` for display/headings, `Inter` for body (currently in globals.css as `--font-display` and `--font-sans`)
+- Primary accent: `#7c5cfc` (soft purple) — currently the app uses blue-600 in sidebar active states and various blues. Standardize to purple accent OR keep blue but be consistent
+- Border radius: `rounded-xl` (cards), `rounded-lg` (buttons, inputs)
+- Shadows: `shadow-sm` default cards, `shadow-md` on hover
+- Card pattern: `bg-white border border-gray-200 rounded-xl shadow-sm p-6`
+- Section spacing: `space-y-6` between major sections, `gap-4` in grids
+- No emojis anywhere in the app UI — SVG icons only (lucide-react)
+- Page headers: consistent `PageHeader` component usage with breadcrumbs
+
+### Specific files to fix
+
+1. **`src/components/app/Sidebar.tsx`** — Currently uses `blue-500/10` and `blue-600` for active states. The logo icon uses `blue-600 to blue-700` gradient. Decision: standardize all accent colors. The sidebar gradient `from-white via-[#fcfcfd] to-[#f6f7f8]` is good, keep it.
+
+2. **`src/components/app/Topbar.tsx`** — Audit for consistent height (h-14), border color, and alignment with sidebar.
+
+3. **`src/components/app/StatCard.tsx`** — Ensure all stat cards across dashboard, analytics, and agent pages use the same card pattern (rounded-xl, consistent padding, shadow-sm).
+
+4. **`src/components/app/AppShell.tsx`** — Verify the shell layout properly handles the sidebar width (220px) offset for main content.
+
+5. **`src/app/app/dashboard/page.tsx`** — Audit grid layout, card styles, spacing.
+
+6. **`src/app/app/leads/page.tsx` and `src/components/app/LeadsDataList.tsx`** — Table styling, row hover states, status pill colors.
+
+7. **`src/app/app/inbox/page.tsx`** — Chat interface styling, message bubbles (`src/components/app/ChatBubble.tsx`), conversation list.
+
+8. **`src/app/app/agents/page.tsx`** — Agent cards/table consistency.
+
+9. **`src/app/app/analytics/page.tsx`** — Chart theming (recharts), card wrappers.
+
+10. **`src/app/app/settings/page.tsx`** — Form inputs, section cards, toggle switches.
+
+11. **`src/app/app/billing/page.tsx`** — Plan cards, billing status display.
+
+12. **`src/app/app/routing/page.tsx`** — Routing config UI, rule cards.
+
+13. **`src/app/app/onboarding/page.tsx`** — Uses purple gradient for active step which is good. Ensure the overall onboarding flow matches the main app aesthetic. Currently uses framer-motion — keep animations but ensure they're smooth.
+
+### Rules for this agent
+
+- Do NOT change any business logic, API calls, or data fetching
+- Do NOT modify `src/components/ui/` (shadcn primitives) unless absolutely necessary
+- Keep all existing functionality working — only change visual styling
+- If a component has inline styles, convert to Tailwind classes
+- Ensure responsive behavior (mobile nav via `MobileNav.tsx` and `Sheet` component)
+- Check that dark mode is NOT accidentally enabled anywhere in the app (marketing site is dark-themed, app is light-only)
+
+---
+
+## AGENT 2: Bug Fixes, Edge Cases & Code Quality
+
+**Goal:** Fix known bugs, harden edge cases, clean up code quality issues.
+
+### Critical Bugs
+
+1. **Hardcoded localhost fallbacks in production paths:**
+   - `src/app/api/integrations/followupboss/callback/route.ts:15` — returns `"http://localhost:5000"` as fallback. Fix: use `process.env.NEXT_PUBLIC_APP_URL` or throw an error.
+   - `src/app/api/v2/settings/test-webhook/route.ts:18` — same issue
+   - `src/app/api/v2/settings/webhook-info/route.ts:18` — same issue
+   - All three have a `getBaseUrl()` function that falls back to localhost. Replace with: `return process.env.NEXT_PUBLIC_APP_URL || throw new Error("NEXT_PUBLIC_APP_URL not set")`
+
+2. **Stripe webhook edge cases to verify:**
+   - `checkout.session.completed`: What happens if `customer_email` is null AND `client_reference_id` is null? Currently falls through silently. Add logging.
+   - `customer.subscription.updated`: If price ID doesn't match either env var, it defaults to "pro". Is this intentional? Add a warning log.
+   - `customer.subscription.deleted`: Currently resets plan to "essentials" — should this be "inactive" or "none" instead? The plan field staying as "essentials" after cancellation could be confusing.
+   - `invoice.payment_failed`: No retry logic or customer notification mentioned. Consider adding an email notification via Resend.
+   - The `verifyStripeSignature` function does manual HMAC verification instead of using `stripe.webhooks.constructEvent()`. This works but is fragile. Consider switching to the official Stripe SDK method.
+
+3. **Console.log cleanup:** 255 console.log/warn/error calls across the codebase. For production:
+   - Keep `console.error` calls (they're useful)
+   - Convert `console.log` in API routes to structured logging or remove
+   - Remove any that log sensitive data (phone numbers, emails, tokens)
+   - Grep for any that log `payload` objects which could contain PII
+
+4. **Settings page has placeholder phone number:**
+   - `src/app/app/settings/page.tsx:86` — `devToolsPhone={process.env.TWILIO_PHONE_NUMBER || process.env.TWILIO_FROM_NUMBER || "+1-XXX-XXX-XXXX"}` — this placeholder could show up in production if env vars aren't set. Gate this behind `isSuperAdmin` check.
+
+### Code Quality
+
+5. **Dead code removal in marketing components** — These files are NOT imported anywhere and can be deleted:
+   - `src/components/marketing/BetaAccessForm.tsx`
+   - `src/components/marketing/BetaProofFaq.tsx`
+   - `src/components/marketing/Features.tsx` (replaced by `features-grid.tsx`)
+   - `src/components/marketing/Hero.tsx` (replaced by `hero-section.tsx`)
+   - `src/components/marketing/HomepageDemo.tsx` (replaced by `try-it-live.tsx`)
+   - `src/components/marketing/Pricing.tsx` (replaced by `pricing-preview.tsx`)
+   - `src/components/marketing/Testimonials.tsx` (replaced by `testimonials-section.tsx`)
+   - `src/components/marketing/TrustBar.tsx` (replaced by `trust-stack.tsx`)
+   - `src/components/marketing/WhyThisMatters.tsx`
+   - `src/components/marketing/broker-pain-points.tsx`
+   - `src/components/marketing/compliance-section.tsx`
+   - `src/components/marketing/integrations-section.tsx`
+   - `src/components/marketing/social-proof-strip.tsx`
+   - `src/components/marketing/stats-band.tsx`
+   Before deleting, verify no page in `src/app/(marketing)/` imports them.
+
+6. **Dev/debug routes that should be gated or removed before launch:**
+   - `src/app/dev/role-setter/page.tsx` — Should be behind `isSuperAdmin` or removed
+   - `src/app/dev/seed/page.tsx` — Should be behind `isSuperAdmin` or removed
+   - `src/app/app/debug-env/page.tsx` — DEFINITELY should not exist in production. Remove or hard-gate.
+   - `src/app/api/set-role/route.ts` — Dangerous if not gated. Verify it requires super_admin.
+   - `src/app/api/seed/` — Should require super_admin.
+
+7. **Auth edge case in `src/lib/auth.ts`:**
+   - The `platformRole` logic grants `super_admin` to ALL owners: `role === "owner"` evaluates to super_admin. This means any brokerage owner gets platform admin access. This is likely wrong — it should ONLY be `email.toLowerCase() === devAdmin` OR `meta?.platform_role === "super_admin"`. Fix the conditional on line where `platformRole` is set.
+
+8. **Type safety:** The `src/lib/types.ts` should be checked for completeness. Ensure the `Role` type matches the `roleEnum` in schema.ts.
+
+### Rules for this agent
+
+- Do NOT change UI styling (Agent 1's territory)
+- Do NOT modify the database schema
+- Test changes locally before committing
+- Add comments explaining WHY for any non-obvious fixes
+
+---
+
+## AGENT 3: Marketing Site Overhaul
+
+**Goal:** Replace fake testimonials, tighten copy, and ensure the marketing site converts.
+
+### Testimonials / Social Proof
+
+1. **Replace fake testimonials with honest social proof.** The current `SOCIAL_PROOF` in `src/lib/marketingContent.ts` and `SOCIAL_PROOF_HOME` (referenced in `testimonials-section.tsx`) are "Platform capability" and "Built-in qualification engine" sourced claims. These are fine — they're not fake quotes. BUT the app has `src/components/app/DashboardTestimonials.tsx` which may have fake customer quotes. Check and replace with:
+   - Industry statistics: "Average agent response time: 47 hours. LeadHandler responds in under 60 seconds."
+   - Capability proof points backed by the actual product
+   - Placeholder slots with copy like: "Founding customer testimonials coming soon"
+   - OR remove the testimonial section entirely and replace with a "How It Works" proof section using the ROI calculator data
+
+2. **`src/components/marketing/testimonials-section.tsx`** — The current "What You Get" section with stat cards is good and honest. Keep it but refine the copy to be more specific and compelling. Use real numbers from the industry research.
+
+3. **Marketing copy improvements across these files:**
+   - `src/components/marketing/hero-section.tsx` — The headline "Qualify Every Lead Automatically" is solid. Verify the subhead and CTA buttons are compelling.
+   - `src/components/marketing/trust-stack.tsx` — Should display trust signals (compliance, security, uptime). Verify content.
+   - `src/components/marketing/features-grid.tsx` — Feature descriptions should focus on outcomes not features.
+   - `src/components/marketing/pricing-preview.tsx` — Verify it matches the locked pricing: $249/mo Essentials, $749/mo Pro.
+   - `src/components/marketing/roi-calculator.tsx` — This is a strong conversion tool. Ensure the math is correct and the presentation is polished. Key inputs should be: number of leads/month, current response time, close rate. Output: projected revenue increase with LeadHandler.
+   - `src/components/marketing/try-it-live.tsx` — The live demo is a major differentiator. Ensure it works smoothly and the conversation flow is realistic.
+
+4. **Key data points to weave into marketing copy:**
+   - Industry average agent response time: ~47 hours
+   - Industry average contact rate: ~27%
+   - LeadHandler response time: < 60 seconds
+   - 24/7/365 coverage with no missed leads
+   - Full qualification before agent handoff
+
+5. **Marketing site font consistency:**
+   - The marketing site uses `Instrument Serif` for headings (see `testimonials-section.tsx` inline style)
+   - Body text uses Inter/system fonts
+   - Ensure this is consistent across ALL marketing pages
+   - The `marketing.css` file at `src/app/(marketing)/marketing.css` should define these globally
+
+6. **Legal pages audit:** Quickly check that `/privacy`, `/terms`, `/sms-consent`, and `/security` pages exist and have real content (not placeholder).
+
+### Rules for this agent
+
+- Do NOT change the app dashboard (only marketing pages under `src/app/(marketing)/` and `src/components/marketing/`)
+- Do NOT change pricing numbers without confirmation
+- Do NOT invent fake customer quotes or testimonials
+- Keep the dark theme aesthetic for marketing
+- Ensure all marketing CTAs link to `/signup` with appropriate `?plan=` params
+
+---
+
+## AGENT 4: RBAC Hardening & API Security Audit
+
+**Goal:** Verify every API route enforces proper auth/role checks. No route should be accessible without authentication, and role-based access must be correct.
+
+### Auth check methodology
+
+Every route handler should:
+1. Call `getSession()` or `getSessionToken(request)`
+2. Check for null (401 Unauthorized)
+3. Check role/permissions (403 Forbidden)
+4. Check brokerage ownership where applicable
+
+### Routes to audit (check each file for proper guards)
+
+**V2 API routes (newer, likely better secured but verify):**
+- `src/app/api/v2/agents/route.ts` — GET should require broker_essential+, POST should require owner
+- `src/app/api/v2/agents/[id]/route.ts` — PATCH should require owner, or agent updating own profile
+- `src/app/api/v2/brokerage/route.ts` — GET/PATCH should require broker_essential+
+- `src/app/api/v2/dashboard/route.ts` — GET should require auth, data scoped to brokerage
+- `src/app/api/v2/dashboard/agent/route.ts` — GET should require auth, scoped to agent's data
+- `src/app/api/v2/leads/route.ts` — GET scoped by role (agents see only assigned), POST requires broker+
+- `src/app/api/v2/leads/[id]/route.ts` — GET/PATCH/DELETE with proper lead ownership checks
+- `src/app/api/v2/leads/[id]/messages/route.ts` — Scoped to lead's brokerage
+- `src/app/api/v2/leads/[id]/notes/route.ts` — Scoped to lead's brokerage
+- `src/app/api/v2/leads/import/route.ts` — Should require broker_essential+ (bulk import is powerful)
+- `src/app/api/v2/reply-templates/route.ts` — Scoped to brokerage
+- `src/app/api/v2/sequences/route.ts` — Should require broker_pro+ (Pro feature)
+- `src/app/api/v2/sequences/assign/route.ts` — Should require broker_pro+
+- `src/app/api/v2/settings/*` — Should require owner or broker_essential+
+- `src/app/api/v2/webhooks/outbound/route.ts` — Should require owner
+
+**V1 API routes (older, more likely to have gaps):**
+- `src/app/api/leads/route.ts` — Verify auth + brokerage scoping
+- `src/app/api/leads/[id]/route.ts` — Verify lead ownership check
+- `src/app/api/messages/send/route.ts` — Critical: must verify user can send for this lead/brokerage
+- `src/app/api/llm/reply/route.ts` — Must verify brokerage ownership
+- `src/app/api/routing/route.ts` — Must require broker_pro+
+- `src/app/api/settings/escalation/route.ts` — Must require broker_pro+
+- `src/app/api/billing/*` — All must require owner role
+- `src/app/api/stripe/checkout/route.ts` — Must require owner
+- `src/app/api/stripe/portal/route.ts` — Must require owner
+- `src/app/api/onboarding/route.ts` — Must require auth
+- `src/app/api/overview/route.ts` — Must require auth + brokerage scoping
+
+**Owner/admin routes (must require super_admin):**
+- `src/app/api/owner/brokerages/route.ts`
+- `src/app/api/owner/brokerages/[id]/route.ts`
+- `src/app/api/owner/impersonate/route.ts`
+- `src/app/api/owner/impersonate/exit/route.ts`
+- `src/app/api/owner/flags/route.ts`
+- `src/app/api/owner/flags/[id]/route.ts`
+- `src/app/api/owner/leads/[id]/route.ts`
+- `src/app/api/owner/numbers/route.ts`
+- `src/app/api/owner/search/route.ts`
+
+**Webhook routes (different auth — signature verification):**
+- `src/app/api/webhooks/twilio/sms/route.ts` — Should verify Twilio signature
+- `src/app/api/webhooks/stripe/route.ts` — Already verifies Stripe signature ✓
+- `src/app/api/webhooks/lead/route.ts` — Should verify webhook secret from brokerage
+- `src/app/api/webhooks/leads/route.ts` — Same
+
+**Cron routes (should use cron auth):**
+- `src/app/api/cron/escalation/route.ts`
+- `src/app/api/cron/re-engage/route.ts`
+- `src/app/api/cron/sequences/route.ts`
+- `src/app/api/cron/digest/route.ts`
+- Check `src/lib/cron-auth.ts` for the auth mechanism
+
+**Public routes (should NOT require auth):**
+- `src/app/api/contact/route.ts` — Public contact form
+- `src/app/api/waitlist/route.ts` — Public waitlist
+- `src/app/api/demo/chat/route.ts` — Public demo
+- `src/app/api/health/route.ts` — Health check
+
+### Critical RBAC bug to fix
+
+**In `src/lib/auth.ts`:** The `platformRole` assignment logic is:
+```typescript
+let platformRole: "super_admin" | null =
+    role === "owner" ||
+    (meta?.platform_role === "super_admin") ||
+    (email && devAdmin && email.toLowerCase() === devAdmin)
+      ? "super_admin"
+      : null;
+```
+This grants `super_admin` to ALL users with `role === "owner"`. Since every brokerage has an owner, this means every brokerage owner gets platform admin access. **This is a critical security bug.** Fix to:
+```typescript
+let platformRole: "super_admin" | null =
+    (meta?.platform_role === "super_admin") ||
+    (email && devAdmin && email.toLowerCase() === devAdmin)
+      ? "super_admin"
+      : null;
+```
+
+### Entitlements enforcement
+
+Verify that `src/lib/entitlements.ts` is actually used to gate features in the frontend AND backend:
+- Pro features (AI score, analytics, advanced routing, sequences, re-engagement) must be gated in both API responses and UI rendering
+- Check `src/components/app/PlanGate.tsx` and `src/components/app/RoleGate.tsx` usage
+- Verify `stripProFields` is called on API responses for Essentials users
+
+### Rules for this agent
+
+- Do NOT change UI styling
+- Do NOT change business logic flow
+- Add proper error responses with descriptive messages
+- Use the guard functions from `src/lib/guards.ts` — they already exist and are well-structured
+- Log all permission denials for debugging
+- Test with different roles: agent, broker_essential, broker_pro, owner
+
+---
+
+## CROSS-CUTTING CONCERNS (Any agent can handle)
+
+### Environment Variable Safety
+- Ensure `src/lib/env.mjs` validates all required env vars at startup
+- No env vars should be accessed directly via `process.env` outside of `env.mjs` (except in `next.config.ts`)
+- Client-side code should only access `NEXT_PUBLIC_*` vars
+
+### Error Handling Pattern
+All API routes should follow:
+```typescript
+try {
+  // ... business logic
+  return Response.json({ success: true, data: result });
+} catch (error) {
+  console.error("[route-name] Error:", error);
+  return Response.json(
+    { success: false, error: { code: "INTERNAL_ERROR", message: "Something went wrong" } },
+    { status: 500 }
+  );
+}
+```
+
+### Database Query Safety
+- All queries in `src/lib/db/queries.ts` should filter by `brokerageId` where applicable
+- No raw SQL — use Drizzle ORM exclusively
+- Check for N+1 query patterns in dashboard and leads list pages
+
+---
+
+## PRIORITY ORDER
+
+If time is limited, do these in order:
+1. **RBAC bug in auth.ts** (Agent 4) — Security critical, 5 minute fix
+2. **Localhost fallbacks** (Agent 2) — Will break in production
+3. **Dev routes gating** (Agent 2) — Security risk
+4. **Dead marketing code cleanup** (Agent 3) — Reduces confusion
+5. **UI consistency pass** (Agent 1) — First impression for customers
+6. **Full RBAC audit** (Agent 4) — Must be done before launch
+7. **Marketing copy refinement** (Agent 3) — Helps conversion
+8. **Testimonial replacement** (Agent 3) — Integrity
+
+---
+
+## AFTER LAUNCH (Queue for later)
+
+- CSRG feature (auto-configure AI by crawling broker websites)
+- Win-back automation sequences
+- Advanced analytics dashboards
+- Appointment booking integration
+- Annual pricing option
+- Multi-number support per brokerage

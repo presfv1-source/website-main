@@ -1,0 +1,107 @@
+# LeadHandler Admin Dashboard — Wire Up Incomplete Features
+
+## CONTEXT
+The Platform Admin Dashboard was just built and looks correct visually, but several buttons and features are non-functional. Do not rebuild anything — only fix the broken/incomplete pieces listed below. Match all existing patterns in the codebase.
+
+---
+
+## FIX 1 — "Create Brokerage" Button
+
+Currently does nothing. Wire it up to open a modal with a form containing:
+- Brokerage Name (text, required)
+- Owner Email (email, required) — this creates or finds a user account for that email
+- Plan (dropdown: Essentials / Pro, required)
+- Phone Number (optional — dropdown of unassigned Twilio numbers already in the system)
+
+On submit:
+1. Create the brokerage record
+2. Create or link the owner user account to that brokerage
+3. If a phone number was selected, assign it to the brokerage
+4. Show success toast, refresh the brokerage table
+
+---
+
+## FIX 2 — "Assign Number" Button
+
+Currently links to the Numbers page. That's fine — keep it as a redirect to `/app/numbers`. If it's broken or does nothing, fix the redirect.
+
+---
+
+## FIX 3 — "Send Test Notification" Button
+
+Currently does nothing. Wire it up to:
+1. Call a backend endpoint `POST /api/admin/test-notification`
+2. That endpoint sends a test email AND test SMS to the platform admin's own email and phone number (Preston's account)
+3. The email should say "This is a test notification from LeadHandler. Your notification system is working correctly."
+4. The SMS should say "LeadHandler test: Notification system working ✓"
+5. Return success/failure and show a toast in the UI
+
+---
+
+## FIX 4 — "View All Leads" Button
+
+Currently does nothing. Wire it up to navigate to `/app/leads` with a query param `?view=all` that bypasses the normal brokerage filter and shows all leads across all brokerages. 
+
+In the leads page, check for this query param and if the current user is a platform_admin, show all leads with an extra "Brokerage" column in the table. If the param is missing or user is not admin, show normal filtered view.
+
+---
+
+## FIX 5 — "Export CSV" Button
+
+Currently does nothing. Wire it up to call `GET /api/admin/export-brokerages` which returns a CSV download with these columns:
+
+Brokerage Name, Owner Email, Plan, Status, MRR, Total Leads, Leads This Week, Qualified This Week, Trial End Date, Date Joined
+
+Trigger a file download in the browser when clicked. Filename: `leadhandler-brokerages-[YYYY-MM-DD].csv`
+
+---
+
+## FIX 6 — "Impersonate" Button (Im... currently cut off in UI)
+
+Currently does nothing. Wire it up to:
+1. Call `POST /api/admin/impersonate` with `{ brokerageId }`
+2. Backend sets a session flag `impersonating: true` and `impersonatedBrokerageId: brokerageId`
+3. Redirects to `/app/dashboard` — the user now sees the dashboard as that brokerage's owner
+4. Show a persistent banner at the top: "⚠️ You are viewing as [Brokerage Name] — [Exit Impersonation]"
+5. "Exit Impersonation" clears the session flag and redirects back to `/app/owner` (the admin dashboard)
+
+---
+
+## FIX 7 — "Upgrade Plan" Action
+
+Each brokerage row should have an Upgrade/Change Plan option. If it's missing or broken:
+1. Clicking it opens a small modal showing current plan with a toggle to switch between Essentials ($249) and Pro ($749)
+2. On confirm, call `PATCH /api/admin/brokerages/:id/plan` with `{ plan: 'essentials' | 'pro' }`
+3. Update the Stripe subscription if one exists, update the DB record
+4. Refresh the table row, show success toast
+
+---
+
+## FIX 8 — "Cancel" Action
+
+Each brokerage row should have a Cancel option. If it's missing or broken:
+1. Clicking shows a confirmation modal: "Are you sure you want to cancel [Brokerage Name]? This will cancel their Stripe subscription and mark them inactive."
+2. On confirm, call `DELETE /api/admin/brokerages/:id/subscription`
+3. Cancel the Stripe subscription, set brokerage status to inactive in DB
+4. Refresh the table, show success toast
+
+---
+
+## FIX 9 — Owner Email Missing in Brokerage Table
+
+Every brokerage currently shows "—" in the Owner column. Fix the backend query that powers the brokerage table to properly JOIN the owner's email from the users table. The owner user should be linked via `brokerages.owner_id` or equivalent foreign key. Show their email in the Owner column.
+
+---
+
+## FIX 10 — Notification Logs Filter
+
+The filters (brokerage dropdown, channel, status, date range) are visible but verify they actually filter the results when changed. If they're just UI with no wired logic, connect them to re-query the `notification_logs` table with the selected filters applied server-side.
+
+---
+
+## RULES
+- Do not rebuild anything that already works
+- Do not change the visual design or layout
+- All new backend endpoints go under `/api/admin/` and must check for `platform_admin` role before executing — return 403 if not admin
+- Use existing DB query patterns, existing toast/modal components, existing auth patterns
+- Every button should give visual feedback (loading state while processing, success/error toast after)

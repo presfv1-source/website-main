@@ -1,0 +1,18 @@
+Completely redesign my entire SaaS application UI (all pages: sidebar navigation, dashboard/analytics, billing/plans, leads/inbox/conversations, agents, routing, performance/insights, settings, admin sections) to look like a premium, professional real estate SaaS product (inspired by Close.com, HubSpot, or Stripe dashboard — clean, trustworthy, high-end dark mode).
+
+Strict requirements:
+- REMOVE ALL beta-related content forever: delete "Early Adopter Pricing Locked", "Your rate is locked", any "beta", "free trial for beta", "Early" badges/banners/ribbons, placeholders, loading spinners if unnecessary, "Free" labels unless it's a real free tier, and anything that screams "not ready" or "testing". Make the site look live, confident, and fully launched — no disclaimers.
+- Use full Tailwind CSS + shadcn/ui components everywhere (Card, Tabs, Badge, Tooltip, Button, Avatar, Table, DropdownMenu, etc.) for modern, accessible styling.
+- Dark mode base: background #0f0f0f or #111, cards #1a1a1a with shadow-md/hover:shadow-lg, borders subtle gray, accents blue (#3b82f6) for buttons/CTAs, green for success/checkmarks, purple for "Most Popular" highlights.
+- Typography: Clean fonts (Inter or system-ui), larger headings (text-3xl/4xl), body text-lg, muted-foreground for subtitles.
+- Layout: Spacious (p-6/p-8 padding), grid-based (responsive md/lg columns), sidebar fixed/collapsible on mobile, hover effects on cards/rows/buttons.
+- Sidebar: Clean nav with icons (use Lucide if possible via shadcn), active item highlight (bg-accent), user profile at bottom with avatar/sign out.
+- Dashboard/Analytics: Premium KPI cards (grid 1-4 cols) with icons/tooltips, interactive Recharts (smooth lines, tooltips, legends, no dotted lines), donut/pie for sources with labels, time tabs (shadcn Tabs), performance bars/tables.
+- Billing page: Two cards side-by-side (Starter $99/mo left, Growth $249/mo right with purple "Most Popular" ribbon). Feature lists with checkmarks (green), hoverable rows, "Get Starter" / "Get Growth" buttons (blue/purple), no beta banners.
+- Leads/Inbox/Conversations: Modern table with zebra striping, sortable headers, search bar, status badges (green New, red Dead, etc.), loading skeletons.
+- Agents/Routing/Performance: Card-based layouts, progress bars for metrics, tooltips on everything.
+- Overall: Subtle gradients on buttons, hover zoom/shadows, mobile stack, no overlapping/cramped text, remove any dotted lines/placeholders.
+- Integrate with my existing data/logic/state (leads, agents, metrics, sources, etc.) — keep backend functionality, just upgrade frontend presentation.
+- Make it feel expensive and pro — spacious, minimal clutter, fast-loading look.
+
+First generate an interactive full-app preview showing all major pages. Once good, convert to complete code, replace my current UI files/components, and deploy. If any part can't be fully redesigned in one go, prioritize billing + dashboard + sidebar.

@@ -1,0 +1,412 @@
+You are working inside the existing LeadHandler.ai codebase. Do not rewrite the app from scratch. Inspect the current schema, pipeline, Twilio webhook, Retell webhook, routing logic, agent_tasks, commitment flow, dashboard APIs, lead detail UI, onboarding, and compliance pages before changing anything.
+
+Product context:
+LeadHandler is not a generic chatbot. It is a broker-controlled real estate lead accountability system. The core promise is:
+
+lead enters → AI contacts → AI qualifies → AI secures a next-step commitment → lead is assigned or explicitly placed in team queue → agent/owner task is created → deadline exists → escalation exists → broker can see exactly what happened.
+
+The most important invariant:
+A lead must never be treated as "committed" unless the system creates accountability.
+
+A committed lead must always have:
+1. commitment details
+2. assignedAgentId OR explicit team queue / owner-assignment state
+3. active agent task OR owner assignment/escalation task
+4. dueAt deadline
+5. escalation target
+6. visible dashboard state showing who needs to act
+
+Do not create duplicate systems if something already exists. Extend the current pipeline and schema carefully.
+
+==================================================
+PHASE 1 — CANONICAL LEAD STATE
+==================================================
+
+Create a centralized helper for canonical lead lifecycle state.
+
+Do not delete existing fields yet. Derive canonical state from current fields like status, conversationState, ownershipState, nbaAction, assignedAgentId, optedOut, commitment fields, and active agent task.
+
+Use these canonical states exactly:
+
+NEW
+AI_CONTACTING
+QUALIFYING
+QUALIFIED
+AWAITING_COMMITMENT
+COMMITTED_UNASSIGNED
+COMMITTED_ASSIGNED
+AGENT_WORKING
+COMPLETED
+STALE
+DEAD
+OPTED_OUT
+HUMAN_REVIEW
+
+Rules:
+- OPTED_OUT wins over everything.
+- DEAD wins if lead is closed/lost/dead and not active.
+- COMMITTED_ASSIGNED requires commitment details + assignedAgentId + active task.
+- COMMITTED_UNASSIGNED means commitment exists but no assigned agent yet.
+- AWAITING_COMMITMENT means qualified enough but no accepted commitment.
+- AGENT_WORKING means assigned/human-owned and task is active or follow-up is in progress.
+- HUMAN_REVIEW means AI should stop and a human/owner needs to inspect.
+- Use this helper in dashboard APIs and lead detail UI where possible.
+
+Add comments explaining that canonical state is the display/business state and older fields may still exist for compatibility.
+
+==================================================
+PHASE 2 — COMMITMENT INVARIANT
+==================================================
+
+Create a single enforcement function, for example:
+
+ensureCommittedLeadAccountability({ leadId, brokerageId, source })
+
+This function should be called ANY time a lead becomes committed, including:
+- SMS slot selection
+- free-form scheduling
+- Retell/voice transcript commitment
+- manual UI actions if they exist
+- downstream post-qualification flow
+
+The function must:
+1. Load the lead, brokerage, assigned agent, and active tasks.
+2. Verify commitment details exist.
+3. If assignedAgentId exists:
+   - create or update an agent task.
+   - dueAt should be the committed callback/appointment time when available.
+   - if no committed time exists, dueAt should default to now + brokerage.escalationMinutes or 15 minutes.
+   - escalationAt should be dueAt + 5 minutes for hot/committed leads unless brokerage settings say otherwise.
+4. If assignedAgentId is missing:
+   - attempt routing immediately using existing routing logic.
+   - if routing succeeds, assign lead and create agent task.
+   - if routing fails, set/derive COMMITTED_UNASSIGNED, create owner assignment task, and notify owner/escalation target.
+5. Avoid duplicate tasks:
+   - if there is already an active commitment/task for this lead, update it rather than creating another duplicate.
+6. Add timeline/event log entry.
+7. Return a structured result:
+   - ok
+   - state
+   - assignedAgentId
+   - taskId
+   - warnings
+   - escalationCreated
+
+Important:
+Do not silently mark a committed lead as normal/safe if no owner or agent is responsible.
+
+==================================================
+PHASE 3 — ROUTING / CLAIM MODE RULES
+==================================================
+
+Clarify the product behavior.
+
+Normal mode:
+- AI qualifies lead.
+- System routes lead.
+- Then AI can offer a specific callback/consult window.
+- If no agent is available, AI should use team callback wording and owner escalation.
+
+Claim/team queue mode:
+- AI may secure a "team callback window."
+- The lead becomes COMMITTED_UNASSIGNED until an agent claims it.
+- Create urgent claim task/notification.
+- If not claimed within claimTimeoutMinutes, escalate to owner.
+- Dashboard must show this as urgent, not normal.
+
+Do not mix the modes silently.
+
+If the existing app has brokerage routingMode, claim settings, broker-only mode, or pond mode, reuse those fields. If the exact field does not exist, add a small compatible field rather than inventing a huge new routing system.
+
+==================================================
+PHASE 4 — AGENT TASKS
+==================================================
+
+Strengthen agent_tasks so every committed lead has a clear task.
+
+Each committed task should include or support:
+- leadId
+- brokerageId
+- assignedUserId or owner/escalation target
+- type: CALLBACK, CONSULT, ASSIGNMENT_REQUIRED, CLAIM_REQUIRED, FOLLOW_UP, HUMAN_REVIEW
+- status: pending, completed, overdue, canceled, rescheduled, no_show
+- dueAt
+- escalationAt
+- commitmentTime
+- commitmentType
+- commitmentSource: sms, voice, manual, system
+- outcome fields if already supported
+- createdAt / updatedAt
+
+If schema already has similar fields, use them instead of duplicating.
+
+Task creation rules:
+- One active commitment-related task per lead unless intentionally rescheduled.
+- Reschedule should update or cancel old task and create/update the new one.
+- Completed/canceled/no_show tasks should not be overwritten silently.
+
+==================================================
+PHASE 5 — ESCALATION
+==================================================
+
+Update the escalation cron/job.
+
+It should:
+- find overdue pending tasks.
+- mark them overdue.
+- create timeline event.
+- notify assigned agent if useful.
+- notify owner/escalation target for committed leads.
+- update visible lead risk/needsAction reason.
+- avoid duplicate escalation notifications for the same overdue task.
+
+Escalation reasons should be clear:
+- committed_callback_overdue
+- claim_timeout
+- no_assigned_agent
+- failed_sms_delivery
+- no_agent_response
+- human_review_required
+
+Broker dashboard should expose urgent committed leads separately from generic “needs attention.”
+
+==================================================
+PHASE 6 — EVENT TIMELINE
+==================================================
+
+If the app already has audit logs/events, extend them. If not, add a lightweight lead_events table/helper.
+
+Track events like:
+- lead.created
+- sms.received
+- sms.sent
+- sms.failed
+- ai.replied
+- qualification.updated
+- commitment.offered
+- commitment.accepted
+- commitment.rescheduled
+- commitment.canceled
+- routed
+- agent.notified
+- task.created
+- task.overdue
+- owner.escalated
+- outcome.recorded
+- crm.synced
+- human_review.required
+
+Each event should have:
+- leadId
+- brokerageId
+- type
+- actor: ai, system, agent, broker, owner, lead
+- metadata JSON
+- createdAt
+
+Show a simple timeline on the lead detail panel if easy. If not, just build the backend and API.
+
+==================================================
+PHASE 7 — FREE-FORM SCHEDULING
+==================================================
+
+Improve commitment handling beyond replies "1" and "2."
+
+Handle replies like:
+- tomorrow at 4
+- Friday morning
+- after work
+- Monday lunch
+- can they call me at 2?
+- not today but Wednesday
+- next week sometime
+
+Behavior:
+- If specific enough, create/update commitment.
+- If vague, ask one short clarifying question.
+- If outside business hours, offer the closest two valid windows.
+- If confusing/risky, mark HUMAN_REVIEW.
+- Do not restart qualification after a scheduling reply.
+
+Use safe real estate language:
+- If calendar availability is not verified, say "callback window."
+- Only say "confirmed appointment" if real availability was checked or the agent manually confirms.
+
+==================================================
+PHASE 8 — CALENDAR AVAILABILITY
+==================================================
+
+If Google Calendar integration already exists, use free/busy before offering confirmed slots.
+
+Rules:
+- Calendar connected + free/busy checked = "confirmed consult/callback."
+- Calendar not connected = "callback window."
+- Calendar error = fallback to callback window and create task.
+- Do not block the lead flow just because calendar fails.
+
+If no calendar integration exists yet, add the interface/helper but make it gracefully return unavailable/not connected.
+
+==================================================
+PHASE 9 — COMPLIANCE / CONSENT
+==================================================
+
+Add consent proof fields and UI/settings where appropriate.
+
+For every lead, support:
+- consentStatus
+- consentSource
+- consentTimestamp
+- consentSourceUrl
+- consentTextVersion
+- consentCapturedBy: website, crm, portal, manual, import, unknown
+- sendingPhoneNumber
+- brokerageId
+
+Broker settings/onboarding should require consent source before enabling automated SMS for imported/CRM leads.
+
+If consent source is unknown:
+- do not automatically SMS imported leads unless brokerage explicitly enables an override.
+- show warning in trust center/settings.
+- still allow manual review or voice path if supported.
+
+Do not remove STOP/HELP handling. Strengthen it.
+
+==================================================
+PHASE 10 — OPT-OUT SCOPING
+==================================================
+
+Fix STOP/START handling so it is not phone-only across all tenants unless intentionally global.
+
+Track opt-out by:
+- brokerageId
+- lead phone
+- sending Twilio number
+- channel
+
+Keep global suppression only if the existing system requires it, but do not rely on phone-only matching for tenant-specific logic.
+
+Outbound SMS must check:
+1. lead opted out
+2. brokerage/phone/number opt-out
+3. global suppression if present
+4. consent status
+
+==================================================
+PHASE 11 — TWILIO STATUS CALLBACK
+==================================================
+
+Harden Twilio delivery/failure status updates.
+
+Match in this order:
+1. Twilio MessageSid
+2. internal message record
+3. leadId/brokerageId from message metadata
+4. phone fallback only if no better match exists
+
+Do not update leads by phone number first.
+
+On delivery failure:
+- create timeline event sms.failed
+- update message status
+- mark lead risk/needs action if the failure affects an active/committed lead
+- notify owner if failure blocks a committed/hot lead
+
+==================================================
+PHASE 12 — BROKER TRUST CENTER
+==================================================
+
+Add a broker-facing "System Health" or "Launch Readiness" page/section.
+
+Show:
+- AI status
+- SMS status
+- Twilio number status
+- A2P/toll-free verification status if available
+- consent configured
+- CRM connected
+- Retell voice status
+- escalation target set
+- last lead received
+- last SMS sent
+- last failed SMS
+- test lead passed
+- launch readiness score
+
+Keep it broker-friendly. Do not show raw embedding/RAG/internal debug language to normal brokers/agents.
+
+This page should answer:
+"Is LeadHandler safe to run with my real leads?"
+
+==================================================
+PHASE 13 — LIVE DEMO SIMULATOR
+==================================================
+
+Add an owner/broker-only demo action.
+
+It should create a fake lead and simulate:
+lead created → AI contacted/qualified → commitment accepted → routed or team queue → task created → dashboard updated.
+
+It should not accidentally text real people unless explicitly configured.
+
+Use this for sales demos and internal testing.
+
+==================================================
+PHASE 14 — WEEKLY BROKER REPORT STRUCTURE
+==================================================
+
+Add backend/reporting structure for weekly broker report.
+
+Metrics:
+- leads received
+- contacted
+- replied
+- qualified
+- committed
+- assigned
+- average/median first response time
+- agent follow-up SLA
+- overdue tasks
+- rescued leads
+- estimated pipeline
+- agent leaderboard
+
+If email sending already exists, create the report generation + optional email. If not, build the API/helper first.
+
+==================================================
+PHASE 15 — TESTS / VALIDATION
+==================================================
+
+Add tests or validation scripts for:
+
+1. New lead qualifies and reaches AWAITING_COMMITMENT.
+2. Reply "1" creates commitment, assignment, task, deadline, notification.
+3. Free-form scheduling creates or clarifies commitment.
+4. Committed lead with no available agent becomes COMMITTED_UNASSIGNED and creates owner task.
+5. Claim mode times out and escalates.
+6. STOP blocks all outbound SMS.
+7. START/UNSTOP restores allowed messaging only within correct scope.
+8. Twilio status callback updates by MessageSid first.
+9. Duplicate lead does not create duplicate commitment/task.
+10. Retell transcript commitment triggers same downstream accountability flow as SMS.
+11. Overdue task escalates to owner once, not repeatedly.
+12. Broker dashboard shows urgent committed/unassigned leads.
+13. Lead detail timeline shows major events or backend API returns them.
+14. Imported lead without consent source does not auto-SMS unless override is enabled.
+
+After implementation:
+- Run typecheck.
+- Run tests.
+- Run build.
+- Report exactly:
+  - files changed
+  - schema changes/migrations
+  - tests added
+  - commands passed
+  - commands failed
+  - manual setup still required
+  - any TODOs left behind
+
+Do not over-polish UI before the workflow is safe.
+Do not rebuild the marketing site.
+Do not add complex weighted/performance routing.
+Do not expose internal RAG/embedding/debug pages to broker or agent users.

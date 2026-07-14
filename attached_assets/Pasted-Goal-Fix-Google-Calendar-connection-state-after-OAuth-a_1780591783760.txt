@@ -1,0 +1,82 @@
+Goal:
+Fix Google Calendar connection state after OAuth and make the verification appointment button visible after connection.
+
+Problem:
+After the user connects Google Calendar and returns to /app/settings, the Google Calendar card still shows "Connect Google Calendar". The app is not displaying the connected state, so the verification appointment flow is impossible.
+
+Likely root cause:
+The OAuth callback calls saveCalendarConnection(session.userId, tokens), but /api/v2/agent/availability reads the user with users.clerkId = session.userId. If session.userId is a Clerk ID, saveCalendarConnection is incorrectly updating users.id instead of users.clerkId or session.dbUserId.
+
+Required backend fix:
+1. Inspect:
+   - src/app/api/integrations/google-calendar/callback/route.ts
+   - src/app/api/integrations/google-calendar/disconnect/route.ts
+   - src/lib/calendar/google.ts
+   - src/app/api/v2/agent/availability/route.ts
+   - src/lib/auth.ts
+
+2. Make Google Calendar save/disconnect use the correct database user row.
+   Preferred approach:
+   - If session.dbUserId exists, update users.id = session.dbUserId.
+   - Else update users.clerkId = session.userId.
+   - Do not assume users.id === session.userId.
+
+3. Update saveCalendarConnection so it can safely save by DB user id or Clerk id.
+   It must set:
+   - calendarConnected: true
+   - calendarProvider: "google"
+   - calendarTokenEnc
+   - calendarRefreshTokenEnc
+   - calendarTokenExpiresAt
+   - calendarEmail
+   - updatedAt
+
+4. Update disconnectCalendar the same way so disconnect works correctly.
+
+5. After successful callback, redirect to:
+   /app/settings?calendar=connected
+
+6. On /app/settings, make the Google Calendar card react to query param calendar=connected by refetching /api/v2/agent/availability after the page loads.
+   Also show a toast:
+   "Google Calendar connected"
+
+Required UI fix:
+On the Google Calendar card, when connected:
+- Show "Connected as [email]"
+- Show Disconnect
+- Show an owner-only button:
+  "Create verification appointment"
+
+Button behavior:
+POST /api/owner/qa/calendar-verification-appointment
+body:
+{ "confirm": "CREATE_CALENDAR_TEST_APPOINTMENT" }
+
+After success:
+- Show toast "Verification appointment created"
+- Show/open link returned by the API if htmlLink/eventLink exists:
+  "Open in Google Calendar"
+
+If /api/owner/qa/calendar-verification-appointment already exists, reuse it.
+If it does not exist, create it.
+
+Do not hide this inside Trust Center. Put it directly on the Google Calendar card.
+
+Acceptance criteria:
+1. User clicks Connect Google Calendar.
+2. Google OAuth completes.
+3. User returns to /app/settings?calendar=connected.
+4. Google Calendar card changes from "Connect Google Calendar" to "Connected as [email]".
+5. "Create verification appointment" button is visible.
+6. Clicking it creates a Google Calendar event 1 hour from now.
+7. The returned Google Calendar event link can be opened.
+8. Disconnect still works.
+9. Typecheck/build passes.
+
+Do not break:
+- Existing OAuth start route.
+- Existing callback route.
+- Existing availability settings.
+- Existing appointment/calendar event creation utility.
+- Existing auth/session behavior.
+- Existing production settings page.

@@ -1,0 +1,237 @@
+WEBSITE FINAL POLISH + CONVERSION PASS (PRIORITY ORDER)
+
+goal
+Increase broker conversion + trust by improving: demo activation, hero clarity, trust signals, qualification transparency, onboarding simplicity, and mobile polish. No new “big features.” Only high-ROI changes.
+
+constraints
+
+keep copy short, broker-first, no hype
+
+demo must be usable in <15 seconds
+
+everything must look good on mobile
+
+do not mention Twilio on broker-facing pages (owner-only)
+
+T001 — Demo → Activation Bridge (live try-it)
+objective
+Add a “Try it live” block in the demo section.
+
+requirements
+
+show a phone number to text (from env/config)
+
+add a QR code that opens SMS app with prefilled number
+
+SMS URI: sms:+1XXXXXXXXXX
+
+add 3 prefilled “quick start” buttons that copy/send:
+
+“I want to buy”
+
+“Just browsing”
+
+“Working with an agent”
+
+acceptance
+
+user can scan QR on mobile and it opens messages with the number
+
+clicking a quick-start button:
+
+on mobile: opens SMS app with prefilled message
+
+on desktop: copies message + shows “Copied” toast
+
+block is visually above the fold or immediately visible in the demo section
+
+notes
+If A2P not approved yet, include a small “demo currently in test mode” label (no Twilio mention).
+
+T002 — 5-second broker hero rewrite
+objective
+Make the hero instantly clear to a broker.
+
+copy spec
+Headline: Qualify Every Lead Automatically
+Sub: AI SMS assistant that filters, scores, and routes only serious buyers and sellers to your agents.
+Primary CTA: See It Qualify a Lead
+Secondary CTA: Try It Live (scrolls to demo try-it block)
+
+acceptance
+
+hero passes “who/what/why” in 5 seconds
+
+CTAs scroll correctly and don’t break routing
+
+T003 — Trust stack section near top
+objective
+Add a compact “trust bar” block near hero.
+
+content requirements
+
+“Built for brokerages and teams”
+
+“Compliance-friendly messaging + opt-out handling”
+
+“Reliable delivery + monitoring” (don’t overpromise uptime %)
+
+“Early users” testimonials placeholder (2–3 slots)
+
+acceptance
+
+visible without scrolling too far
+
+looks clean on mobile (stacked)
+
+testimonials can be updated from a single config file
+
+T004 — Qualification transparency page
+objective
+Create a marketing page: /how-we-qualify (linked from nav + hero/faq)
+
+page outline (simple)
+
+what “qualified” means (buyer + seller)
+
+readiness score explanation (0–100)
+
+hard gates (what must be known before routing)
+
+human review safety net (when uncertain)
+
+routing logic overview (how it chooses/alerts)
+
+acceptance
+
+clear, short, broker-readable
+
+includes simple visuals (checklist + flow diagram)
+
+no technical/provider names
+
+T005 — Onboarding friction removal
+objective
+Reduce perceived setup complexity and time.
+
+requirements
+
+add step progress indicator (e.g., Step 1 of 3)
+
+add “takes about 3 minutes” microcopy at top
+
+group fields into fewer screens or collapsible sections
+
+prefill smart defaults (timezone, routing type default, etc.)
+
+show success state + next action at the end
+
+acceptance
+
+broker can complete onboarding without reading docs
+
+no screen has more than ~6 inputs visible at once
+
+mobile friendly, no awkward scrolling to continue
+
+T006 — Agent routing visualization (marketing/demo)
+objective
+Visually show the automation chain.
+
+requirements
+Add a simple visual component:
+Lead → AI → Score → Routed to Agent
+Optional: animate step highlight on scroll (lightweight)
+
+acceptance
+
+visible on marketing page near demo or “How it works”
+
+looks good on mobile
+
+doesn’t hurt performance
+
+T007 — Pricing psychology tune (copy only)
+objective
+Improve pricing framing without changing pricing system.
+
+requirements
+Add a short anchor line under price:
+
+“Costs less than one ISA hour per week.”
+or
+
+“Less than the cost of one missed closing.”
+
+acceptance
+
+appears on pricing card(s)
+
+not salesy, just framing
+
+T008 — Mobile polish pass
+objective
+Fix mobile layout issues everywhere.
+
+checklist
+
+hero readable (no tiny fonts)
+
+buttons thumb-friendly
+
+no horizontal scroll
+
+demo try-it block usable
+
+QR visible and scannable
+
+inbox mockups readable
+
+acceptance
+
+test on iPhone-sized viewport + Android-sized viewport
+
+nothing overlaps, no clipped text
+
+T009 — Empty/error state polish (app + demo)
+objective
+Make “no data” states feel intentional.
+
+requirements
+Add clean empty states for:
+
+no leads
+
+no agents
+
+lots of human_review
+
+low confidence routing
+
+Each must include:
+
+1 sentence explanation
+
+1 clear next action button
+
+acceptance
+
+every empty page has a purposeful screen, not blank tables
+
+T010 — Launch readiness switch
+objective
+A single config flag that ensures demo and marketing are “launch clean.”
+
+requirements
+
+demo environment clean toggle (hides internal/test text)
+
+confirms opt-out handling shown on relevant pages
+
+ensures no provider names are visible to brokers
+
+acceptance
+
+one place to set “launch mode”
+
+verified by searching the site for forbidden terms

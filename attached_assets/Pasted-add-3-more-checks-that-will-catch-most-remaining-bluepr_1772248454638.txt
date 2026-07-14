@@ -1,0 +1,78 @@
+add 3 more checks that will catch most remaining “blueprint” issues
+Tell Replit to add these checks to the 13:
+
+A) api leakage check (most important)
+
+simulate Essentials
+
+call the lead detail endpoint the UI uses
+
+assert pro-only fields are not present (aiScore, performance metrics, advanced analytics fields)
+UI hiding is not enough. This catches the real leaks.
+
+B) row-level access check (agent should only see assigned leads)
+
+simulate Agent
+
+assert leads list only returns assigned leads OR filters them
+
+assert agent cannot open /app/leads/[id] for unassigned lead (403 or redirect)
+
+C) action permission check (buttons disabled isn’t enough)
+
+simulate Essentials broker
+
+assert they can’t trigger pro-only actions:
+
+change routing mode to weighted/performance
+
+enable personal lines
+
+access billing if not owner
+This should verify API returns 403, not just UI locked.
+
+Copy/paste to Replit:
+
+Add 3 audit checks:
+
+API data leak: in Essentials, lead detail API must omit pro-only fields (aiScore, performance metrics, etc).
+
+Row-level access: Agent can only list/open assigned leads; unassigned lead detail should be blocked server-side.
+
+Action permission: Pro-only actions must 403 at API level (not just hidden buttons).
+
+make audit mode produce a “fix list” you can grind through
+Right now it shows pass/fail + hints. Make it exportable:
+
+“Create Fix List” button that outputs:
+
+file path
+
+component
+
+failing entitlement key
+
+screenshot/route where seen
+
+Even just a copy-to-clipboard block is fine.
+
+standardize roles naming for broker psychology
+Your simulate dropdown includes Broker Starter / Broker Growth. Good internally, but in UI you should avoid “starter/growth” if you don’t use those names.
+Pick one naming set and keep it everywhere:
+
+Essentials / Pro (plans)
+
+Agent / Broker / Owner (roles)
+
+use audit mode to clean your nav + page layout in one sweep
+Here’s the fastest process:
+
+set plan=Essentials, role=Broker
+
+run audit, fix all FAILs
+
+then plan=Pro, role=Broker, fix FAILs
+
+then role=Agent (Essentials), fix FAILs
+
+then role=Owner (Pro), fix FAILs

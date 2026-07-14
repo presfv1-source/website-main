@@ -1,0 +1,106 @@
+You are working on LeadHandler.ai, a premium AI lead conversion system for real estate brokerages.
+
+Context:
+LeadHandler demos require a realistic lead pipeline — leads at different stages, conversations, commitments, and agent tasks — without needing to fire real Twilio SMS or run a live AI qualification. This prompt creates a demo/seed data mode that can be toggled by owners.
+
+Goal:
+Create a "Load Demo Data" function that populates the current brokerage with realistic-looking leads, conversations, and tasks for demo purposes.
+
+Current issue:
+There is no confirmed demo data mode. Running demos on an empty dashboard is ineffective. Needing live Twilio to demonstrate the product is a blocker.
+
+Required changes:
+
+1. SEED DATA FUNCTION
+Create a server action or API route: POST /api/admin/seed-demo-data
+This should be owner-only (check Clerk role before executing).
+It should create the following in the current brokerage:
+
+LEAD 1 — New Lead (just entered, not yet contacted)
+  - Name: Marcus Webb
+  - Phone: +15550001001
+  - Source: Zillow
+  - Intent: Buyer
+  - Status: new
+
+LEAD 2 — Qualification In Progress
+  - Name: Jennifer Torres
+  - Phone: +15550001002
+  - Source: Follow Up Boss
+  - Intent: Buyer
+  - Status: qualification_in_progress
+  - Add 3 SMS messages: AI greeting → lead reply → AI follow-up question
+  - Budget: $450,000–$550,000, Area: Houston Heights, Timeline: 2–3 months
+
+LEAD 3 — Qualified, Awaiting Commitment
+  - Name: David Kim
+  - Phone: +15550001003
+  - Source: Website
+  - Intent: Seller
+  - Status: qualified
+  - Add full qualification: 4BR home in Sugar Land, estimated $720K, timeline 60 days, motivated — job relocation
+  - Lead score: Strong seller
+
+LEAD 4 — Committed (Next Step Scheduled)
+  - Name: Rachel Santos
+  - Phone: +15550001004
+  - Source: Zillow
+  - Intent: Buyer
+  - Status: committed
+  - Commitment: Call scheduled for tomorrow at 11am
+  - Agent task created (assigned to first agent in brokerage, or "Unassigned" if no agents)
+  - Full conversation: greeting → qualification → commitment exchange → confirmation
+
+LEAD 5 — Needs Agent Follow-Up (task overdue)
+  - Name: Brian Foster
+  - Phone: +15550001005
+  - Source: Follow Up Boss
+  - Intent: Buyer
+  - Status: awaiting_agent_contact
+  - Commitment time: 2 hours ago (overdue)
+  - Task: marked overdue
+
+LEAD 6 — Opted Out
+  - Name: Sandra Lee
+  - Phone: +15550001006
+  - Source: Website
+  - Intent: Unknown
+  - Status: opted_out / optedOut: true
+  - One message from AI, one STOP reply
+
+2. SEED DATA UI
+In the owner dashboard or settings page, add a "Demo Mode" section with:
+  - A button: "Load Demo Data"
+  - A warning: "This will add sample leads to your account for demonstration purposes."
+  - A secondary button: "Clear Demo Data" (deletes leads where phone starts with +15550001)
+
+3. DO NOT TRIGGER REAL TWILIO
+The seed data should write directly to the database. It should NOT trigger the actual lead intake webhook or send real SMS messages. All demo messages should be pre-written strings inserted directly into the messages table.
+
+Broker-facing language rules:
+  - "Demo Mode" / "Load Demo Data" is fine — this is an owner-facing admin feature
+  - Keep the UI clean and clearly labelled as demo data
+
+Do not break:
+  - Real lead data
+  - Any production webhooks
+  - Clerk auth
+  - Stripe billing
+  - Existing working routes
+
+Acceptance criteria:
+  - Owner clicks "Load Demo Data" — 6 demo leads appear in the dashboard
+  - Dashboard metrics reflect the demo leads (counts, statuses)
+  - Lead 4 shows a full conversation and committed status
+  - Lead 5 shows overdue agent task
+  - "Clear Demo Data" removes only demo leads (phone starts with +15550001)
+  - No real SMS is sent when seed data is loaded
+
+Test checklist:
+  - Run typecheck/build
+  - Load demo data as owner — verify 6 leads appear
+  - Check dashboard metrics update
+  - Open lead 4 (Rachel Santos) — verify conversation and committed status visible
+  - Open lead 5 (Brian Foster) — verify overdue task visible
+  - Clear demo data — verify all 6 are removed and real leads untouched
+  - Report all changed files

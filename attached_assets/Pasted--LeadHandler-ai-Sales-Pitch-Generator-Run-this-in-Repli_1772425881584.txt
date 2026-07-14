@@ -1,0 +1,47 @@
+# LeadHandler.ai Sales Pitch Generator
+# Run this in Replit to output a detailed pitch with features, purpose, metrics, etc.
+# Copy the output and share with Grok for better revenue simulations.
+
+def generate_sales_pitch():
+    pitch = """
+Hey Broker Bob from Houston Realty Group!
+
+I see you're running a mid-size brokerage with 50 agents, closing $20M in transactions yearly, but those after-hours SMS leads from Zillow and FB ads are slipping through the cracks, right? You're stuck with basic CRMs like Follow Up Boss at $500/mo, but no real AI to handle texts instantly.
+
+That's where LeadHandler.ai comes in – we solve the HUGE issue of lost revenue from unanswered text leads. Brokerages lose 20-40% of potential deals because replies take hours (or days!), especially nights/weekends. Our AI auto-replies in seconds, qualifies prospects (name, intent, timeline, budget), and routes hot ones to your agents – no more dead leads!
+
+Purpose: To make sure EVERY text lead gets handled 24/7, boosting your close rates by 25-35% and saving 10-20 hours/week per agent on manual follow-up.
+
+Key Features:
+- Auto-Reply: Instant, personalized responses via SMS.
+- Lead Qualification: AI asks smart questions to grab key info.
+- Routing: Base has basic; Pro offers 3 ways (round-robin, priority by score, custom rules).
+- Shared Inbox: Full visibility and tracking for the team.
+- AI Intelligence (Pro only): OpenClaw-powered scraping of broker/prospect info for enriched leads.
+- Analytics (Pro only): Dashboard shows agent performance, lead quality, response times, ROI metrics – see exactly how leads are converting.
+- Easy Setup: Just add your phone number + rules; works for brokerages, contractors, home services.
+
+Target Sweet Spot: Mid-size brokerages like yours (21-100 agents, $5-50M revenue) who handle high-volume SMS leads. Also great for small ones starting out.
+
+Value Prop Metrics:
+- Boost lead closes by 25-35% (based on beta tests/comps).
+- Save 15-25 hours/week on lead handling.
+- ROI: Payback in 1-2 months; e.g., close 2-3 extra deals/mo worth $10k+ commission.
+- Churn: Expect <5-10% monthly with sticky analytics.
+- Upsell: 40-60% from Base to Pro within 3 months.
+- Launch Assumptions: Aim for 20-30 betas, $0-1k marketing budget on X/LinkedIn, 25-35% trial-to-paid conversion.
+
+Pricing:
+- Base: $199/mo (or $159 annual) – Core auto-reply, basic qual/routing. (Mostly upsell bait)
+- Pro: $749/mo (or $599 annual) – Full AI smarts, advanced routing, analytics.
+- Per brokerage, unlimited agents/leads.
+
+Why better than Ylopo ($395+), CINC ($899+), or Structurely? We're SMS-focused, cheaper entry, with OpenClaw AI for proactive intel – no add-ons needed. Genuinely solves the "leads dying overnight" problem no one else nails perfectly.
+
+Ready for a demo? Reply YES – I'll book it on your calendar and qualify your needs.
+
+What's your biggest lead pain point, Bob?
+"""
+    print(pitch)
+
+generate_sales_pitch()

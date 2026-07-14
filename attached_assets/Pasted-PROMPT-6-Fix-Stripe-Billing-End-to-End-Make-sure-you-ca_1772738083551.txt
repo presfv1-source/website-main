@@ -1,0 +1,63 @@
+PROMPT 6: Fix Stripe Billing End-to-End
+Make sure you can actually charge people.
+You are working on LeadHandler.ai. Read CODEBASE_AUDIT.md for context.
+
+TASK: Harden the Stripe billing integration so it handles every real-world scenario.
+
+CURRENT STATE: The app has Stripe Checkout for signup and a billing page showing Essentials ($249/mo) and Pro ($749/mo) plans. Payment-first signup exists. But edge cases may not be handled.
+
+REQUIREMENTS:
+
+1. SIGNUP FLOW:
+   - New user selects a plan → Stripe Checkout session is created → User completes payment → Redirect back to app → Account is created with correct plan and entitlements → User enters onboarding flow
+   - If payment fails or user abandons checkout: no account is created, user sees an error page with "Try again" option
+   - The Stripe customer ID must be stored in the database linked to the brokerage
+
+2. STRIPE WEBHOOK HANDLING:
+   Set up webhook handlers for these Stripe events (if not already done):
+
+   - checkout.session.completed → Finalize account creation, set plan
+   - invoice.payment_succeeded → Mark subscription as active, update billing page
+   - invoice.payment_failed → Mark subscription as past_due, show warning banner in the app: "Payment failed — please update your payment method to continue using LeadHandler"
+   - customer.subscription.updated → Handle plan changes (upgrade/downgrade), update entitlements immediately
+   - customer.subscription.deleted → Mark brokerage as inactive, block access to the app (show "Your subscription has ended" page with reactivation option)
+
+   All webhook handlers must:
+   - Verify the Stripe signature
+   - Be idempotent (processing the same event twice shouldn't break anything)
+   - Log the event for debugging
+
+3. PLAN CHANGES:
+   - Upgrade (Essentials → Pro): Immediately grant Pro entitlements. Stripe handles prorated billing.
+   - Downgrade (Pro → Essentials): Schedule for end of billing period. Show message: "Your plan will change to Essentials on [date]. You'll keep Pro features until then."
+   - Create API endpoints for both: POST /api/billing/upgrade and POST /api/billing/downgrade
+
+4. BILLING PAGE:
+   - Show current plan and status (Active, Past Due, Canceled)
+   - Show next billing date and amount
+   - Show usage stats (messages sent, leads qualified this month)
+   - "Manage Payment Method" button → Stripe Customer Portal
+   - "Change Plan" button with the plan comparison cards
+   - If past_due: show prominent warning with "Update Payment Method" button
+
+5. CANCELLATION:
+   - "Cancel Subscription" in Settings > Danger Zone (or Billing page)
+   - Show confirmation: "Are you sure? You'll lose access to LeadHandler on [end of billing period]. Your data will be retained for 30 days."
+   - On cancellation: schedule for end of period, don't immediately cut access
+   - After access ends: show a reactivation page instead of the app
+
+6. SUBSCRIPTION GATING:
+   - If brokerage subscription is inactive (canceled, past_due for 7+ days, or never subscribed): block ALL app access
+   - Show a dedicated page: "Your subscription is [status]. [Reactivate / Update payment] to continue."
+   - API routes should also check subscription status and return 402 if inactive
+
+7. FREE TRIAL (if you want one):
+   - If implementing a trial: 7 or 14 day trial with full Pro features
+   - Collect payment method upfront via Stripe Checkout in trial mode
+   - Show trial status and days remaining in the app header
+   - Email reminder at 3 days and 1 day before trial ends
+   - Auto-convert to paid plan when trial ends
+
+   If NOT implementing a trial, skip this section.
+
+Make sure all Stripe API calls use proper error handling — network failures, invalid responses, and rate limits should all be caught and logged without crashing the app.

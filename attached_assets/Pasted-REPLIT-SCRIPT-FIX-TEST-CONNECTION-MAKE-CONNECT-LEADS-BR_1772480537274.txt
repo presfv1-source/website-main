@@ -1,0 +1,160 @@
+REPLIT SCRIPT — FIX TEST CONNECTION + MAKE “CONNECT LEADS” BROKER-PROOF (HIDE TECH)
+
+Goal
+1) Fix the “Test Connection” failure reliably across Replit preview + production domains.
+2) Redesign the Connect Leads onboarding step so non-technical (50+ broker owners) aren’t intimidated.
+3) Keep advanced webhook/secret/json visible only behind an “Advanced” toggle.
+
+--------------------------------------------------------------------
+A) FIX: Webhook URL should be server-truth, not window.location.origin
+
+Problem
+Using window.location.origin on Replit preview domains can produce wrong URLs.
+Also current UI appears to display a UUID-like URL, not /api/webhooks/lead.
+
+Implement
+1) Create endpoint: GET /api/v2/settings/webhook-info
+Return:
+{
+  webhookUrl: "<APP_URL>/api/webhooks/lead",
+  webhookSecretMasked: "************",
+  webhookSecret: "<real secret>" (only if owner/admin OR include separately on reveal)
+  brokerageId: "<uuid>",
+  headerName: "x-webhook-secret"
+}
+
+Source of truth:
+- APP_URL env var (production domain)
+- fallback: request URL origin computed server-side (NOT client)
+
+Files
+- src/app/api/v2/settings/webhook-info/route.ts
+- ensure APP_URL exists (Replit env + prod)
+
+Acceptance
+UI always shows correct webhook url including /api/webhooks/lead.
+
+--------------------------------------------------------------------
+B) FIX: Test Connection must POST correctly (header + body)
+
+Update endpoint: POST /api/v2/settings/test-webhook
+Behavior:
+1) Load brokerage + webhookSecret from DB
+2) Determine webhookUrl = APP_URL + "/api/webhooks/lead" (or from webhook-info helper)
+3) Send POST to webhookUrl with:
+Headers:
+- "content-type": "application/json"
+- "x-webhook-secret": <brokerage.webhookSecret>
+Body (minimum required fields + idempotency):
+{
+  "brokerageId": "<brokerageId>",
+  "phone": "+15555550123",
+  "name": "Test Lead",
+  "source": "test",
+  "externalLeadId": "test-" + Date.now(),
+  "triggerAi": false,
+  "consentStatus": "unknown",
+  "consentSource": "unknown",
+  "notes": "This is a connection test payload"
+}
+
+4) If response ok, return { ok: true }
+If not ok, return { ok: false, status, errorText }
+
+Also ensure the webhook handler (POST /api/webhooks/lead) logs intakeLogs with status:
+- ok / rejected / duplicate / error
+
+Files
+- src/app/api/v2/settings/test-webhook/route.ts
+- src/app/api/webhooks/lead/route.ts (only if header name mismatch)
+
+Acceptance
+Clicking “Test Connection” reliably creates an intakeLogs entry and returns success.
+
+--------------------------------------------------------------------
+C) UX REDESIGN: Broker-proof Connect Leads step (hide “webhook” language)
+
+Current issue
+Showing “Webhook URL / Secret / JSON” looks technical and scares brokers.
+
+New UI spec (Onboarding Step: Connect Leads)
+Header:
+- Title: “Connect Leads”
+- Subtitle: “So we can respond instantly and avoid asking questions you already captured.”
+
+Primary section (simple)
+1) “Which CRM do you use?” (cards)
+- Follow Up Boss
+- kvCORE
+- BoomTown / Sierra
+- Other (Zapier/Make)
+
+2) Big primary button (contextual):
+- “Connect my CRM”
+Subtext:
+- “Takes about 3 minutes.”
+
+3) Test section (simple):
+- “Test Connection” button
+- status pill: Idle / Sending… / Received ✓ / Failed (with “View details”)
+
+4) “Need help?” section:
+- “We can set this up with you in 10 minutes.”
+- button: “Get setup help” (link or opens modal with instructions/contact)
+
+Advanced section (collapsed by default)
+Label: “Advanced setup (for your tech person)”
+Inside advanced accordion:
+- “Lead delivery link” (copy)  [same as webhookUrl]
+- “Security key” (masked by default, reveal + copy)
+- “Example payload” (collapsible code block)
+
+IMPORTANT: Replace terms in UI
+- “Webhook URL” → “Lead delivery link”
+- “Webhook Secret” → “Security key”
+- Do NOT mention “webhook” unless inside Advanced.
+
+Files
+- src/app/app/onboarding/page.tsx (Connect Leads step component)
+- reuse shadcn Accordion/Collapsible components
+
+Acceptance
+Default view has no “webhook/json/secret” wording, only simple buttons and cards.
+
+--------------------------------------------------------------------
+D) Improve failure visibility (so you can debug fast)
+
+When Test Connection fails:
+- show a “View details” link that opens a modal displaying:
+  - attempted webhookUrl
+  - response status
+  - first 300 chars of errorText
+  - headerName used (x-webhook-secret)
+
+Also add a “Recent activity” mini list (optional, simple):
+- last 3 intake logs: timestamp + status
+This can be in Advanced only.
+
+Files
+- onboarding component + modal
+- optional: GET /api/v2/settings/intake-logs?limit=3
+
+Acceptance
+Failures are diagnosable without digging through DB.
+
+--------------------------------------------------------------------
+E) Quick acceptance checklist
+1) Webhook URL shown includes /api/webhooks/lead
+2) Test Connection → creates an intakeLogs row
+3) UI default is non-technical (no webhook/JSON)
+4) Advanced section shows link + key + example payload
+5) Copy buttons work
+6) “Failed” state shows details modal
+
+Build order
+1) webhook-info endpoint + APP_URL
+2) test-webhook POST logic
+3) onboarding UI redesign + advanced accordion
+4) failure modal details
+
+Done.

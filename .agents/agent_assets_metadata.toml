@@ -1,0 +1,254 @@
+uploads = []
+generated = []
+
+[[outputs]]
+id = "ahyWFs_MQzj-16JlD9vcK"
+uri = "file://leadhandler-chatgpt.zip"
+type = "unspecified"
+title = "LeadHandler.ai source for ChatGPT (slim, 1.2MB / 571 files)"
+
+[[outputs]]
+id = "njDRrUQelMR9x83-Wa72l"
+uri = "file://leadhandler-grok.zip"
+type = "unspecified"
+title = "LeadHandler Source Code (Updated for Grok)"
+
+[[outputs]]
+id = "gRC7VAoUOtpPI3IyM2oMN"
+uri = "file://leadhandler-grok-core.txt"
+type = "text"
+title = "LeadHandler Core Source (532 KB — 35 key files)"
+
+[[outputs]]
+id = "v1Msp5X-w-s-uQW3a2C46"
+uri = "file://leadhandler-grok-source.txt"
+type = "text"
+title = "LeadHandler Full Source (2.5 MB — all 367 files)"
+
+[[outputs]]
+id = "ws9VAvFSwYubFdVtk3Avs"
+uri = "file://leadhandler-claude.zip"
+type = "unspecified"
+title = "LeadHandler Source (ZIP — 374 files, 712 KB)"
+
+[[outputs]]
+id = "Eglv5efTHqezEIvgPEpDE"
+uri = "file://leadhandler-codebase.tar.gz"
+type = "unspecified"
+title = "LeadHandler Codebase (for GPT)"
+
+[[outputs]]
+id = "TSqlCu0ObhctTsZNDDM-d"
+uri = "file://leadhandler-chat.tar.gz"
+type = "unspecified"
+title = "LeadHandler Project Archive"
+
+[[outputs]]
+id = "87d3SLR7ZwlRfY0L1nd0s"
+uri = "file://docs/retell-voice-prompt.md"
+type = "text"
+title = "Retell Voice Agent Prompt (ready to copy into Retell)"
+
+[[outputs]]
+id = "caz25jsmdIAQvHzUJcyvZ"
+uri = "file://leadhandler-source.zip"
+type = "unspecified"
+title = "LeadHandler.ai source (post-audit)"
+
+[[outputs]]
+id = "MHZiihNcGXOTby3YdtKyx"
+uri = "file://LeadHandler_Prospect_List.xlsx"
+type = "table"
+title = "LeadHandler Prospect List — 17 Prospects + ICP & Playbook"
+
+[[outputs]]
+id = "N7r2C6qm7ljzw01UEbMbx"
+uri = "file://LeadHandler_Competitive_Analysis.pdf"
+type = "pdf"
+title = "LeadHandler Competitive Analysis - Full Report (10 pages)"
+
+[[outputs]]
+id = "EtOwtL_FQ9tQxceOF3DVL"
+uri = "file://LeadHandler_Outreach_Sequences.xlsx"
+type = "table"
+title = "LeadHandler Cold Email Outreach - Sequences + Playbook"
+
+[[outputs]]
+id = "1Dpd2Gw-QYQ-FcyXu-SbC"
+uri = "file://PRODUCT_BRIEF.md"
+type = "text"
+title = "LeadHandler.ai Product Brief"
+
+[[outputs]]
+id = "g3WEk8AuX_86DQGoVCGd2"
+uri = "file://.local/exports/leadhandler-for-chatgpt.zip"
+type = "unspecified"
+title = "leadhandler-for-chatgpt.zip"
+
+[[outputs]]
+id = "C-DjsuXBsF0u-c2r29mzL"
+uri = "file://artifacts/leadhandler-source.zip"
+type = "unspecified"
+title = "leadhandler-source.zip"
+
+[[outputs]]
+id = "Ubix6yHPKhbL-VNWKOtSa"
+uri = "file://leadhandler-gpt.zip"
+type = "unspecified"
+title = "LeadHandler — source for GPT (2.0 MB)"
+
+[[outputs]]
+id = "TY9gXyHyIIBMIaxsLz_jr"
+uri = "file://exports/leadhandler.zip"
+type = "unspecified"
+title = "leadhandler.zip (project source, 92 MB)"
+
+[[outputs]]
+id = "L9ewdZVMV7viA4LehtwS3"
+uri = "file://exports/leadhandler-source.zip"
+type = "unspecified"
+title = "LeadHandler source code (1.8 MB zip)"
+
+[[outputs]]
+id = "88RWSDwoGVRtJvpzbTcMf"
+uri = "file://dist/leadhandler-web.zip"
+type = "unspecified"
+title = "LeadHandler Web — project source"
+
+[[outputs]]
+id = "GPPxHggHaBAzLht_RRmHC"
+uri = "file://dist/leadhandler-source-bundle.txt"
+type = "text"
+title = "LeadHandler source bundle (single text file for Claude)"
+
+[[outputs]]
+id = "qCIvwyiOX5gQJhV2Dr4cv"
+uri = "file://dist/leadhandler-1-config-and-lib.zip"
+type = "unspecified"
+title = "Part 1 of 3 — Config + lib + components + drizzle (553 KB)"
+
+[[outputs]]
+id = "Gk4uUoaUCjjgujGs2AHKk"
+uri = "file://dist/leadhandler-2-app-routes.zip"
+type = "unspecified"
+title = "Part 2 of 3 — App routes (638 KB)"
+
+[[outputs]]
+id = "D2amGucbDiU3vD5khyGnv"
+uri = "file://dist/leadhandler-3-tests-and-scripts.zip"
+type = "unspecified"
+title = "Part 3 of 3 — Tests + scripts (106 KB)"
+
+[[outputs]]
+id = "0fOpgsAvNuv-XM-MGBsYn"
+uri = "file://exports/leadhandler-web.zip"
+type = "unspecified"
+title = "LeadHandler Web — source (3.02 MB)"
+
+[[outputs]]
+id = "vszrmh_t_DgPMfSHmU2ry"
+uri = "file://exports/leadhandler-for-chatgpt.zip"
+type = "unspecified"
+title = "leadhandler-for-chatgpt.zip (1.7 MB — source only)"
+
+[[outputs]]
+id = "vJGD8rQkenIuq0ZVho98S"
+uri = "file://exports/leadhandler-25mb.zip"
+type = "unspecified"
+title = "leadhandler-25mb.zip (6.1 MB — full source + assets, under 25 MB)"
+
+[[outputs]]
+id = "Na7BaIoHNLPIkTDiWcJ3t"
+uri = "file://exports/logos/leadhandler-01-serif-wordmark.svg"
+type = "image"
+title = "1. Refined serif wordmark — italic 'Handler', gold period accent, hairline rule, small caps tagline"
+
+[[outputs]]
+id = "HxXjY8P9O08w7vzg6lVJp"
+uri = "file://exports/logos/leadhandler-02-geometric-monogram.svg"
+type = "image"
+title = "2. Geometric LH monogram + Inter wordmark — most 'modern SaaS' of the premium options"
+
+[[outputs]]
+id = "upyw5slUx1CvXboCwYFtT"
+uri = "file://exports/logos/leadhandler-03-arrow-mark.svg"
+type = "image"
+title = "3. Dark-mode chevron mark — three converging arrows funneling into a gold endpoint (lead-to-appointment metaphor)"
+
+[[outputs]]
+id = "-0eCylSn8ZLM2JG82EgMh"
+uri = "file://exports/logos/leadhandler-04-stacked-crest.svg"
+type = "image"
+title = "4. Centered crest layout — most editorial/heritage, reads like a legal or advisory firm"
+
+[[outputs]]
+id = "HyhCUjVsrQTaQ6gGRyUV_"
+uri = "file://exports/fub-sync-diagnostic.zip"
+type = "unspecified"
+title = "FUB Sync + Diagnostic — Changed Files"
+
+[[outputs]]
+id = "VE3IIyH3h7BfUojgFY6gD"
+uri = "file://exports/leadhandler-project.zip"
+type = "unspecified"
+title = "LeadHandler — Full Project (Cursor-ready)"
+
+[[outputs]]
+id = "4wj246gF2HM40UwQPkJdr"
+uri = "file://leadhandler-web.zip"
+type = "unspecified"
+title = "LeadHandler Web — Source Code"
+
+[[outputs]]
+id = "SI8LBV97Yyw44tHqNQ6Pa"
+uri = "file://exports/leadhandler-for-claude.zip"
+type = "unspecified"
+title = "LeadHandler source for Claude"
+
+[[outputs]]
+id = "Z1EGrkJjDs3UZavic4jqD"
+uri = "file://exports/leadhandler-web-source.zip"
+type = "unspecified"
+title = "LeadHandler Web — full source code"
+
+[[outputs]]
+id = "8Up7V9OqsLSseQt0H5WnV"
+uri = "file://leadhandler.tar.gz"
+type = "unspecified"
+title = "LeadHandler.ai project archive"
+
+[[outputs]]
+id = "iEKJkJpOL9o6qPj_cGxgy"
+uri = "file://leadhandler-source-2026-06-23.zip"
+type = "unspecified"
+title = "LeadHandler source for Claude (2026-06-23)"
+
+[[outputs]]
+id = "IfQsqrsH4YzcAtxO_JxgK"
+uri = "file://leadhandler-source-2026-06-26.zip"
+type = "unspecified"
+title = "LeadHandler source (2026-06-26)"
+
+[[outputs]]
+id = "-DOSQakgtS-TKMnxWVg0D"
+uri = "file://leadhandler-source-2026-06-30.zip"
+type = "unspecified"
+title = "LeadHandler source for chat (2026-06-30)"
+
+[[outputs]]
+id = "CC8hvTeQpir8aPumCZQKY"
+uri = "file://leadhandler-source-2026-07-01.zip"
+type = "unspecified"
+title = "LeadHandler source (2026-07-01)"
+
+[[outputs]]
+id = "A2a14woCtsLjKyZLhAYcw"
+uri = "file://leadhandler-source-2026-07-06.zip"
+type = "unspecified"
+title = "LeadHandler source (2026-07-06)"
+
+[[outputs]]
+id = "wIJvoELfx7krnrYzd7N0s"
+uri = "file://exports/leadhandler-growth-data-2026-07-12.zip"
+type = "unspecified"
+title = "LeadHandler Growth Data Export"

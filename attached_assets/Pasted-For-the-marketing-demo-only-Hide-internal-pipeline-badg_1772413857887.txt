@@ -1,0 +1,172 @@
+For the marketing demo only:
+
+Hide internal pipeline badges inside the chat preview.
+
+You can still:
+
+store them
+
+show them in a side panel
+
+show them in the LeadDrawer mock
+
+But do NOT render them inline inside the SMS thread.
+
+The thread should look exactly like a real text conversation.
+
+2. The handoff message is too repetitive
+
+In screenshot 2 & 3:
+
+It says:
+
+“someone will reach out within 24 hours.”
+Then again:
+“someone from the team will be in touch within 24 hours.”
+
+That repetition makes it feel robotic.
+
+Fix
+
+After the first handoff message, the AI should:
+
+either ask a follow-up (callback window)
+
+or stop unless the user continues
+
+Never repeat the same promise twice.
+
+3. “within 24 hours” kills urgency
+
+The lead says:
+
+“wait how long im in a rush”
+
+And the bot says:
+
+within 24 hours
+
+That is conversion poison.
+
+Even if operationally it’s true, the demo should feel responsive.
+
+Better demo response:
+
+“I get it — if you're trying to move fast, I can have someone call you asap. Are you free in the next 15 minutes?”
+
+That feels elite.
+
+4. “LeadHandler Demo” in the message
+
+In screenshot 1:
+
+“i'm with LeadHandler Demo”
+
+That is fine for testing but bad for marketing.
+
+For demo mode it should say something like:
+
+“I’m the assistant for the team.”
+
+Or even better:
+
+“I’m the assistant helping with new inquiries.”
+
+Never mention “Demo” inside the chat preview.
+
+It makes it feel fake.
+
+5. Tone inconsistency
+
+The flow goes:
+
+“hey!”
+
+“cool”
+
+“perfect”
+
+“awesome”
+
+Too many casual filler words.
+
+It feels like:
+
+LLM trying to sound human
+
+Instead of:
+
+Confident assistant.
+
+Tone tweak rule
+
+Use:
+
+got it
+
+makes sense
+
+thanks
+
+quick recap
+
+sounds good
+
+Use fewer:
+
+perfect
+
+awesome
+
+cool
+
+6. Visual polish issue
+
+The green “Qualified — ready for handoff” tag is visually strong.
+
+It pulls attention away from the conversation itself.
+
+For marketing demo:
+
+The conversation should be the hero.
+The tags should be subtle or off-thread.
+
+Summary of What’s Actually Wrong
+
+The AI logic is mostly fine.
+
+What feels off is:
+
+internal state leaking into the UI
+
+repetitive handoff messaging
+
+weak urgency handling
+
+slightly salesy tone
+
+demo identity breaking immersion
+
+This is a UX polish issue, not a brain issue.
+
+What I’d Change Immediately (in order)
+
+Hide pipeline labels from the SMS thread.
+
+Remove “LeadHandler Demo” from chat copy.
+
+Replace the 24-hour message with urgency path.
+
+Remove duplicate handoff message.
+
+Tone down filler words.
+
+You are very close.
+
+The difference between:
+
+“cool AI demo”
+and
+“this feels production-ready”
+
+is literally these small polish moves.

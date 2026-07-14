@@ -1,0 +1,28 @@
+I uploaded a zip called leadhandler-replit-transfer-2026-05-31.zip.
+
+Please read REPLIT_AGENT_PROMPT.md first, then apply the source files from changed-files/ into the matching paths in this Replit project.
+
+Main instructions:
+- Replace matching files with the versions in changed-files/.
+- Delete src/middleware.ts if it exists.
+- Keep all current Replit environment variables/secrets. Do not overwrite secrets.
+- Make sure NEXT_PUBLIC_APP_URL is set to https://leadhandler.ai.
+- Run npm install, typecheck, lint, tests, and build.
+
+Main launch fixes:
+- FUB webhook now fails closed without a stored webhook secret.
+- FUB OAuth now validates CSRF and brokerage ownership.
+- FUB OAuth registers a secret-bearing webhook URL.
+- Public contact/inquiry/waitlist endpoints are rate-limited.
+- Production test-admin factory route is disabled by default.
+- Settings now has an Escalation Policy section.
+- Escalation API now validates/normalizes phone numbers.
+- Task escalation no longer treats phone targets as email recipients.
+- Next/React compiler/build fixes are included.
+
+After deploy:
+- Set escalation recipient and 15-minute escalation timer in Settings.
+- Run Trust Center again.
+- Run the owner QA/test lead simulator.
+- Re-test/reconnect Follow Up Boss if real-time imports do not fire.
+- Use a full 10-digit US mobile number for live SMS tests.

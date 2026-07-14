@@ -1,0 +1,68 @@
+Rebuild the entire Onboarding Flow from scratch using this exact spec. Make it look professional and premium, like modern CRMs (Follow Up Boss, Lofty, kvCORE style).
+New Pricing Model (must be displayed clearly with live calculation):
+
+LeadHandler Pro
+Base fee: $1,997 / month — includes first 5 agent seats
+$397 per additional agent / month
+
+New Roles:
+
+Owner (full access)
+Broker (full access to all leads and settings)
+Agent (only sees their own assigned leads)
+
+New Onboarding Flow (4 clean steps with progress bar)
+Step 1: Brokerage Profile
+
+Brokerage legal name
+EIN / Tax ID
+Business address
+Website (optional)
+Office phone number
+Live display of your LeadHandler toll-free number (already provisioned)
+Option: “I want to port an existing number” (with note that it takes 1-2 weeks)
+
+Step 2: Team & Pricing
+
+“How many agents will use LeadHandler?” (number input, default 8)
+Live price breakdown:
+“$1,997 base for up to 5 agents
+$397 × [X] additional agents = $X,XXX per month”
+
+Option to invite team members right here (as Broker or Agent role)
+
+Step 3: CRM Connection
+Clean cards:
+
+“No CRM needed” (default) — “I use Zillow, Facebook, website forms, etc. Forward leads to my LeadHandler number.”
+“Connect Follow Up Boss” (OAuth / API key button — make it look easy)
+“Connect other CRM” (kvCORE, Lofty, etc. — placeholder for now)
+
+Step 4: AI Preferences & Launch
+
+AI Tone selection (Direct, Conversational [recommended], Concierge) with preview chat
+Toggle: “Enable Post-Qualification Commitment System” (AI offers and secures consult/callback after qualification) — default ON, with explanation
+Final review box:
+Your number
+Estimated monthly price
+Number of agents
+Consent checkbox: “I confirm that all inbound leads have given prior consent for SMS and voice communication. I accept responsibility for lead consent...”
+
+Big “Launch LeadHandler” button
+
+Background actions (do automatically during/after onboarding):
+
+Create Twilio Secondary Profile + Brand + Campaign
+Provision toll-free number if not already done
+Set first user as Owner role
+Store agent count for pricing
+Create initial Messaging Service if needed
+
+Design requirements:
+
+Clean, modern, premium look (white cards, blue accents, progress bar at top)
+Live price updates as user changes agent count
+Helpful helper text and tooltips
+Mobile-friendly
+
+Start rebuilding the onboarding page (/app/onboarding) with this exact flow. Give me the updated code/components step by step.

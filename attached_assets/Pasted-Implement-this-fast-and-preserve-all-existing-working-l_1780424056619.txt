@@ -1,0 +1,395 @@
+Implement this fast and preserve all existing working logic.
+
+GOAL
+Add an owner-only Google Calendar verification test appointment flow so I can record the OAuth verification video. After an owner connects Google Calendar, Trust Center should have a button that creates a synthetic test lead and books a real Google Calendar event one hour from now using the signed-in owner's connected Google Calendar tokens.
+
+REQUIRED BACKEND
+Create this new file exactly:
+`src/app/api/owner/qa/calendar-verification-appointment/route.ts`
+
+```ts
+import { eq } from "drizzle-orm";
+import { db } from "@/lib/db";
+import {
+  agentTasks,
+  leadEvents,
+  leads,
+  messages,
+  ownerAuditLog,
+  users,
+} from "@/lib/db/schema";
+import { getSession } from "@/lib/auth";
+import { createCalendarEvent } from "@/lib/calendar/google";
+
+export const runtime = "nodejs";
+export const dynamic = "force-dynamic";
+
+const REQUIRED_CONFIRM_TOKEN = "CREATE_CALENDAR_TEST_APPOINTMENT";
+const TEST_LEAD_PHONE_PREFIX = "+1500555";
+
+function makeTestPhone(): string {
+  const tail = String(Math.floor(Math.random() * 10000)).padStart(4, "0");
+  return `${TEST_LEAD_PHONE_PREFIX}${tail}`;
+}
+
+function oneHourFromNow(): Date {
+  const d = new Date(Date.now() + 60 * 60 * 1000);
+  d.setSeconds(0, 0);
+  return d;
+}
+
+function formatForLeadHandler(d: Date, timeZone?: string | null): string {
+  return d.toLocaleString("en-US", {
+    timeZone: timeZone || "America/New_York",
+    weekday: "short",
+    month: "short",
+    day: "numeric",
+    hour: "numeric",
+    minute: "2-digit",
+    timeZoneName: "short",
+  });
+}
+
+export async function POST(request: Request) {
+  const session = await getSession();
+  if (!session?.brokerageId || !session?.userId || !session?.dbUserId) {
+    return Response.json(
+      { success: false, error: { code: "UNAUTHORIZED", message: "Sign in required" } },
+      { status: 401 },
+    );
+  }
+
+  if (session.role !== "owner" && session.platformRole !== "super_admin") {
+    return Response.json(
+      {
+        success: false,
+        error: {
+          code: "FORBIDDEN",
+          message: "Calendar verification test appointments require owner access.",
+        },
+      },
+      { status: 403 },
+    );
+  }
+
+  const body = (await request.json().catch(() => ({}))) as { confirm?: unknown };
+  if (body?.confirm !== REQUIRED_CONFIRM_TOKEN) {
+    return Response.json(
+      {
+        success: false,
+        error: {
+          code: "CONFIRM_REQUIRED",
+          message: `POST { "confirm": "${REQUIRED_CONFIRM_TOKEN}" } to create a Google Calendar verification appointment.`,
+        },
+      },
+      { status: 400 },
+    );
+  }
+
+  const [agent] = await db.select().from(users).where(eq(users.id, session.dbUserId)).limit(1);
+  if (!agent || agent.brokerageId !== session.brokerageId) {
+    return Response.json(
+      {
+        success: false,
+        error: {
+          code: "USER_NOT_FOUND",
+          message: "Could not find the signed-in LeadHandler user for this brokerage.",
+        },
+      },
+      { status: 404 },
+    );
+  }
+
+  if (!agent.calendarConnected || agent.calendarProvider !== "google") {
+    return Response.json(
+      {
+        success: false,
+        error: {
+          code: "CALENDAR_NOT_CONNECTED",
+          message: "Connect Google Calendar first, then create the verification appointment.",
+        },
+      },
+      { status: 412 },
+    );
+  }
+
+  const startTime = oneHourFromNow();
+  const endTime = new Date(startTime.getTime() + 15 * 60 * 1000);
+  const displayTime = formatForLeadHandler(startTime, agent.timezone);
+  const phone = makeTestPhone();
+
+  const [lead] = await db
+    .insert(leads)
+    .values({
+      brokerageId: session.brokerageId,
+      phone,
+      name: "Google Calendar Verification Lead",
+      email: "calendar-verification-test@leadhandler.ai",
+      source: "qa_calendar_verification",
+      sourceDetail: "Synthetic owner-created test lead for Google OAuth verification video",
+      status: "appointment",
+      assignedAgentId: agent.id,
+      assignedAt: new Date(),
+      autoAssigned: false,
+      aiScore: 92,
+      aiConfidence: "high",
+      aiSummary:
+        "Synthetic verification lead. LeadHandler is creating this appointment to demonstrate Google Calendar event creation for OAuth review.",
+      budget: "$500k-$650k",
+      timeline: "Ready this week",
+      conversationState: "committed",
+      ownershipState: "human_owned",
+      ownershipChangedAt: new Date(),
+      ownershipChangedBy: agent.id,
+      consentedAt: new Date(),
+      consentStatus: "explicit",
+      consentSource: "qa_calendar",
+      sendingPhoneNumber: phone,
+      appointmentBookedAt: startTime,
+      tags: ["test-lead", "calendar-verification"],
+      metadata: {
+        testLead: true,
+        calendarVerification: true,
+        committedAt: startTime.toISOString(),
+        commitmentVerified: true,
+        commitmentLanguage: "confirmed_consult",
+        appointmentDate: startTime.toISOString(),
+      },
+      isTest: true,
+      updatedAt: new Date(),
+    })
+    .returning({ id: leads.id });
+
+  await db.insert(messages).values([
+    {
+      leadId: lead.id,
+      brokerageId: session.brokerageId,
+      direction: "inbound",
+      body: "Hi, I want to talk with an agent about homes today.",
+      fromNumber: phone,
+      toNumber: phone,
+      metadata: { testLead: true, calendarVerification: true },
+      createdAt: new Date(Date.now() - 3 * 60 * 1000),
+    },
+    {
+      leadId: lead.id,
+      brokerageId: session.brokerageId,
+      direction: "outbound",
+      body: `Confirmed. I put your 15-minute consult on the agent's calendar for ${displayTime}.`,
+      fromNumber: phone,
+      toNumber: phone,
+      isAiGenerated: true,
+      metadata: { testLead: true, calendarVerification: true },
+      createdAt: new Date(Date.now() - 2 * 60 * 1000),
+    },
+  ]);
+
+  const commitmentDetail = `confirmed_consult: ${displayTime}`;
+  const [task] = await db
+    .insert(agentTasks)
+    .values({
+      brokerageId: session.brokerageId,
+      leadId: lead.id,
+      agentId: agent.id,
+      taskType: "consult",
+      commitmentDetail,
+      commitmentSource: "calendar_verified",
+      commitmentType: "confirmed_consult",
+      deadline: startTime,
+      escalationAt: new Date(startTime.getTime() + 15 * 60 * 1000),
+      status: "pending",
+      leadConfirmationSentAt: new Date(),
+      agentHandoffNotifiedAt: new Date(),
+      updatedAt: new Date(),
+    })
+    .returning({ id: agentTasks.id });
+
+  const calendarResult = await createCalendarEvent({
+    userId: agent.id,
+    title: "LeadHandler Verification Test Appointment",
+    description:
+      `Synthetic LeadHandler Google Calendar verification event.\n\n` +
+      `Lead: Google Calendar Verification Lead\n` +
+      `Phone: ${phone}\n` +
+      `Commitment: ${commitmentDetail}\n\n` +
+      `This event was created by LeadHandler using the connected agent Google Calendar account.`,
+    startTime,
+    endTime,
+  });
+
+  if (!calendarResult.success || !calendarResult.eventId) {
+    await db.insert(leadEvents).values({
+      brokerageId: session.brokerageId,
+      leadId: lead.id,
+      type: "calendar.error",
+      actor: "system",
+      metadata: { reason: "verification_test_create_failed", at: startTime.toISOString() },
+    });
+
+    return Response.json(
+      {
+        success: false,
+        error: {
+          code: "CALENDAR_CREATE_FAILED",
+          message: "Lead was created, but Google Calendar event creation failed.",
+        },
+        data: { leadId: lead.id, taskId: task.id },
+      },
+      { status: 502 },
+    );
+  }
+
+  await db.update(agentTasks).set({
+    calendarEventId: calendarResult.eventId,
+    updatedAt: new Date(),
+  }).where(eq(agentTasks.id, task.id));
+
+  await db.insert(leadEvents).values([
+    {
+      brokerageId: session.brokerageId,
+      leadId: lead.id,
+      type: "lead.created",
+      actor: "system",
+      metadata: { source: "calendar_verification_test", testLead: true },
+    },
+    {
+      brokerageId: session.brokerageId,
+      leadId: lead.id,
+      type: "calendar.created",
+      actor: "system",
+      metadata: {
+        eventId: calendarResult.eventId,
+        htmlLink: calendarResult.htmlLink ?? null,
+        startTime: startTime.toISOString(),
+      },
+    },
+  ]);
+
+  await db.insert(ownerAuditLog).values({
+    actorUserId: session.userId,
+    action: "owner.qa.calendar_verification_appointment.create",
+    brokerageId: session.brokerageId,
+    metadata: {
+      leadId: lead.id,
+      taskId: task.id,
+      calendarEventId: calendarResult.eventId,
+      startTime: startTime.toISOString(),
+    },
+  });
+
+  return Response.json({
+    success: true,
+    data: {
+      leadId: lead.id,
+      phone,
+      timeline: [
+        {
+          step: "lead_created",
+          at: new Date().toISOString(),
+          detail: "Synthetic Google Calendar verification lead created.",
+        },
+        {
+          step: "calendar_event_created",
+          at: new Date().toISOString(),
+          detail: `Google Calendar event created for ${displayTime}.`,
+        },
+      ],
+      pipelineResult: { success: true },
+      task: {
+        id: task.id,
+        taskType: "consult",
+        agentId: agent.id,
+        deadline: startTime.toISOString(),
+        escalationAt: new Date(startTime.getTime() + 15 * 60 * 1000).toISOString(),
+        status: "pending",
+      },
+      calendarEvent: {
+        id: calendarResult.eventId,
+        htmlLink: calendarResult.htmlLink ?? null,
+        startTime: startTime.toISOString(),
+        endTime: endTime.toISOString(),
+      },
+    },
+  });
+}
+
+```
+
+REQUIRED UI CHANGE
+Update `src/app/app/settings/trust-center/TrustCenterClient.tsx` only. Preserve existing simulator behavior.
+
+Make these changes:
+1. Import `CalendarPlus` from `lucide-react`.
+2. Extend `SimulatorResult` with optional:
+```ts
+calendarEvent?: {
+  id: string;
+  htmlLink: string | null;
+  startTime: string;
+  endTime: string;
+};
+```
+3. Add `calendarRunning` state near `simRunning` and `cleanupRunning`.
+4. Add `createCalendarVerificationAppointment()` near `runSimulator()`:
+   - POST `/api/owner/qa/calendar-verification-appointment`
+   - `credentials: "include"`
+   - JSON body `{ confirm: "CREATE_CALENDAR_TEST_APPOINTMENT" }`
+   - on success: `persistResult(data.data as SimulatorResult)`, toast success `Calendar test appointment created`, and refresh
+   - on failure: show `data.error?.message ?? "Calendar test failed"`
+5. Update `TestActivityPanel` props to accept:
+   - `calendarRunning: boolean`
+   - `onCalendarTest: () => void`
+6. In the button row inside `TestActivityPanel`, add a button between `Run a test lead` and `Clean up test leads`:
+```tsx
+<Button
+  variant="outline"
+  onClick={onCalendarTest}
+  disabled={simRunning || cleanupRunning || calendarRunning}
+  className="h-9 px-4 text-sm"
+>
+  <CalendarPlus className="h-3.5 w-3.5 mr-2" />
+  {calendarRunning ? "Creating appointment..." : "Create Calendar test"}
+</Button>
+```
+Also disable the existing Run/Cleanup buttons while `calendarRunning` is true.
+7. In the `lastResult` card, above the Timeline section, show this if the event link exists:
+```tsx
+{lastResult.calendarEvent?.htmlLink && (
+  <div className="mb-3 rounded-lg border border-blue-100 bg-blue-50 p-3 text-xs">
+    <p className="font-semibold text-blue-900">Google Calendar event created</p>
+    <a
+      href={lastResult.calendarEvent.htmlLink}
+      target="_blank"
+      rel="noreferrer"
+      className="mt-1 inline-flex text-blue-700 hover:text-blue-900"
+    >
+      Open event in Google Calendar
+    </a>
+  </div>
+)}
+```
+8. Pass the new props where `TestActivityPanel` is rendered:
+   - `calendarRunning={calendarRunning}`
+   - `onCalendarTest={createCalendarVerificationAppointment}`
+
+ACCEPTANCE CRITERIA
+- `npm run typecheck` passes.
+- `npm run build` passes if available in this Replit.
+- Existing `Run a test lead` still works.
+- Existing cleanup still works.
+- Owner goes to Settings -> Trust Center and sees `Create Calendar test`.
+- If Google Calendar is not connected, clicking it shows: `Connect Google Calendar first, then create the verification appointment.`
+- If Google Calendar is connected, clicking it creates:
+  - lead named `Google Calendar Verification Lead`
+  - task due one hour from now
+  - Google Calendar event named `LeadHandler Verification Test Appointment`
+  - success block with `Open event in Google Calendar` link
+
+DO NOT BREAK
+- Google Calendar OAuth connect/disconnect flow
+- Trust Center simulator route `/api/owner/test-lead`
+- test lead cleanup
+- routing/SMS logic
+- existing production deployment settings
+
+After implementation, run typecheck/build, report exact files changed, then publish/republish the app.

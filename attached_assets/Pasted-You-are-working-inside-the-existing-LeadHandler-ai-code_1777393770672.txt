@@ -1,0 +1,151 @@
+You are working inside the existing LeadHandler.ai codebase. Do not rewrite the app from scratch. First inspect the current schema, pipeline, Twilio webhook, Retell webhook, routing logic, agent_tasks, commitment flow, dashboard APIs, and lead detail UI.
+
+Goal:
+Make the core LeadHandler workflow production-safe:
+
+lead enters → AI qualifies → lead becomes qualified → system secures commitment → lead is assigned or placed into explicit team queue → agent/owner task is created → deadline exists → escalation exists → broker can see exactly what happened.
+
+The main rule:
+A lead must never become "committed" without accountability.
+
+Implement the following in order:
+
+1. Create a centralized lead lifecycle/state-machine helper.
+   Add a derived canonical state such as:
+   NEW, AI_CONTACTING, QUALIFYING, QUALIFIED, AWAITING_COMMITMENT, COMMITTED_UNASSIGNED, COMMITTED_ASSIGNED, AGENT_WORKING, COMPLETED, STALE, DEAD, OPTED_OUT, HUMAN_REVIEW.
+   Do not delete existing status fields yet. Add a clean helper that derives the canonical state from current DB fields.
+
+2. Add commitment invariants.
+   Whenever any code marks a lead as committed, enforce:
+   - commitment details exist
+   - assignedAgentId exists OR explicit team queue / owner-assignment mode is active
+   - active agent task or owner task exists
+   - task deadline exists
+   - escalation path exists
+
+   If assignedAgentId is missing:
+   - attempt routing immediately
+   - if routing fails, set canonical/visible state to COMMITTED_UNASSIGNED
+   - create owner assignment/escalation task
+   - notify owner/escalation target
+   - show the lead as urgent on dashboard
+
+3. Fix the ordering of post-qualification flow.
+   For normal brokerages:
+   - route before offering a specific agent callback/consult when possible
+   - if no agent is available, use team callback wording and owner escalation
+
+   For claim/pond mode:
+   - commitment can be to a team callback window, but must create urgent claim task
+   - if no claim before timeout, escalate to owner
+
+4. Strengthen agent_tasks.
+   Ensure every committed lead has a task with:
+   - leadId
+   - brokerageId
+   - assigned user or owner/escalation target
+   - task type
+   - status
+   - dueAt
+   - escalationAt
+   - commitment details
+   - outcome fields
+
+5. Harden task escalation.
+   The cron/job should:
+   - mark overdue committed lead tasks
+   - notify owner/escalation target
+   - update lead visible state / risk reason
+   - create an event/timeline entry
+   - avoid duplicate notifications
+
+6. Add an event timeline system if not already present.
+   Track events like:
+   lead.created, sms.received, ai.replied, qualification.updated, commitment.offered, commitment.accepted, routed, agent.notified, task.created, task.overdue, owner.escalated, outcome.recorded, crm.synced, sms.failed.
+   This should be queryable for the lead detail panel and useful for debugging.
+
+7. Add or improve workflow tests.
+   Add tests for:
+   - new lead qualifies and reaches awaiting commitment
+   - reply "1" creates commitment, assignment, task, deadline, notification
+   - committed lead with no available agent creates COMMITTED_UNASSIGNED and owner task
+   - STOP blocks outbound SMS
+   - Twilio status callback updates message/lead by message SID first
+   - duplicate lead does not create duplicate commitment/task
+   - Retell transcript commitment triggers the same downstream flow as SMS
+   - overdue agent task escalates to owner
+   - claim mode times out and escalates
+
+8. Improve free-form scheduling.
+   Add parser/handler for replies like:
+   "tomorrow at 4", "Friday morning", "after work", "Monday lunch", "can they call me at 2?"
+   Behavior:
+   - if specific enough, create commitment
+   - if vague, ask one clarifying question
+   - if outside hours, offer closest two alternatives
+   - if confusing or risky, human review
+
+9. Calendar availability.
+   If Google Calendar is connected, check real free/busy before offering confirmed slots.
+   If not connected, use safer language: "callback window" instead of "confirmed appointment."
+
+10. Compliance hardening.
+   Add consent proof fields and UI:
+   - consent status
+   - consent source
+   - consent timestamp
+   - source URL or CRM source
+   - consent text version
+   - imported/direct/manual
+   - brokerageId
+   - sending phone number
+
+   In onboarding/settings, require broker to define where SMS consent comes from before enabling automated SMS for imported leads.
+
+11. Opt-out scoping.
+   Track STOP/START by brokerageId + phone + sending number.
+   Keep global suppression only if already intended, but do not rely on phone-only matching across all tenants.
+
+12. Twilio status callback hardening.
+   Match delivery/failure statuses by Twilio message SID first, then internal message record, then lead/brokerage. Do not update by phone number first unless no better identifier exists.
+
+13. Broker-facing trust center.
+   Add a page or dashboard section showing:
+   - AI status
+   - SMS status
+   - Twilio/A2P/toll-free status
+   - consent configured
+   - CRM connected
+   - Retell status
+   - escalation target set
+   - last lead received
+   - last SMS sent
+   - last failed SMS
+   - test lead passed
+   - launch readiness score
+
+14. Live demo simulator.
+   Add an owner/broker demo action that creates a fake lead and simulates:
+   lead created → AI qualified → commitment accepted → routed → task created → dashboard updated.
+   This should help sell the product and test the workflow.
+
+15. Weekly broker report.
+   Add the backend structure for a weekly report:
+   - leads received
+   - contacted
+   - replied
+   - qualified
+   - committed
+   - assigned
+   - agent follow-up SLA
+   - overdue tasks
+   - rescued leads
+   - estimated pipeline
+   - agent leaderboard
+
+Important constraints:
+- Do not create duplicate systems if something already exists. Extend the current pipeline.
+- Do not break existing Twilio, Retell, Stripe, Clerk, or CRM code.
+- Do not expose internal debug/RAG/embedding pages to normal broker/agent users.
+- Add clear comments around the commitment invariant because this is the most important product rule.
+- After implementing, run typecheck/tests/build and report exactly what changed, what passed, what failed, and what still needs manual setup.

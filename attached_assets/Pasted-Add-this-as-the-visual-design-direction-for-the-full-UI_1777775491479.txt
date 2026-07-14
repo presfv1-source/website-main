@@ -1,0 +1,431 @@
+Add this as the visual design direction for the full UI/UX overhaul.
+
+This is not just a copy cleanup or layout cleanup. The app currently looks too plain, low-effort, and inconsistent. Redesign the interface so LeadHandler feels like a premium $1,997/month SaaS product for real estate brokerages.
+
+Visual goal:
+LeadHandler should feel like a high-end AI operations command center, not a basic admin panel or generic CRM.
+
+Style direction:
+- premium SaaS
+- clean white/off-white backgrounds
+- subtle blue accent
+- soft shadows
+- rounded cards
+- excellent spacing
+- strong typography hierarchy
+- minimal clutter
+- calm, confident, expensive
+- Apple / Linear / Attio / modern Framer SaaS inspiration
+- no cheap gradients everywhere
+- no harsh borders everywhere
+- no dense database-table feeling unless absolutely needed
+
+==================================================
+GLOBAL VISUAL SYSTEM
+==================================================
+
+Create or refine a consistent design system.
+
+Use:
+- off-white app background, not pure harsh white
+- white elevated cards
+- subtle 1px borders
+- soft shadows only where useful
+- 12–20px card radius
+- 16–24px section spacing
+- strong headers
+- muted secondary text
+- consistent pill styles
+- consistent buttons
+- consistent icon sizing
+- consistent empty states
+- consistent loading states
+- consistent error states
+
+Make the app look cohesive across:
+- dashboard
+- leads
+- lead detail drawer
+- conversations
+- agents
+- routing
+- settings
+- billing
+- platform admin
+- QA workspace
+
+Do not let every page look like it was designed separately.
+
+==================================================
+TYPOGRAPHY
+==================================================
+
+Improve hierarchy.
+
+Use:
+- large confident page titles
+- smaller muted subtitles
+- section headers that guide the eye
+- fewer all-caps tiny labels
+- better line-height
+- more breathing room
+
+Avoid:
+- tiny gray labels everywhere
+- all text looking same weight
+- cramped cards
+- random font sizes
+- labels that feel like database column names
+
+Example:
+Page title:
+“Lead Operations”
+
+Subtitle:
+“Track every lead from first contact to agent follow-up.”
+
+Card title:
+“Callback secured”
+
+Description:
+“Preston needs to call this buyer by 11:00 AM.”
+
+==================================================
+COLOR SYSTEM
+==================================================
+
+Use a clean restrained palette.
+
+Primary:
+- deep/bright LeadHandler blue for primary actions and important active states
+
+Background:
+- off-white / light gray app canvas
+
+Cards:
+- white with subtle border/shadow
+
+Status colors:
+- blue = AI working / active
+- green = ready / completed / safe
+- amber = needs setup / waiting
+- red = urgent / overdue / failed
+- gray = inactive / unknown
+- purple can be used sparingly for platform/admin/test mode
+
+Do not overuse bright colors. Important statuses should stand out because the page is otherwise calm.
+
+==================================================
+BUTTONS
+==================================================
+
+Make buttons feel polished.
+
+Primary button:
+- blue background
+- white text
+- rounded
+- subtle shadow or hover state
+
+Secondary:
+- white/gray border
+- dark text
+- no heavy shadow
+
+Danger:
+- soft red background or border
+- clear copy
+
+Avoid:
+- too many black buttons
+- inconsistent button heights
+- random icon spacing
+- tiny hard-to-click CTAs
+
+==================================================
+PILLS / BADGES
+==================================================
+
+Create one consistent badge system.
+
+Examples:
+- AI Following Up
+- Callback Secured
+- Waiting on Agent
+- Needs Review
+- Overdue
+- Texting Approval Pending
+- Test Data
+
+Each badge should have:
+- consistent radius
+- consistent font size
+- subtle background
+- readable contrast
+- icon only if useful
+
+Avoid a page full of 10 different pill styles.
+
+==================================================
+LEAD DETAIL DRAWER VISUAL REDESIGN
+==================================================
+
+This is the highest visual priority.
+
+Current drawer looks low-effort and fragmented. Redesign it like a premium command card.
+
+Drawer should feel like:
+- clean right-side command panel
+- strong top header
+- beautiful status summary
+- clear next action
+- scannable sections
+- polished spacing
+
+Top header:
+- Lead avatar/initials
+- Lead name
+- phone/email
+- source
+- status badge
+- assigned agent
+- small action icons aligned cleanly
+
+Then a hero card:
+“AI is qualifying this buyer”
+or
+“Callback secured — waiting on agent”
+or
+“Lead needs review”
+
+Hero card should show:
+- Owner
+- Next step
+- Due time
+- Risk level
+- Primary CTA
+
+Use a more premium design:
+- soft tinted background based on state
+- clear icon
+- larger headline
+- clean CTA button
+- supporting details below
+
+Sections:
+1. Lead profile
+2. Missing info / Still needed
+3. Agent handoff
+4. Recent conversation
+5. Timeline
+
+Each section should be visually distinct but not cluttered.
+
+Replace the current scattered layout with a guided hierarchy.
+
+==================================================
+DASHBOARD VISUAL REDESIGN
+==================================================
+
+Dashboard needs to feel like a polished operations cockpit.
+
+Top:
+- page title
+- subtitle
+- date range/filter
+- test data toggle if needed
+
+Metrics:
+Use beautiful cards with:
+- icon container
+- metric number
+- label
+- short explanation
+- trend if available
+
+Cards should align perfectly, consistent height, with good spacing.
+
+Main section:
+“Needs your attention”
+Make it feel like an executive task queue:
+- grouped reasons
+- lead name/source
+- what’s wrong
+- owner
+- CTA
+
+Add:
+“Recent wins”
+- callback secured
+- qualified leads
+- agents followed up
+- rescued leads
+
+Do not make the dashboard feel like a pile of raw stats.
+
+==================================================
+LEADS LIST VISUAL REDESIGN
+==================================================
+
+Make the leads list feel like a modern CRM but cleaner.
+
+Improve:
+- search/filter bar
+- status chips
+- row hover states
+- row spacing
+- clear click affordance
+- source/owner/next step columns
+
+Rows should feel polished, not like a plain HTML table.
+
+Consider mobile/card layout for smaller screens.
+
+Show one primary status and one next step, not multiple confusing badges.
+
+==================================================
+AGENTS PAGE VISUAL REDESIGN
+==================================================
+
+Make it feel like team readiness, not a spreadsheet.
+
+Top:
+“Team Readiness”
+Cards:
+- Active agents
+- Routing eligible
+- Missing contact info
+- Overdue follow-ups
+- Load balance
+
+Agent cards/rows:
+- avatar
+- name
+- contact readiness
+- active toggle
+- current load
+- overdue tasks
+- routing status
+- last active
+
+Invite modal should look premium:
+- clean white modal
+- better spacing
+- clear descriptions
+- primary blue button
+- success state after invite
+
+==================================================
+SETTINGS VISUAL REDESIGN
+==================================================
+
+Settings should feel guided and clean.
+
+Use tabs/cards but make them polished:
+- Profile
+- Availability
+- Notifications
+- AI Assistant
+- Lead Sources
+- Integrations / Advanced
+
+Lead Source Connection should not look like a dev form.
+
+Make sections:
+- Connect lead sources
+- Texting permission
+- Test lead
+- Advanced developer setup
+
+Use large clean cards with clear CTAs.
+
+Advanced developer setup should be collapsed and visually secondary.
+
+==================================================
+CONVERSATIONS / INBOX VISUAL REDESIGN
+==================================================
+
+Inbox should feel like a premium shared inbox.
+
+Left:
+- conversation list with clear status
+- lead source
+- unread indicator
+- next action
+- time
+
+Right:
+- conversation header
+- lead status
+- assigned agent
+- messages
+- composer
+- side summary if space allows
+
+Improve empty state:
+“Select a conversation to view messages”
+with clean icon and helpful subtitle.
+
+Message bubbles should be clean and readable.
+
+==================================================
+PLATFORM ADMIN VISUAL REDESIGN
+==================================================
+
+Platform admin can stay more data-heavy, but still make it polished.
+
+Use:
+- clean KPI cards
+- brokerage table with better spacing
+- clear action buttons
+- consistent platform/admin purple accents
+- launch readiness/status column if available
+
+==================================================
+MOBILE VISUAL QUALITY
+==================================================
+
+Mobile must not look like a squeezed desktop.
+
+For mobile:
+- sidebar collapses cleanly
+- dashboard cards stack
+- lead list becomes cards or usable horizontal scroll
+- lead detail drawer becomes full-screen sheet
+- buttons are thumb-friendly
+- no clipped text
+- no horizontal overflow
+
+==================================================
+ANIMATION / MICROINTERACTIONS
+==================================================
+
+Add subtle polish:
+- hover states on rows/cards
+- button transitions
+- drawer slide-in smoothness
+- loading skeletons
+- empty states
+- success toasts
+
+Do not overdo animations. Keep them professional.
+
+==================================================
+QUALITY BAR
+==================================================
+
+Before finishing, compare every major page against this question:
+
+Would a broker paying $1,997/month think this looks premium and trustworthy?
+
+If no, keep improving.
+
+Definition of done:
+- app looks cohesive across all major pages
+- lead detail drawer looks high effort and intuitive
+- dashboard feels like a premium operations cockpit
+- agents/settings pages look polished
+- broker-facing UI has no raw dev language
+- mobile is usable
+- status/badge/button/card styles are consistent
+- the product feels expensive, calm, and trustworthy

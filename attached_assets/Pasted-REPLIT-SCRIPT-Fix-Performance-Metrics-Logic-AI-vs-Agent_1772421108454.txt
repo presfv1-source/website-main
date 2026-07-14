@@ -1,0 +1,175 @@
+REPLIT SCRIPT — Fix Performance Metrics Logic (AI vs Agent)
+
+PROBLEM
+Current “Contact Rate” and Agent table metrics don’t match the real product flow:
+Lead comes in → AI engages → AI qualifies → THEN assigned to agent.
+So “contact rate” should primarily measure AI engagement, while the agent table should measure human follow-up (stale/response time).
+
+GOAL
+Split metrics into:
+1) AI-level engagement KPIs (top cards)
+2) Agent-level accountability (table)
+
+--------------------------------------------
+1) TOP KPI CARDS — UPDATE LABELS + DEFINITIONS
+--------------------------------------------
+
+A) Rename KPI “CONTACT RATE” to:
+- “LEAD REPLY RATE” (preferred)
+OR
+- “AI CONTACT RATE”
+
+Tooltip text (exact):
+“Percent of new leads that replied after the AI’s first message.”
+
+Definition:
+lead_reply_rate =
+(# leads created in range where lead has at least 1 inbound reply AFTER first_ai_message_at)
+/
+(# total leads created in range)
+
+Rules:
+- If first_ai_message_at is null, exclude from numerator (can’t count as replied-after-AI).
+- If total leads = 0, show “—” instead of 0%.
+
+B) Keep “AVG FIRST REPLY” but rename to:
+“MEDIAN FIRST RESPONSE (AI)”
+Tooltip:
+“Median time from lead created → first AI message sent.”
+
+Definition:
+median_ai_first_response =
+median(first_ai_message_at - lead_created_at)
+
+C) Keep:
+- Total Leads = count(leads where created_at in range)
+- Qualified Leads = count(leads where status = ‘Qualified’ in range OR qualified_at in range — pick one and be consistent)
+- Auto-Assigned % (if available):
+auto_assigned_pct = qualified_auto_assigned / qualified_total
+Tooltip:
+“Percent of qualified leads routed automatically.”
+
+Remove from top KPI row for MVP:
+- “Converted”
+- “Conversion Rate”
+(We don’t own closing loop yet without CRM)
+
+--------------------------------------------
+2) AGENT PERFORMANCE TABLE — MAKE IT HUMAN-ONLY
+--------------------------------------------
+
+A) Remove “CONTACT RATE” column from Agent Performance table for MVP.
+It confuses brokers because AI does early engagement and assignment happens later.
+
+Agent Performance table columns should be exactly:
+- Agent
+- Assigned
+- Qualified
+- Stale
+- (Optional) Agent Response Time (if agent messaging timestamps exist)
+
+B) Definitions
+
+Assigned (per agent):
+assigned_count =
+count(leads where assigned_agent_id = agent.id AND assigned_at in range)
+(if assigned_at not tracked, fallback: assigned_leads created in range)
+
+Qualified (per agent):
+qualified_count =
+count(leads where assigned_agent_id = agent.id AND status = ‘Qualified’ AND qualified_at in range)
+Fallback if no qualified_at:
+count(leads where assigned_agent_id = agent.id AND status = ‘Qualified’ AND created_at in range)
+
+Stale (per agent):
+stale_count =
+count(leads where assigned_agent_id = agent.id
+AND assigned_at exists
+AND now - assigned_at > STALE_MINUTES
+AND first_agent_message_at is null)
+
+Set:
+STALE_MINUTES = 15 (constant)
+Tooltip on “Stale” (exact):
+“Assigned leads with no agent response within 15 minutes.”
+
+Optional Agent Response Time (only if data exists):
+agent_response_median =
+median(first_agent_message_at - assigned_at)
+Tooltip:
+“Median time from assignment → first agent message.”
+
+If first_agent_message_at isn’t implemented yet:
+- Hide the “Agent Response Time” column entirely
+OR
+- Show “—” for every row (do not show 0)
+
+C) Sorting
+Allow sorting by:
+Assigned, Qualified, Stale (descending)
+Default sort: Stale desc (so brokers instantly see problems)
+
+D) Empty state behavior
+If assigned_count = 0 for all agents in range:
+Show small note above table:
+“No leads assigned in this date range.”
+
+--------------------------------------------
+3) LEAD FUNNEL — ALIGN WITH REAL FLOW
+--------------------------------------------
+
+Rename and reorder funnel steps to:
+
+1) New
+2) AI Contacted (first_ai_message_at not null)
+3) Replied (inbound_reply_count > 0 AFTER first_ai_message_at)
+4) Qualified
+5) Assigned
+6) Dead
+
+Remove “Converted” for MVP OR rename to:
+“Outcome Set (manual)” (optional)
+Tooltip:
+“Manually marked outcomes. Not closed transactions.”
+
+--------------------------------------------
+4) DATA FIELDS NEEDED (ADD IF MISSING)
+--------------------------------------------
+
+Lead fields:
+- created_at
+- status
+- first_ai_message_at
+- first_inbound_reply_at OR inbound_reply_count
+- assigned_agent_id
+- assigned_at
+- first_agent_message_at (optional)
+- assignment_method (auto/manual) OR manual_assignment boolean
+- qualified_at (preferred)
+
+If qualified_at doesn’t exist:
+Use status change timestamp if available, otherwise fall back to created_at in range with status=Qualified.
+
+--------------------------------------------
+5) QUICK UI COPY FIXES (BROKER-BRAIN)
+--------------------------------------------
+
+Top KPI label:
+“Lead Reply Rate”
+
+Tooltip:
+“Percent of new leads that replied after the AI’s first message.”
+
+Table column tooltip:
+Stale:
+“Assigned leads with no agent response within 15 minutes.”
+
+--------------------------------------------
+DELIVERABLE
+Update Performance page so:
+- Top “contact rate” is clearly AI engagement (Lead Reply Rate)
+- Agent table measures only human accountability (Assigned, Qualified, Stale, optional Response Time)
+- Funnel matches actual product stages
+- No conversion KPIs until CRM integration exists
+
+END

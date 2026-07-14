@@ -1,0 +1,82 @@
+PROMPT 3: Fix Roles & Permissions Frontend
+Run this after the backend permissions are solid.
+You are working on LeadHandler.ai. Read CODEBASE_AUDIT.md for context.
+
+TASK: Make the frontend respect user roles so each role sees only what they should.
+
+REQUIREMENTS:
+
+1. SIDEBAR NAVIGATION — Role-based rendering:
+
+   Agent sees ONLY:
+   - Dashboard (their personalized version)
+   - Leads (filtered to their leads)
+   - Conversations (filtered to their conversations)
+   - Profile (their own settings)
+
+   Broker (Essentials) sees:
+   - Dashboard
+   - Leads
+   - Conversations
+   - Agents
+   - Routing (view only — show a message that auto-routing requires Pro)
+   - Settings
+   - Billing
+
+   Broker (Pro) sees:
+   - Dashboard
+   - Leads
+   - Conversations
+   - Agents
+   - Routing (full configuration)
+   - Performance
+   - Settings
+   - Billing
+
+   Owner sees everything including Platform section.
+
+   Remove the "PRO" badge from the sidebar nav item for Performance. Instead, if an Essentials user somehow navigates there, show an upgrade prompt on the page itself.
+
+2. ROUTE GUARDS:
+   Create a ProtectedRoute wrapper component (or fix the existing one) that:
+   - Checks the user's role before rendering a page
+   - If unauthorized: redirects to their appropriate dashboard
+   - If unauthenticated: redirects to login
+
+   Apply this to EVERY route in the app router.
+
+3. AGENT DASHBOARD:
+   Create a new dashboard view specifically for the Agent role. When an agent logs in, they see:
+
+   Top section — a prominent card:
+   "You have X new qualified leads"
+   Button: "View Next Lead" (links to highest-scored unreviewed lead)
+
+   Below that — their active leads list:
+   Show only leads assigned to them, sorted by score (highest first)
+   Columns: Lead name, Score (0-100 as a colored number), Status badge, Last message preview, Time since last activity
+   Clicking a row goes to the conversation
+
+   Below that — "My Stats" card:
+   - Leads received this week
+   - Average response time
+   - Leads converted
+
+   Below that — "Recent Handoffs" card:
+   Last 5 leads the AI handed to them with the qualification summary text
+
+   Style this dashboard using the same component patterns as the existing broker dashboard (stat cards with colored left borders, detail cards with headers, etc).
+
+4. CONDITIONAL UI ELEMENTS:
+   On the Agents page: if the plan is Essentials, hide the "Capacity" and "Weight" columns. Show a subtle banner: "Upgrade to Pro for auto-routing with capacity and weight controls."
+   On the Routing page: if Essentials, show routing in read-only mode with an upgrade CTA.
+   On Performance page: if somehow accessed on Essentials, show a full-page upgrade prompt with a preview/screenshot of what they'd get.
+
+5. REMOVE DARK MODE:
+   - Remove the dark mode toggle from the header/navbar
+   - Remove all dark mode CSS classes (dark: prefixed Tailwind classes)
+   - Remove any theme context/provider related to dark mode
+   - Set the app to light mode permanently
+   - Make sure nothing breaks visually after removing dark mode classes
+
+Do not break any existing functionality for the Broker Pro or Owner roles. Their experience should remain the same, just cleaner.

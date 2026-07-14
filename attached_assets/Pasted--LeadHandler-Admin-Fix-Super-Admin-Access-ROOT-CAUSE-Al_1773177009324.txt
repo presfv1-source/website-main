@@ -1,0 +1,135 @@
+# LeadHandler Admin — Fix Super Admin Access
+
+## ROOT CAUSE
+All admin API routes use `requireSuperAdmin()` which checks `session.platformRole === "super_admin"`. This value comes from Clerk public metadata (`platform_role: "super_admin"`). If Preston's Clerk account does not have this metadata set, every admin button returns 403 Forbidden — which is why all buttons appear broken.
+
+## THE FIX
+
+### Step 1 — Set super_admin in Clerk metadata
+
+In `src/lib/auth.ts`, find where `getSession()` reads the platform role. It reads from `user.publicMetadata.platform_role`. 
+
+Add a one-time bootstrap: if the logged-in user's email matches `DEV_ADMIN_EMAIL` (the env var already used elsewhere in the codebase), and their `platform_role` is not already `"super_admin"`, automatically set it via the Clerk client.
+
+Find the section in `getSession()` that reads public metadata and add this logic:
+
+```typescript
+// After reading email and meta from Clerk user:
+const devAdmin = env.server.DEV_ADMIN_EMAIL?.trim().toLowerCase();
+let platformRole = (meta.platform_role as string | undefined) ?? null;
+
+// Auto-elevate DEV_ADMIN_EMAIL to super_admin if not already set
+if (
+  email?.toLowerCase() === devAdmin &&
+  platformRole !== "super_admin"
+) {
+  try {
+    const client = await clerkClient();
+    await client.users.updateUser(userId, {
+      publicMetadata: {
+        ...user.publicMetadata,
+        platform_role: "super_admin",
+      },
+    });
+    platformRole = "super_admin";
+    console.log("[auth] Auto-elevated DEV_ADMIN_EMAIL to super_admin");
+  } catch (e) {
+    console.error("[auth] Failed to set super_admin metadata:", e);
+  }
+}
+```
+
+### Step 2 — Also add a one-time API route to manually trigger this
+
+Create `src/app/api/owner/bootstrap/route.ts`:
+
+```typescript
+import { NextResponse } from "next/server";
+import { auth, currentUser, clerkClient } from "@clerk/nextjs/server";
+import { env } from "@/lib/env.mjs";
+
+export async function POST() {
+  const { userId } = await auth();
+  if (!userId) return NextResponse.json({ error: "Not authenticated" }, { status: 401 });
+
+  const user = await currentUser();
+  const email = user?.primaryEmailAddress?.emailAddress?.trim().toLowerCase();
+  const devAdmin = env.server.DEV_ADMIN_EMAIL?.trim().toLowerCase();
+
+  if (!email || email !== devAdmin) {
+    return NextResponse.json({ error: "Not authorized" }, { status: 403 });
+  }
+
+  try {
+    const client = await clerkClient();
+    await client.users.updateUser(userId, {
+      publicMetadata: {
+        ...(user?.publicMetadata ?? {}),
+        platform_role: "super_admin",
+      },
+    });
+    return NextResponse.json({ success: true, message: "super_admin role set. Refresh the page." });
+  } catch (e) {
+    return NextResponse.json({ error: String(e) }, { status: 500 });
+  }
+}
+```
+
+### Step 3 — Add a bootstrap button to the admin page (temporary)
+
+In `src/app/app/owner/page.tsx`, add this temporarily at the top of the page — only show it if all the stat cards show $0/no data (which indicates the 403 is happening):
+
+```typescript
+const [bootstrapping, setBootstrapping] = useState(false);
+const [bootstrapResult, setBootstrapResult] = useState<string | null>(null);
+
+const handleBootstrap = async () => {
+  setBootstrapping(true);
+  const res = await fetch("/api/owner/bootstrap", { method: "POST", credentials: "include" });
+  const json = await res.json();
+  setBootstrapResult(json.message ?? json.error ?? "Done");
+  setBootstrapping(false);
+  if (json.success) {
+    setTimeout(() => window.location.reload(), 1500);
+  }
+};
+```
+
+Add this UI element above the stat cards (only visible when data fails to load or MRR shows as $0 with no accounts):
+
+```tsx
+{/* Temporary bootstrap button - remove after first use */}
+<div className="bg-amber-50 border border-amber-200 rounded-xl p-4 flex items-center justify-between">
+  <div>
+    <p className="text-sm font-medium text-amber-800">Admin Access Setup</p>
+    <p className="text-xs text-amber-600">Click once to activate your super_admin role if buttons aren't working</p>
+  </div>
+  <button
+    onClick={handleBootstrap}
+    disabled={bootstrapping}
+    className="px-4 py-2 bg-amber-600 text-white text-sm font-medium rounded-lg hover:bg-amber-700 disabled:opacity-50"
+  >
+    {bootstrapping ? "Activating..." : "Activate Admin"}
+  </button>
+  {bootstrapResult && <span className="text-xs text-amber-700 ml-3">{bootstrapResult}</span>}
+</div>
+```
+
+### Step 4 — Verify DEV_ADMIN_EMAIL is set
+
+Check that `DEV_ADMIN_EMAIL` is in the Replit environment variables and matches Preston's exact Clerk login email. This is the email used to determine who gets super_admin access. If it's not set, the bootstrap route will fail even if the logic is correct.
+
+---
+
+## AFTER THIS IS DONE
+
+Once Preston clicks "Activate Admin" and the page reloads, all buttons (Create Brokerage, Send Test Notification, Impersonate, Export CSV, etc.) will work because the Clerk metadata will have `platform_role: "super_admin"` and `requireSuperAdmin()` will return null instead of 403.
+
+The bootstrap button and API route can be removed after first use, or left in — it's harmless since it only works for DEV_ADMIN_EMAIL.
+
+---
+
+## DO NOT
+- Do not change any of the existing admin page UI
+- Do not change any existing API route logic
+- Do not remove requireSuperAdmin checks — they are correct and should stay

@@ -1,0 +1,87 @@
+Build an internal QA/Audit Mode so we can find all small issues fast (no page-by-page manual)
+
+Goal:
+Create a super_admin-only “Audit Mode” that scans the app for role/plan gating issues and other common UI problems and outputs a single checklist.
+
+Add a super_admin-only route: /app/audit
+This page should be accessible only to platformRole === "super_admin".
+
+Add “simulate” controls on /app/audit
+Dropdowns:
+
+Simulate plan: essentials / pro
+
+Simulate role: agent / broker / owner
+
+Simulate viewport: desktop / mobile (optional)
+
+These should not change the DB; they should just override entitlements in the UI for preview/testing.
+
+Centralize entitlements
+Implement src/lib/entitlements.ts (if not already).
+Everything uses these entitlements.
+
+The audit page runs checks and outputs a report
+For each feature/page/section, show:
+
+expected: allowed/blocked for the simulated plan/role
+
+actual: allowed/blocked (what the UI/API currently does)
+
+status: PASS/FAIL
+
+fix hint: file/component name that rendered it
+
+Start with these checks (high value):
+
+Can Essentials see AI score? (should be NO if pro-only)
+
+Can Essentials access /app/analytics? (locked)
+
+Can Agent see all leads vs assigned only?
+
+Can Broker assign leads? (yes)
+
+Can non-owner access billing/settings?
+
+Can Essentials access advanced routing modes?
+
+Can optedOut lead be messaged from UI?
+
+Add a simple “route crawler” list (no real crawling needed)
+Maintain a static list of key app routes in one file:
+src/lib/auditRoutes.ts
+Example:
+[
+"/app/dashboard",
+"/app/leads",
+"/app/inbox",
+"/app/agents",
+"/app/routing",
+"/app/analytics",
+"/app/settings",
+"/app/billing"
+]
+
+On the audit page, render links that open each route with ?audit=1&plan=essential&role=broker to preview.
+
+Make every gated component self-report
+Create a PlanGate/RoleGate component that accepts:
+
+feature key
+
+fallback
+
+and in audit mode, logs:
+
+feature key
+
+current entitlements
+
+allowed/blocked
+
+component name
+
+The audit page collects these logs and displays them.
+
+Outcome:

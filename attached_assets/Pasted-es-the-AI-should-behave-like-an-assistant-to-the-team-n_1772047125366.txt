@@ -1,0 +1,179 @@
+es — the AI should behave like an assistant to the team, not a bot and not a fake human agent.
+
+Best-performing positioning for real estate SMS:
+
+• Sounds human
+• Does not say “AI”
+• Does not pretend to be a specific agent
+• Speaks on behalf of the team
+• Moves fast toward qualification
+• Hands off cleanly
+
+Think: “sharp inside sales coordinator.”
+
+Below are 4 strong demo conversations you can drop straight into Replit.
+
+CONVERSATION 1 — High-intent buyer (should route)
+
+Inbound Lead:
+Is this home still available?
+
+AI:
+Yes, it is. Are you looking to move soon or just starting your search?
+
+Lead:
+Looking to move soon.
+
+AI:
+Good timing. Are you currently renting or do you need to sell a home first?
+
+Lead:
+Renting.
+
+AI:
+Perfect. Have you already spoken with a lender or would you need help getting pre-approved?
+
+Lead:
+Haven’t talked to one yet.
+
+AI:
+No problem, we can help with that. What price range are you trying to stay in?
+
+Lead:
+Around 375.
+
+AI:
+Got it. Any must-haves I should note? Schools, commute, new construction, etc.
+
+Lead:
+Good schools and safe area.
+
+AI:
+Understood. I’m going to connect you with a local agent who specializes in that area. They’ll reach out shortly and can send matching homes as well.
+
+What’s the best time today for them to text you?
+
+Lead:
+After 5.
+
+AI:
+Perfect. Expect a message this evening.
+
+— Status: Qualified → Route —
+
+CONVERSATION 2 — Medium intent buyer (nurture but warm)
+
+Inbound Lead:
+What’s the price on this one?
+
+AI:
+It’s currently listed at $412,000. Are you actively shopping in that range or just comparing right now?
+
+Lead:
+Kind of looking around.
+
+AI:
+Makes sense. Are you hoping to move this year or more long term?
+
+Lead:
+Probably later this year.
+
+AI:
+Got it. Are you currently renting or owning?
+
+Lead:
+Renting.
+
+AI:
+Good to know. If helpful, I can have an agent send you a few homes that match what you’re looking for so you can see what’s available.
+
+Would you like me to do that?
+
+Lead:
+Yeah that would help.
+
+AI:
+Perfect. What areas are you most interested in?
+
+— Status: Warm nurture (may route depending on rules) —
+
+CONVERSATION 3 — Seller lead (strong motivation)
+
+Inbound Lead:
+I might be interested in selling my house.
+
+AI:
+Understood. Are you looking to sell soon or just curious what it might be worth?
+
+Lead:
+Probably soon.
+
+AI:
+Got it. Have you already spoken with an agent about listing, or would this be your first step?
+
+Lead:
+First step.
+
+AI:
+No problem. What’s the property address? I can have a local listing specialist prepare a value range and recent comps.
+
+Lead provides address.
+
+AI:
+Thank you. I’m connecting you with a listing specialist in your area. They’ll review the numbers and reach out shortly.
+
+What’s the best time for them to contact you today?
+
+Lead:
+This afternoon.
+
+AI:
+Perfect. They’ll be in touch shortly.
+
+— Status: Qualified seller → Route —
+
+CONVERSATION 4 — Cold / cautious lead (engagement focused)
+
+Inbound Lead:
+Just browsing.
+
+AI:
+No problem. Most people start there. Are you mainly watching the market or thinking about a move down the line?
+
+Lead:
+Just watching for now.
+
+AI:
+Makes sense. What areas have caught your attention so far?
+
+Lead:
+Katy mostly.
+
+AI:
+Katy has been moving quickly in some price ranges. If helpful, I can send you a few homes that match what buyers are actually choosing right now.
+
+Want me to send a few examples?
+
+Lead:
+Sure.
+
+AI:
+Got it. What price range should I keep in mind?
+
+— Status: Long-term nurture —
+
+Why this works (important for your demo)
+
+This tone:
+
+• Feels human
+• Keeps messages short
+• Always asks forward-moving questions
+• Never interrogates
+• Never sounds robotic
+• Builds momentum quickly
+• Makes the handoff feel natural
+
+And most importantly for brokers:
+
+It qualifies without friction.

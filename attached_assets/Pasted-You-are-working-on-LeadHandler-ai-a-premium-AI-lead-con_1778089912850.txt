@@ -1,0 +1,79 @@
+You are working on LeadHandler.ai, a premium AI lead conversion system for real estate brokerages.
+
+Context:
+LeadHandler sends SMS messages to real estate leads on behalf of brokerages. All messaging must comply with TCPA and Twilio A2P requirements. This prompt fixes two compliance gaps: (1) the first outbound SMS must always identify the AI assistant and include opt-out language, and (2) inbound STOP/START keywords must be handled correctly.
+
+Goal:
+Implement compliant first-message formatting and full STOP/START opt-out handling.
+
+Current issue:
+We need to verify and enforce that:
+- Every first outbound SMS to a lead includes the AI identity and STOP opt-out instruction
+- Inbound STOP keywords immediately halt all future outbound messages to that lead
+- START keywords re-enable messaging for that lead
+- Opt-out status is stored on the lead record
+- Opted-out leads are never messaged again
+
+Required changes:
+
+1. FIRST SMS FORMAT
+Find where the first outbound SMS is composed (likely in a service file like lib/twilio.ts, lib/sms.ts, services/messaging.ts, or similar). The first message sent to any lead must follow this exact template:
+  "Hi, this is the AI assistant for [brokerageName]. I help match you with the right agent. Reply STOP anytime to opt out."
+Where [brokerageName] is pulled from the lead's associated brokerage record.
+Any subsequent messages to the same lead do NOT need to repeat this.
+Add a flag or check to determine if this is the first message (e.g., check message count or a `firstMessageSent` boolean on the lead).
+
+2. INBOUND KEYWORD HANDLING
+Find the inbound SMS webhook handler (likely /api/webhooks/twilio/inbound or similar).
+When an inbound SMS body (trimmed, uppercased) matches any of: STOP, STOPALL, UNSUBSCRIBE, CANCEL, END, QUIT
+  → Set lead.optedOut = true and lead.optOutAt = now() in the database
+  → Do NOT send any further outbound messages to this lead until they opt back in
+  → Respond with a compliant stop confirmation (Twilio may handle this automatically — check if manual response is needed)
+When an inbound SMS body matches any of: START, UNSTOP, SUBSCRIBE
+  → Set lead.optedOut = false in the database
+  → You may send a re-opt-in confirmation if desired
+
+3. OUTBOUND MESSAGE GUARD
+Before any outbound SMS is sent, add a guard check:
+  → If lead.optedOut === true, do NOT send the message. Log that the send was skipped due to opt-out.
+  → This guard should be in the lowest-level send function so it can never be bypassed.
+
+4. SCHEMA CHECK
+Confirm the leads table has these fields. Add them via migration if missing:
+  - optedOut: boolean, default false
+  - optOutAt: timestamp, nullable
+  - smsConsentAgreedAt: timestamp, nullable
+  - firstMessageSentAt: timestamp, nullable (use this to determine if STOP identity message is needed)
+
+Broker-facing language rules:
+- Do not expose "opt-out" or "STOP keyword" in broker-facing UI. Use: "Lead has requested no further messages" or "Messaging paused — lead opted out."
+
+Do not break:
+- Existing Twilio send logic
+- Existing inbound webhook processing
+- Clerk auth
+- Stripe billing
+- Lead intake
+- Any existing working routes
+
+Acceptance criteria:
+- First message to any new lead always contains brokerage name and STOP instruction
+- Sending STOP from a test phone stops all future messages to that lead
+- Sending START from that phone re-enables messaging
+- optedOut = true is written to the DB after STOP
+- No message is ever sent to a lead where optedOut = true
+
+Test checklist:
+- Run typecheck/build
+- Check that the first SMS to a new test lead contains the identity + STOP line
+- Verify the inbound webhook processes STOP and sets optedOut = true in the DB
+- Verify no message is sent if you try to message an opted-out lead
+- Verify START re-enables the lead
+- Check all affected files changed are reported back
+
+Before coding:
+- Inspect the current SMS send function and inbound webhook handler
+- Inspect the leads schema for existing opt-out fields
+- Make the smallest safe set of changes that solves the problem
+- Do not rewrite unrelated systems
+- Report exactly which files were changed and what remains unverified

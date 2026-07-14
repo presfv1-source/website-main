@@ -1,0 +1,55 @@
+GOAL
+Repair a mis-created agent account and make agent onboarding invite-first. Two parts: a one-time
+repair, and prevention so this can't happen again. Create a checkpoint/backup first and tell me
+its name.
+
+HARD RULES
+- Do NOT touch: /api/webhooks/*, /api/demo/*, sms/twilio/outbound send helpers, the conversation
+  engine, or anything messaging-related.
+- No destructive migrations (additive only). No new packages unless strictly required for Clerk
+  admin API calls.
+- THE EXISTING SUPER_ADMIN ACCOUNT MUST KEEP WORKING. If any change risks existing sessions or
+  the admin's sign-in path, stop and report instead.
+- Make the repair idempotent (safe to run twice) and log everything it changes.
+
+CONTEXT (what happened)
+The email presfv1@gmail.com already exists as an agent record on the Test Realty brokerage
+(id 02569b41-13b8-43c8-9588-cd26515e3a0f). The owner then created a Clerk account with that same
+email via the PUBLIC signup — and got pushed through Clerk's "Setup your organization" screen,
+which created a stray org ("Preston's Organization") and produced an account that renders as
+"Platform Admin". Three defects: (1) invited/existing agents should never see org creation,
+(2) no signup path should ever yield platform admin, (3) there's no way to fix a user's role
+from inside the app.
+
+PART A — one-time repair (admin script or one-off endpoint; run it and show me the output)
+1. In Clerk: locate the user presfv1@gmail.com; delete the stray "Preston's Organization" org
+   (or remove the user from it if deletion is unsafe) and strip any admin org-role it granted.
+2. In the app DB: link the presfv1@gmail.com Clerk user to Test Realty with role = agent,
+   attached to the EXISTING "Preston" agent record on that team (match by email).
+3. Dedupe: Test Realty's rotation currently shows TWO "Preston" agents. Keep the one with
+   presfv1@gmail.com; deactivate/remove the duplicate, preserving any lead assignments.
+4. Print a summary of every record touched.
+
+PART B — prevention
+1. Invite-first: a user signing up through a Team → Invite Agent invite must skip Clerk org
+   creation entirely and land directly in the inviting brokerage's agent workspace as role=agent,
+   auto-linked by email to their agent record.
+2. Public /signup creates a broker-owner of a NEW brokerage only. It must be impossible to obtain
+   platform admin / super_admin through any signup path — platform admin is granted only manually
+   (env allowlist or direct DB change).
+3. A signed-in user with no brokerage membership and no pending invite should see a clear
+   "Ask your broker for an invite" screen — not Clerk's create-organization flow.
+
+ACCEPTANCE CRITERIA
+- presfv1@gmail.com signs in → lands in the Test Realty AGENT workspace (their assigned leads),
+  role displays as agent, no org-creation screen, not "Platform Admin".
+- The existing super_admin account signs in exactly as before — verify this yourself before
+  finishing and state the result.
+- A fresh invite → signup flow goes straight to the agent workspace.
+- Public signup produces a broker-owner, never platform admin.
+- Typecheck + build pass. Zero changes to messaging/webhook files.
+
+REPORT BACK
+Checkpoint name; every file changed with a one-line reason; the exact Clerk API operations
+performed; migration list; explicit confirmation of each acceptance criterion, especially the
+super_admin login check.

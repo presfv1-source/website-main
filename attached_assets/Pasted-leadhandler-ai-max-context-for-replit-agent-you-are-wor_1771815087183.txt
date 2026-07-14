@@ -1,0 +1,295 @@
+leadhandler.ai — max context for replit agent
+
+you are working on my SaaS called LeadHandler.ai.
+
+what it is (in one sentence)
+an sms-first lead qualification + routing system for real-estate brokerages: incoming leads text a brokerage number, the system qualifies them via AI conversation, stores everything in airtable, then routes qualified leads to the right agent(s) and notifies them by sms/email.
+
+my current state (important)
+
+core pipeline already works in some form: inbound sms → llm decision → outbound sms → airtable updates → (when qualified) routing assignment → agent notification
+
+outbound delivery is currently blocked on Twilio due to A2P 10DLC (Twilio error 30034 / unregistered messaging). campaign approval pending.
+
+i’m shifting the website to be the “brain/homebase” for onboarding + settings + monitoring, but i still want the system to be as autonomous as possible (no manual number buying/recycling, no manual routing assignments, no manual cleanup). i built the website so i don’t have to do manual ops.
+
+product roles (how users think)
+
+brokerage owner/admin (the buyer): wants setup fast, see leads, see which agent got what, manage agents, routing rules, billing, and compliance.
+
+agents: just want to receive qualified leads and reply. ideally can have their own “personal line” (upsell).
+
+me (developer): needs hidden debug tools (demo mode toggles, integration status, testing tools) but these should not appear to broker/agent UI.
+
+core value proposition (what must be emphasized in UI/copy)
+
+“we qualify leads and do the grunt work”
+
+reduce response time, stop missed leads, consistent follow-up, routing happens automatically
+
+brokers should not see internal “integrations” complexity unless it’s framed as simple “connected/not connected” with 1-2 buttons
+
+pricing + monetization (current intent)
+
+base plan around $99/mo for brokerage access (owner view + qualifying)
+
+pro plan adds automatic routing/round robin distribution across agents
+
+onboarding upsell: give an agent their own personal line for $30/mo (agent-specific Twilio number that stays consistent, instead of shared brokerage line)
+
+key onboarding requirements (must exist)
+
+connect Stripe subscription
+
+connect Twilio messaging (once A2P is approved)
+
+connect Airtable base
+
+add agents (name, phone, email, active/inactive)
+
+set routing mode (off/manual vs round-robin)
+
+set qualification guardrails (deterministic rules)
+
+optional: add personal line(s) during onboarding (agent pays or brokerage pays; but billing must be tracked)
+
+non-negotiable automation requirements (i hate manual tasks)
+
+numbers: must auto-buy/assign/recycle Twilio numbers when needed (brokerage main number, agent personal lines). no “go buy a number manually in Twilio console.”
+
+agent cancellations: if an agent cancels personal line, number should be released/recycled and the system should stop using it instantly.
+
+renewal reminders: send billing renewal reminders (or at least notify if payment fails).
+
+cancel/manage subscription link: must use Stripe customer portal link so brokers can manage billing without me.
+
+routing should never require me to manually reassign leads.
+
+current technical stack (what i’m building with)
+
+Next.js + Tailwind + shadcn/ui style components
+
+Vercel deploy
+
+Twilio for sms
+
+Airtable for database tables
+
+Make.com scenarios currently used for automations (but “website as brain” is the direction)
+
+Stripe for subscriptions + add-ons
+
+authentication is implemented (firebase-based session cookie + middleware protection for /app)
+
+there is a GitHub repo: leadhandler.ai (already exists with marketing + app dashboard routes)
+
+important UX issues i noticed and want fixed
+
+broker settings should not show “integrations” like a dev panel. brokers need simple language and guided steps.
+
+demo mode / integration toggles should not appear for brokers; those are internal.
+
+marketing copy must be accurate: don’t claim AI integration in places that aren’t wired yet in the repo.
+
+the demo page forcing login is annoying; demo/preview should be frictionless or clearly explained.
+
+some titles/copy are cringe (“Respond first close more”) and need rewrite.
+
+twilio/A2P reality (constraints)
+
+until A2P 10DLC is approved + number attached to campaign, outbound messages will fail.
+
+i still want to finish product hardening while waiting so once approved we can onboard real brokerages immediately.
+
+hardening priorities before real customers (must-do list)
+
+qualification guard (prevent garbage routing)
+
+add deterministic guardrails so AI cannot mark “qualified” unless minimum fields are present:
+
+intent known (buy/sell/rent/other)
+
+timeframe known (now/soon/3-6mo/6mo+/unknown)
+
+budget range (or “unknown” explicitly captured)
+
+contact info (name + phone auto; email optional)
+
+location/area of interest
+
+if any required field missing, lead cannot be routed; system keeps conversation going to collect it.
+
+must be enforced in code, not just “AI prompt hopes it works.”
+
+dedupe / duplicate-send protection
+
+prevent double sends, repeated notifications, or multiple lead records for the same conversation
+
+idempotency keys for webhook processing
+
+ensure retries from Twilio/Make don’t create duplicate “qualified” events
+
+routing engine correctness
+
+round-robin must evenly distribute qualified leads among active agents
+
+must ignore inactive agents
+
+must be deterministic per brokerage config
+
+must log assignment decisions (who got it and why)
+
+audit trail
+
+every lead has timeline: inbound/outbound messages, AI classification, routing assignment, agent notified, lead status changes
+
+compliance + safety
+
+texting opt-out handling (“stop”, “unsubscribe”)
+
+quiet hours rules (optional)
+
+correct sender identity depending on brokerage vs personal line
+
+data model (airtable tables i’m using conceptually)
+
+Brokerages: name, status, plan, routing mode, twilio main number, stripe customer/subscription ids, settings flags
+
+Agents: brokerage id, name, phone, email, active, personal line enabled, personal number, stripe add-on status
+
+Leads: brokerage id, lead phone, name, intent, timeframe, budget, location, status (new/qualifying/qualified/unqualified), assigned agent, timestamps
+
+Conversations/Messages: lead id, direction inbound/outbound, body, timestamp, twilio message sid
+
+Insights/Logs: AI decisions, routing logs, errors, retries, webhook events
+
+website/app structure expectations
+
+marketing site: explains product simply, includes waitlist/beta form
+
+app dashboard:
+
+owner dashboard: pipeline overview, new leads, qualified leads, routing settings, agents, billing
+
+agent dashboard: assigned leads inbox + conversation history
+
+settings should be broker-friendly: “Phone setup”, “Team”, “Routing”, “Billing”, “Notifications”
+
+repo constraints (when editing)
+
+do not break /app routes auth protection
+
+do not change unrelated backend logic unless it’s required for the features below
+
+keep UI premium, minimal, broker-friendly (apple-like clean). no dev jargon.
+
+environment variables (expected categories)
+
+Airtable: base id, api token/key, table ids or table names
+
+Twilio: account sid, auth token, messaging service sid, phone numbers, webhook auth (if any)
+
+Stripe: secret key, webhook secret, price ids for plans and add-on personal line, customer portal config
+
+Auth: firebase credentials, session secret/jwt, allowed domains
+
+what i want you (replit agent) to do
+your mission is to help me finish the “website as brain” build so onboarding and day-2 operations are automated, stable, and broker-friendly.
+
+build/implement these in priority order:
+
+phase 1 — website homebase foundations
+
+brokerage onboarding wizard:
+
+create brokerage
+
+connect airtable
+
+connect twilio (or show “pending A2P approval” state)
+
+add agents
+
+choose routing mode
+
+optional: add agent personal lines ($30/mo each)
+
+confirm + go live
+
+all steps must save state and be resumable
+
+show clear “connected” status indicators
+
+phase 2 — automation for numbers (no manual ops)
+
+implement auto-buy/assign/recycle Twilio numbers:
+
+when brokerage activates: buy a main number (area-based if possible)
+
+when agent adds personal line: buy/assign number and store mapping
+
+on cancellation: release number and update routing/sender rules
+
+implement safe guardrails: don’t buy duplicates; handle Twilio errors gracefully; log everything.
+
+phase 3 — qualification guard + routing engine hardening
+
+implement deterministic qualification gating (cannot route without required fields)
+
+implement idempotent webhook handlers to prevent duplicate sends
+
+implement routing assignment log + audit trail
+
+phase 4 — billing + lifecycle
+
+stripe subscriptions + add-ons:
+
+base plan subscription
+
+add-on per agent personal line
+
+cancel/manage via stripe customer portal link in-app
+
+handle failed payments: mark brokerage “past_due” and pause sending (or degrade gracefully)
+
+renewal reminders (email/sms) and cancellation flows
+
+phase 5 — broker/agent UX polish
+
+hide dev-only settings
+
+rewrite copy to be broker-first
+
+ensure demo/preview is accessible without login (or provide a clear guided demo mode)
+
+coding rules for you
+
+keep everything deterministic and testable
+
+for webhooks, always add idempotency
+
+always write logs that help debug production issues
+
+never expose secrets to the client
+
+prefer server-side routes for Twilio/Stripe actions
+
+keep UI components consistent and clean
+
+definition of “done”
+
+a broker can sign up, subscribe, connect essentials, add agents, choose routing, optionally add personal lines, and then inbound leads can be qualified + routed with zero manual steps from me.
+
+the system is resilient to retries, duplicates, and partial failures.
+
+everything broker-facing looks like a real polished product (not a developer dashboard).
+
+if you need to make assumptions
+
+make reasonable best assumptions and proceed (don’t stop to ask me unless truly blocked)
+
+write changes as incremental commits/steps with clear filenames and what was changed
+
+keep changes minimal but correct
+
+end of max context

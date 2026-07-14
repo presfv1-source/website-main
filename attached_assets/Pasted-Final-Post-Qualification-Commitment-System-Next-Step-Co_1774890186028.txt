@@ -1,0 +1,61 @@
+Final Post-Qualification Commitment System (Next-Step Conversion System)
+Core Purpose
+After the AI finishes qualification, it must never end with “I’ll pass this along.”
+It must immediately secure a concrete next step so the lead feels taken care of and stops shopping other agents, while giving the broker/agent a ready-to-act opportunity instead of a vague qualified lead.
+Exact Flow (this is what the AI must do every time)
+
+Qualification completes
+AI has enough data (intent, timeline, budget, area, readiness).
+Summary step (makes the lead feel heard)
+AI recaps what it learned in natural language.
+Decide next step (simple decision logic)
+Default = 10–15 minute consult/callback.
+(Later we can add rules for hot leads → immediate call, long-timeline leads → nurture, etc.)
+Offer + secure the commitment
+AI offers the next step and gets the lead to agree to a time or time window.
+Confirmation
+AI confirms the commitment to the lead and sends a confirmation message.
+Handoff
+AI pushes a clean, actionable handoff to the agent (transcript + summary + committed next step + deadline).
+Mode switch
+AI immediately switches to confirmation-only mode (no more qualification or selling — only reminders, reschedule, or cancel support).
+Track & enforce (backend)
+System monitors whether the agent follows up and escalates if needed.
+
+MVP Version (what we build first in Replit)
+Default next step = 10–15 minute consult/callback (soft version)
+Example script after qualification:
+textGot it — you're looking in [Area], around $[Budget], and hoping to move in the next [Timeline]. 
+
+The best next step is a quick 15-minute consult with your dedicated agent. I can help set that up right now. Would tomorrow at 11am or 2pm work better for you?
+If lead agrees:
+textPerfect — your 15-minute consult with Agent [Agent Name] is confirmed for tomorrow at 11am. 
+They will call you directly. If anything changes, just reply "reschedule".
+If lead is unsure:
+textNo problem — I’ll mark you for a priority callback tomorrow afternoon. Is 2–4pm good?
+After commitment:
+
+AI switches to confirmation mode only.
+System marks lead as “Committed”.
+Dashboard shows clear status + deadline.
+Agent gets notification with the committed time.
+
+Backend actions:
+
+Store commitment details on the lead record.
+Create task for the agent.
+Push clean handoff to dashboard.
+
+Full Long-Term Plan (for reference)
+
+Qualification complete → score + summary
+Decide next step (consult, callback, showing request, nurture, etc.)
+Secure commitment
+Route to right agent
+Notify agent instantly
+Monitor follow-up and escalate if needed
+Nurture if not ready
+Sync structured data to CRM
+Track outcomes for analytics
+
+For the MVP we are building right now in Replit, we focus on steps 1–6 with the soft commitment version (priority callback window). This is the simplest version that still solves the “lead falls through human gap” problem you described.

@@ -1,0 +1,228 @@
+# VIAL — Peptide & Steroid Tracking App
+
+## Build Prompt for Replit Agent
+
+Paste everything below this line into Replit's AI agent:
+
+---
+
+Build a full-stack web application called **Vial** — a peptide, steroid, and performance compound tracking app. Think of it as MyFitnessPal meets medication tracking, built for the performance enhancement and TRT community. The app should be mobile-first, dark-themed, and feel premium like Linear or Vercel's dashboard.
+
+## Tech Stack
+
+- **Frontend:** React + TypeScript + TailwindCSS + shadcn/ui
+- **Backend:** Node.js + Express + TypeScript
+- **Database:** PostgreSQL with Prisma ORM
+- **Auth:** Clerk (or a simple email/password auth system to start)
+- **Hosting:** Replit deployment
+
+## Design System
+
+- Dark theme only for now (background: #0a0b0f, cards: rgba(255,255,255,0.02) with subtle borders)
+- Font: "Outfit" for UI, "JetBrains Mono" for data/numbers
+- Accent color: cyan-400 (#22d3ee) with blue-600 secondary
+- Soft rounded cards (16px radius), airy spacing, depth via subtle borders and shadows
+- SVG icons only, no emojis
+- Mobile-first layout (max-width 480px centered), bottom tab navigation
+- Animations: fade-in on page transitions, subtle hover states
+
+## Database Schema
+
+### Users Table
+- id, email, name, created_at, updated_at
+
+### Cycles Table
+- id, user_id, name (e.g. "Winter Bulk"), start_date, end_date, status (active/completed/planned), notes, created_at
+
+### Cycle Compounds Table (compounds assigned to a cycle)
+- id, cycle_id, compound_id, dose, dose_unit (mg, mcg, iu), frequency (daily, EOD, 2x weekly, weekly, etc.), method (IM, subQ, oral), notes
+
+### Compounds Table (master list of all compounds)
+- id, name, category (peptide, steroid, sarm, support, pct), half_life, default_dose, default_unit, default_method, default_frequency, description
+
+### Injection Log Table
+- id, user_id, cycle_id, compound_id, dose, dose_unit, method, injection_site, date, time, completed (boolean), notes, created_at
+
+### Injection Sites Table
+- id (e.g. "delt_l", "glute_r"), label, body_region, x_position, y_position (for body map visualization)
+
+### Supplements Table (daily support stack)
+- id, user_id, cycle_id, compound_id, dose, dose_unit, frequency, time_of_day, completed_today (boolean)
+
+### Bloodwork Panels Table
+- id, user_id, date, lab_name, notes, health_score (calculated 0-100), created_at
+
+### Bloodwork Results Table
+- id, panel_id, marker_name, value, unit, reference_low, reference_high, optimal_low, optimal_high, status (optimal, watch, high, low)
+
+### Bloodwork Markers Table (master reference)
+- id, name, category (hormones, liver, lipids, blood, metabolic, kidney), unit, reference_low, reference_high, optimal_low, optimal_high
+
+### Progress Entries Table
+- id, user_id, date, weight, body_fat_pct, arms_inches, chest_inches, waist_inches, quads_inches, notes, photo_url
+
+### Notifications Table
+- id, user_id, type (injection_reminder, bloodwork_reminder, supplement_reminder, pct_start, recheck), title, message, scheduled_for, sent (boolean), read (boolean)
+
+## Seed Data
+
+Pre-populate the Compounds table with these entries:
+
+**Peptides:** BPC-157 (250mcg, subQ, 2x daily), TB-500 (2.5mg, subQ, 2x weekly), CJC-1295/Ipamorelin (300mcg, subQ, daily), Semaglutide (0.25mg, subQ, weekly), Tirzepatide (2.5mg, subQ, weekly), MK-677 (25mg, oral, daily)
+
+**Steroids:** Testosterone Cypionate (200mg, IM, 2x weekly), Testosterone Enanthate (200mg, IM, 2x weekly), Anavar/Oxandrolone (50mg, oral, daily), Deca/Nandrolone (300mg, IM, weekly), Trenbolone Acetate (200mg, IM, EOD), Primobolan (400mg, IM, weekly), Dianabol (30mg, oral, daily), Masteron (300mg, IM, 2x weekly), Equipoise/Boldenone (400mg, IM, weekly), Winstrol (50mg, oral, daily)
+
+**Support Supplements:** NAC (600mg, oral, daily), TUDCA (500mg, oral, daily), Citrus Bergamot (500mg, oral, 2x daily), P5P (100mg, oral, daily), Fish Oil (3g, oral, daily), CoQ10 (200mg, oral, daily), Magnesium Glycinate (400mg, oral, daily), Zinc (30mg, oral, daily), Vitamin D3 (5000iu, oral, daily), Fiber/Psyllium (5g, oral, daily)
+
+**PCT:** Nolvadex/Tamoxifen (20mg, oral, daily), Clomid/Clomiphene (25mg, oral, daily), HCG (1000iu, subQ, EOD), Enclomiphene (12.5mg, oral, daily), Anastrozole (0.5mg, oral, EOD)
+
+Pre-populate the Bloodwork Markers table with reference and optimal ranges:
+
+**Hormones:** Total Testosterone (300-1000 ng/dL, optimal 500-900), Free Testosterone (8-25 pg/mL, optimal 15-25), Estradiol E2 (10-40 pg/mL, optimal 20-35), Prolactin (2-18 ng/mL, optimal 4-15), SHBG (10-57 nmol/L, optimal 20-40), IGF-1 (100-350 ng/mL, optimal 200-300), LH (1.5-9.3 mIU/mL), FSH (1.6-8 mIU/mL), DHEA-S (100-500 mcg/dL)
+
+**Liver:** AST (10-40 U/L, optimal 10-30), ALT (7-56 U/L, optimal 7-35), GGT (5-45 U/L, optimal 5-30), Bilirubin (0.1-1.2 mg/dL, optimal 0.2-1.0), Albumin (3.5-5 g/dL, optimal 4-5)
+
+**Lipids:** Total Cholesterol (0-200 mg/dL, optimal 125-190), HDL (40-100 mg/dL, optimal 50-80), LDL (0-130 mg/dL, optimal 50-100), Triglycerides (0-150 mg/dL, optimal 40-120)
+
+**Blood/CBC:** Hematocrit (38-52%, optimal 40-48), RBC (4.5-5.5 M/uL, optimal 4.5-5.2), Hemoglobin (13-17.5 g/dL, optimal 14-16.5), WBC (4.5-11 K/uL, optimal 5-8), Platelets (150-400 K/uL)
+
+**Metabolic:** Fasting Glucose (65-100 mg/dL, optimal 70-90), HbA1c (4-5.7%, optimal 4.2-5.2), Creatinine (0.7-1.3 mg/dL, optimal 0.8-1.1), BUN (7-20 mg/dL, optimal 8-18), eGFR (90-200 mL/min, optimal 100-150)
+
+Pre-populate Injection Sites: Left Delt, Right Delt, Left Glute, Right Glute, Left VG (Ventrogluteal), Right VG, Left Quad, Right Quad, Left Abdomen, Right Abdomen — each with x/y coordinates for a body map overlay.
+
+## Pages to Build
+
+### 1. Home Dashboard (/)
+- Active cycle card showing: cycle name, day X of Y, progress bar, list of current compounds with doses
+- Health score ring (0-100, calculated from latest bloodwork, color-coded green/yellow/red)
+- Weight and body fat trend mini-charts (sparkline style)
+- Today's schedule: list of injections and supplements due today with check-off buttons
+- Daily support stack grid showing each supplement, dose, and frequency
+- Next bloodwork reminder card if one is scheduled
+
+### 2. Tracker (/tracker)
+- Injection site rotation body map: SVG body outline with clickable dots at each injection site. Color code: green = available, amber = recently used (within 7 days). Hover shows site label and days since last injection
+- "Log Injection" button that opens a form: select compound (from active cycle), dose, method, injection site (tap on body map or dropdown), date, time, notes
+- Injection history log: scrollable list of past injections sorted by date, showing compound, dose, site, method, time
+- Current protocol summary: list of all active cycle compounds with dose and frequency
+
+### 3. Calendar (/calendar)
+- Full month calendar grid with color-coded dots on each day: green = injection scheduled, red = bloodwork, purple = PCT, blue = supplement-only
+- Tap any day to see that day's full schedule (injections, supplements, bloodwork)
+- Ability to schedule future events: injections, bloodwork reminders, PCT start dates
+- Navigation between months
+- Legend at bottom explaining the color coding
+
+### 4. Bloodwork (/bloodwork)
+- Upload/input bloodwork results: either manual entry (select markers, type values) or photo upload (placeholder for OCR feature)
+- Flagged markers alert banner: show any markers that are out of reference range (red) or suboptimal (amber) at the top
+- AI Analysis section: for each flagged marker, show a card with the issue, what's likely causing it (correlate to active compounds), and specific supplement/protocol recommendations. Examples:
+  - Elevated AST/ALT → recommend TUDCA, NAC, flag hepatotoxic orals in current cycle
+  - Low HDL → recommend Citrus Bergamot, increased cardio, flag compounds that damage lipids
+  - High Hematocrit → recommend hydration, naringin, blood donation
+  - Elevated Prolactin → recommend P5P dose increase, flag 19-nor compounds
+  - Elevated E2 → flag AI dose adjustment
+- Tabbed panel view: Hormones, Liver, Lipids, Blood/CBC, Metabolic — each tab shows all markers in that category with value, unit, visual range bar showing where the value falls relative to reference and optimal ranges, and status badge
+- Health score display (calculated from all markers)
+- Bloodwork history: list of past panels with date and health score, tap to view full results
+- Trend charts: when 2+ panels exist, show trendlines for key markers over time
+- "Schedule Recheck" button that creates a notification reminder 4-8 weeks out
+- "Order Labs" section: links to DiscountedLabs, Marek Health, Quest (placeholder affiliate links)
+
+### 5. AI Assistant (/ai)
+- Protocol Generator tab: user selects goal (Lean Bulk, Cut, Recomp, Recovery, TRT, PCT), experience level (Beginner, Intermediate, Advanced), and optionally enters stats. AI generates a full cycle recommendation with compounds, doses, frequency, cycle length, support stack, PCT plan, and bloodwork schedule. Display as a structured protocol card that the user can "Activate" to create a new cycle from it.
+- Chat tab: free-form chat interface where users can ask questions about compounds, protocols, side effects, injection technique, PCT timing, etc. AI responds with informational answers based on common community protocols. Every response includes a disclaimer that this is informational, not medical advice.
+- Stack Builder tab: user uploads a progress photo and enters stats (weight, body fat, height, age, goals). AI recommends a compound stack with reasoning. Display recommendations as selectable cards.
+
+### 6. Progress (/progress)
+- Stats overview grid: show change since cycle start for weight, body fat, arms, chest, waist, quads
+- Weight trend chart (larger version with data points labeled)
+- Body fat trend chart
+- Photo timeline: horizontal scrollable row of progress photos with date and weight labels. Tap to view full-size with stats overlay.
+- "Log Today's Stats" button: form to enter weight, body fat, measurements, and take/upload a photo
+- Photo capture guide: when taking a photo, show a semi-transparent body silhouette overlay to encourage consistent framing
+
+### 7. Settings (/settings)
+- Profile: name, email, age, height, weight
+- Notification preferences: toggle injection reminders, bloodwork reminders, supplement reminders, PCT alerts. Set default reminder times.
+- Units: imperial/metric toggle
+- Data export: download all data as CSV/JSON
+- Account management
+
+## Bottom Navigation Bar
+6 tabs: Home, Track, Calendar, Blood, AI, Progress — with icons and labels. Active tab highlighted in cyan. Fixed to bottom of viewport. Floating rounded pill style with blur background.
+
+## API Routes to Build
+
+### Auth
+- POST /api/auth/register
+- POST /api/auth/login
+- GET /api/auth/me
+
+### Cycles
+- GET /api/cycles (list user's cycles)
+- POST /api/cycles (create new cycle)
+- GET /api/cycles/:id (get cycle with compounds)
+- PUT /api/cycles/:id (update cycle)
+- DELETE /api/cycles/:id
+- POST /api/cycles/:id/compounds (add compound to cycle)
+- DELETE /api/cycles/:id/compounds/:compoundId
+
+### Injections
+- GET /api/injections (list, filterable by date range and cycle)
+- POST /api/injections (log new injection)
+- PUT /api/injections/:id (update/mark complete)
+- DELETE /api/injections/:id
+- GET /api/injections/today (today's schedule)
+- GET /api/injections/sites/status (get recent injection site usage for body map)
+
+### Bloodwork
+- GET /api/bloodwork (list panels)
+- POST /api/bloodwork (create new panel with results)
+- GET /api/bloodwork/:id (get panel with all results)
+- GET /api/bloodwork/trends (get marker trends across panels)
+- GET /api/bloodwork/analysis/:id (get AI analysis for a panel)
+- GET /api/bloodwork/markers (get master marker list)
+
+### Progress
+- GET /api/progress (list entries)
+- POST /api/progress (log new entry)
+- GET /api/progress/trends (get stat trends)
+
+### Supplements
+- GET /api/supplements (today's supplement stack)
+- POST /api/supplements/:id/complete (mark as taken today)
+- PUT /api/supplements/:id (update supplement)
+
+### Compounds
+- GET /api/compounds (list all, filterable by category)
+- GET /api/compounds/:id
+
+### Notifications
+- GET /api/notifications (list pending)
+- PUT /api/notifications/:id/read
+- POST /api/notifications (create custom reminder)
+
+### AI
+- POST /api/ai/protocol (generate protocol from goals/stats)
+- POST /api/ai/chat (send message, get response)
+- POST /api/ai/analyze-bloodwork (analyze a bloodwork panel)
+- POST /api/ai/stack-recommendation (get stack recommendation from stats/photo)
+
+## Important Notes
+
+1. Every AI feature should include a disclaimer: "This is informational content based on commonly discussed community protocols. This is not medical advice. Consult a healthcare provider before making changes to your health regimen."
+
+2. The injection site body map should be an interactive SVG with clickable hotspots, not just an image.
+
+3. Bloodwork analysis should correlate flagged markers against the user's currently active compounds — this is the killer feature.
+
+4. The health score (0-100) should be calculated by weighting each bloodwork marker category: cardiovascular (lipids + hematocrit) 30%, liver 25%, hormonal balance 20%, metabolic 15%, blood/CBC 10%. Markers out of range reduce the score proportionally to how far out of range they are.
+
+5. Notifications should be scheduled based on the user's active cycle: auto-generate injection reminders based on compound frequency, supplement reminders at specified times, and bloodwork reminders at cycle midpoint and pre-PCT.
+
+6. All dates and times should respect the user's timezone.
+
+7. Start with seed data pre-loaded so the app feels functional immediately for demo/testing purposes.
+
+Build this as a complete, deployable application. Start with the database schema and seed data, then build the API routes, then the frontend pages in the order listed above.

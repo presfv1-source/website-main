@@ -1,0 +1,792 @@
+# LeadHandler.ai — Replit Agent Task Scripts
+
+## How to Use This
+
+1. Run these prompts ONE AT A TIME in Replit's agent
+2. Wait for each one to fully complete before starting the next
+3. Test the changes after each prompt before moving on
+4. If the agent breaks something, revert and re-run with more specific instructions
+5. The prompts are ordered by priority — do them in sequence
+
+Each prompt starts with context about the project so the agent understands what it's working on, then gives specific instructions.
+
+---
+
+## PROMPT 1: Audit & Map the Codebase
+
+*Run this first. It doesn't change anything — it just gives you (and the agent) a clear picture of what exists.*
+
+```
+You are working on LeadHandler.ai, an AI-powered SMS lead qualification and routing SaaS for real estate brokerages. The app is built with React + TypeScript + TailwindCSS + shadcn/ui on the frontend, Node.js + TypeScript on the backend, and PostgreSQL for the database.
+
+DO NOT CHANGE ANY CODE IN THIS TASK. Only analyze and report.
+
+I need you to create a file called CODEBASE_AUDIT.md in the project root with the following:
+
+1. PROJECT STRUCTURE
+   - List every directory and what it contains
+   - List every route file (API routes) and what endpoints they expose
+   - List every React page/component and what route they render at
+
+2. DATABASE SCHEMA
+   - List every table, its columns, types, and relationships
+   - Note any missing indexes that would help performance
+   - Note any tables that exist but aren't being used
+
+3. API ROUTES
+   - For each API route: method, path, what it does, and whether it has any authentication/authorization checks
+   - Flag any routes that DON'T check user role or brokerage ownership
+
+4. FEATURE STATUS
+   For each of these features, check if the code actually works end-to-end or if it's partially implemented:
+   - SMS sending/receiving via Twilio
+   - AI conversation logic (OpenAI integration)
+   - Lead scoring (0-100 deterministic scoring)
+   - Ghosting recovery / re-engagement sequences
+   - Routing (round-robin, weighted, performance-based)
+   - Escalation rules (timeout-based)
+   - Follow Up Boss integration
+   - Webhook intake + deduplication
+   - Outbound webhooks
+   - Stripe billing + subscription management
+   - Role-based access (Agent, Broker Essentials, Broker Pro, Owner)
+   - Feature entitlements / plan gating
+   - Notifications (SMS to agents, email to owner)
+   - Consent tracking + opt-out handling
+   - Onboarding flow (7 steps)
+   - Win Back Leads feature
+   - Agent feedback (thumbs up/down)
+   - Bulk lead import
+   - Lead drawer / detail panel
+
+   For each one, note:
+   - File locations (which files implement it)
+   - Status: WORKING / PARTIAL / STUB / BROKEN
+   - What's missing if not fully working
+
+5. ENVIRONMENT VARIABLES
+   - List every env var the app expects
+   - Note which ones are critical vs optional
+
+6. KNOWN ISSUES
+   - Any TODO comments in the code
+   - Any console.error or catch blocks that swallow errors silently
+   - Any hardcoded values that should be configurable
+
+Save everything to CODEBASE_AUDIT.md. Be thorough — this document will be used to guide all future development.
+```
+
+---
+
+## PROMPT 2: Fix Roles & Permissions Backend
+
+*This is the most critical security fix. Run this after reviewing the audit.*
+
+```
+You are working on LeadHandler.ai. Before starting, read CODEBASE_AUDIT.md to understand the codebase.
+
+TASK: Fix and harden the role-based access control system. The app has 4 roles: Agent, Broker (Essentials), Broker (Pro), and Owner (super_admin). Right now roles exist in the database but enforcement is inconsistent.
+
+REQUIREMENTS:
+
+1. CREATE AN AUTH MIDDLEWARE (if one doesn't exist, or fix the existing one):
+
+   The middleware should:
+   - Extract the authenticated user from the session/token
+   - Attach user.id, user.role, and user.brokerageId to the request
+   - Export helper functions: requireRole('agent' | 'broker_essentials' | 'broker_pro' | 'owner'), requireBrokerage(), requireOwnership(resourceUserId)
+
+2. PROTECT EVERY API ROUTE:
+
+   Apply these rules to ALL existing API routes:
+
+   Lead routes:
+   - GET /api/leads — Agent: only returns leads where agent_id = user.id. Broker: only returns leads where brokerage_id = user.brokerage_id. Owner: returns all.
+   - GET /api/leads/:id — Same ownership check. Agent can only access their own leads.
+   - PUT /api/leads/:id — Agent can update status/notes on their own leads only. Broker can update any lead in their brokerage.
+   - POST /api/leads — Broker+ only (agents can't create leads manually unless you want them to).
+
+   Conversation/Message routes:
+   - GET /api/conversations — Same filtering as leads (agent sees own, broker sees brokerage)
+   - GET /api/conversations/:id — Ownership check
+   - POST /api/conversations/:id/messages — Only if user owns or is assigned to this lead
+
+   Agent routes:
+   - GET /api/agents — Broker+ only. Returns only agents in their brokerage. Agents should get 403.
+   - POST /api/agents/invite — Broker+ only
+   - PUT /api/agents/:id — Broker+ only, same brokerage check
+   - DELETE /api/agents/:id — Broker+ only
+
+   Routing routes:
+   - GET /api/routing — Broker+ only
+   - PUT /api/routing — Broker Pro+ only (Essentials can't configure auto-routing)
+
+   Performance/Analytics routes:
+   - GET /api/performance — Broker Pro+ only. Essentials gets 403 with upgrade message.
+
+   Settings routes:
+   - GET /api/settings — Broker+ only. Agent can only access their own profile settings.
+   - PUT /api/settings — Broker+ only for brokerage settings. Agents can update their own profile only.
+
+   Billing routes:
+   - All billing routes — Broker+ only. Agents never see billing.
+
+   Admin/Platform routes:
+   - All /api/admin/* routes — Owner only. Everyone else gets 403.
+   - Brokerage management, impersonation, number management, feature flags — Owner only.
+
+3. ADD BROKERAGE ISOLATION:
+   Every database query that returns leads, agents, conversations, or settings MUST include a WHERE brokerage_id = ? clause (except for Owner role). This is critical — a broker from Brokerage A should NEVER be able to see Brokerage B's data even if they guess the ID.
+
+4. ADD PLAN-BASED FEATURE GATING:
+   Check the entitlements system that already exists. Make sure it's enforced on EVERY route that has plan-specific features:
+   - Auto-routing configuration: Pro only
+   - Performance analytics: Pro only
+   - Round-robin/weighted/performance routing: Pro only (Essentials gets manual assignment only)
+   - Agent capacity and weight controls: Pro only
+
+5. RETURN PROPER ERROR RESPONSES:
+   - 401 for unauthenticated requests
+   - 403 for unauthorized (wrong role or wrong brokerage) with a message like { error: "You don't have permission to access this resource" }
+   - Never return a 200 with someone else's data
+
+TEST by checking: Can you write a quick test script or notes documenting how to verify each protection works? Save it as PERMISSIONS_TEST_PLAN.md.
+
+Do NOT break any existing functionality. If a route currently works for authorized users, it should continue to work.
+```
+
+---
+
+## PROMPT 3: Fix Roles & Permissions Frontend
+
+*Run this after the backend permissions are solid.*
+
+```
+You are working on LeadHandler.ai. Read CODEBASE_AUDIT.md for context.
+
+TASK: Make the frontend respect user roles so each role sees only what they should.
+
+REQUIREMENTS:
+
+1. SIDEBAR NAVIGATION — Role-based rendering:
+
+   Agent sees ONLY:
+   - Dashboard (their personalized version)
+   - Leads (filtered to their leads)
+   - Conversations (filtered to their conversations)
+   - Profile (their own settings)
+
+   Broker (Essentials) sees:
+   - Dashboard
+   - Leads
+   - Conversations
+   - Agents
+   - Routing (view only — show a message that auto-routing requires Pro)
+   - Settings
+   - Billing
+
+   Broker (Pro) sees:
+   - Dashboard
+   - Leads
+   - Conversations
+   - Agents
+   - Routing (full configuration)
+   - Performance
+   - Settings
+   - Billing
+
+   Owner sees everything including Platform section.
+
+   Remove the "PRO" badge from the sidebar nav item for Performance. Instead, if an Essentials user somehow navigates there, show an upgrade prompt on the page itself.
+
+2. ROUTE GUARDS:
+   Create a ProtectedRoute wrapper component (or fix the existing one) that:
+   - Checks the user's role before rendering a page
+   - If unauthorized: redirects to their appropriate dashboard
+   - If unauthenticated: redirects to login
+
+   Apply this to EVERY route in the app router.
+
+3. AGENT DASHBOARD:
+   Create a new dashboard view specifically for the Agent role. When an agent logs in, they see:
+
+   Top section — a prominent card:
+   "You have X new qualified leads"
+   Button: "View Next Lead" (links to highest-scored unreviewed lead)
+
+   Below that — their active leads list:
+   Show only leads assigned to them, sorted by score (highest first)
+   Columns: Lead name, Score (0-100 as a colored number), Status badge, Last message preview, Time since last activity
+   Clicking a row goes to the conversation
+
+   Below that — "My Stats" card:
+   - Leads received this week
+   - Average response time
+   - Leads converted
+
+   Below that — "Recent Handoffs" card:
+   Last 5 leads the AI handed to them with the qualification summary text
+
+   Style this dashboard using the same component patterns as the existing broker dashboard (stat cards with colored left borders, detail cards with headers, etc).
+
+4. CONDITIONAL UI ELEMENTS:
+   On the Agents page: if the plan is Essentials, hide the "Capacity" and "Weight" columns. Show a subtle banner: "Upgrade to Pro for auto-routing with capacity and weight controls."
+   On the Routing page: if Essentials, show routing in read-only mode with an upgrade CTA.
+   On Performance page: if somehow accessed on Essentials, show a full-page upgrade prompt with a preview/screenshot of what they'd get.
+
+5. REMOVE DARK MODE:
+   - Remove the dark mode toggle from the header/navbar
+   - Remove all dark mode CSS classes (dark: prefixed Tailwind classes)
+   - Remove any theme context/provider related to dark mode
+   - Set the app to light mode permanently
+   - Make sure nothing breaks visually after removing dark mode classes
+
+Do not break any existing functionality for the Broker Pro or Owner roles. Their experience should remain the same, just cleaner.
+```
+
+---
+
+## PROMPT 4: Design System — Core Components
+
+*This standardizes the visual language across the entire app.*
+
+```
+You are working on LeadHandler.ai, a React + TypeScript + TailwindCSS + shadcn/ui application.
+
+TASK: Create a unified design system by building core reusable components. These will replace the inconsistent one-off styling currently used across different pages.
+
+Create a new directory: src/components/ui/core/ (or wherever your shared components live).
+
+BUILD THESE 8 COMPONENTS:
+
+1. PageHeader.tsx
+   Props: title (string), subtitle? (string), actions? (ReactNode)
+   Layout: title on the left (text-2xl font-bold text-gray-900), subtitle below it (text-sm text-gray-500), actions aligned to the right.
+   Consistent bottom margin (mb-6).
+   REPLACE the custom headers on Dashboard, Leads, Agents, Settings, Billing, and Performance pages with this component.
+
+2. StatCard.tsx
+   Props: icon (ReactNode), label (string), value (string | number), trend? ('up' | 'down' | 'neutral'), trendValue? (string), accentColor? (string, default 'blue'), sparklineData? (number[])
+   Layout: Colored left border (4px, using accentColor). White background, rounded-lg, shadow-sm. Icon + label (text-xs uppercase tracking-wide text-gray-500) on top. Large value below (text-3xl font-bold). Optional trend indicator and sparkline.
+   REPLACE stat cards on Dashboard (New Today, Needs Attention, Qualified Today, Avg Time) and Performance page (Total Leads, Qualified, AI Response, Reply Rate, Auto-Routed) and Leads page (the stat bar at the top) with this component.
+
+3. StatusBadge.tsx
+   Props: status (string)
+   Color map (enforce this EVERYWHERE):
+   - 'new' → blue (bg-blue-100 text-blue-700)
+   - 'contacted' → yellow (bg-yellow-100 text-yellow-700)
+   - 'qualifying' → orange (bg-orange-100 text-orange-700)
+   - 'qualified' → green (bg-green-100 text-green-700)
+   - 'assigned' → purple (bg-purple-100 text-purple-700)
+   - 'converted' → teal (bg-teal-100 text-teal-700)
+   - 'human_review' → red (bg-red-100 text-red-700)
+   - 'needs_action' → amber (bg-amber-100 text-amber-700)
+   - 'dead' → gray (bg-gray-100 text-gray-600), display text as "Closed" not "dead"
+   - 'handed_off' → indigo (bg-indigo-100 text-indigo-700)
+   Layout: inline-flex, rounded-full, px-2.5 py-0.5, text-xs font-medium.
+   REPLACE every status badge/pill across Leads table, Inbox sidebar, Dashboard cards, and Conversation headers.
+
+4. DataTable.tsx
+   A wrapper/pattern rather than a strict component. Define the standard:
+   - Header row: text-xs uppercase tracking-wide text-gray-500 font-medium, border-b
+   - Data rows: h-14, hover:bg-gray-50 transition, border-b border-gray-100
+   - Avatar circles: w-9 h-9 rounded-full with colored background and white initials text
+   - Sort indicators on sortable columns
+   - Consistent column padding (px-4)
+   APPLY this pattern to the Leads table and Agents table so they look like they belong to the same app.
+
+5. DetailCard.tsx
+   Props: title (string), icon? (ReactNode), accentColor? (string), headerAction? (ReactNode like "View all →"), children (ReactNode)
+   Layout: White background, rounded-lg, shadow-sm. Colored left border (4px). Header with icon + title (text-base font-semibold) + optional action link. Content area with consistent padding (p-5).
+   REPLACE the Dashboard panels (Needs Attention, Recently Qualified, Routing, Messaging) with this component.
+
+6. ChatBubble.tsx
+   Props: message (string), sender ('ai' | 'agent' | 'lead'), timestamp (string), status? ('sent' | 'delivered' | 'read')
+   Styles:
+   - AI message: dark background (bg-gray-900 text-white), right-aligned, small "AI" indicator icon or label
+   - Agent message: dark background but slightly different (bg-blue-900 text-white or bg-indigo-900), right-aligned, shows agent name
+   - Lead message: light background (bg-gray-100 text-gray-900), left-aligned
+   Timestamp below each bubble (text-xs text-gray-400).
+   REPLACE chat bubbles in the Inbox conversation view.
+
+7. SidebarNavItem.tsx
+   Props: icon (ReactNode), label (string), href (string), isActive (boolean), badge? (string | number)
+   Layout: Rounded-md, py-2 px-3. Active state: bg-blue-50 text-blue-700 font-medium. Inactive: text-gray-600 hover:bg-gray-50. Icon size w-5 h-5. Badge (for notification counts) as a small red dot or number.
+   Section labels: text-xs uppercase tracking-wider text-gray-400 font-medium, mt-6 mb-2 px-3.
+   REPLACE sidebar navigation items with this component.
+
+8. FormField.tsx
+   Props: label (string), helperText? (string), error? (string), children (ReactNode - the input)
+   Layout: Label above (text-sm font-medium text-gray-700 mb-1). Input below. Helper text (text-xs text-gray-400 mt-1). Error text (text-xs text-red-500 mt-1).
+   APPLY to all Settings tab forms for visual consistency.
+
+GLOBAL STYLES TO SET:
+- Page background: bg-gray-50
+- Card background: bg-white
+- Primary action color: blue-600
+- Body text: text-gray-900 (primary), text-gray-500 (secondary), text-gray-400 (tertiary)
+- Default border radius for cards: rounded-lg
+- Default shadow for cards: shadow-sm
+- Default card padding: p-5
+
+After building the components, go through EVERY page and replace the inline/one-off styling with these components. The goal is that every page feels like it belongs to the same product.
+```
+
+---
+
+## PROMPT 5: Surface Hidden Features in the UI
+
+*Make powerful features visible to users.*
+
+```
+You are working on LeadHandler.ai. Read CODEBASE_AUDIT.md for context.
+
+TASK: Several powerful features exist in the backend but are not visible or accessible in the UI. Surface them.
+
+1. LEAD SCORE VISIBILITY
+
+   The app computes a 0-100 lead score with field breakdowns (timeline, financing, location, budget, motivation, engagement). Make this visible:
+
+   a) Leads table: Add a "Score" column between the Lead name and Status columns. Display the score as a colored number:
+      - 80-100: text-green-600 font-bold
+      - 60-79: text-yellow-600
+      - 40-59: text-orange-500
+      - 0-39: text-gray-400
+      If no score yet, show "—"
+
+   b) Inbox sidebar: Show the score next to the status badge on each conversation preview. Small text, same color coding.
+
+   c) Lead detail drawer/panel: Add a "Score Breakdown" section. Show the overall score prominently, then below it show each factor:
+      - Timeline: [value extracted] → [points]
+      - Budget: [value extracted] → [points]
+      - Location: [value extracted] → [points]
+      - Financing: [value extracted] → [points]
+      - Motivation: [value extracted] → [points]
+      - Engagement: [value extracted] → [points]
+      Use small progress bars or a simple list for each factor.
+
+   d) Dashboard "Recently Qualified" section: Show the score next to each lead name.
+
+2. QUALIFICATION SUMMARY VISIBILITY
+
+   The AI generates a plain-English summary explaining why a lead scored the way it did. Surface this:
+
+   a) Lead detail drawer: Show the summary prominently at the top of the lead detail, in a highlighted card (bg-blue-50 border border-blue-200 rounded-lg p-4). Example: "Buyer in Cedar Park area, $400K budget, pre-approved with First National, wants to move within 60 days. High engagement — responded to all questions quickly."
+
+   b) Agent notification: When a lead is assigned to an agent (and they get an SMS notification), include the summary in the text message. The agent should know exactly who they're about to call without opening the app.
+
+   c) Inbox conversation view: Show the summary in a collapsible card at the top of the conversation, above the messages. Label it "AI Qualification Summary."
+
+3. GHOSTING RECOVERY STATUS
+
+   The app has a 4-step re-engagement cadence. Show where each lead is in the sequence:
+
+   a) On the lead detail drawer, if a lead is in a re-engagement sequence, show: "Re-engagement: Step [X] of 4 — Next message in [time]" with a subtle progress indicator.
+
+   b) On the Leads table, leads currently in re-engagement should have a small icon or indicator next to their status (like a small refresh/retry icon).
+
+   c) In Settings, if there's a Win Back Leads tab, show the re-engagement sequence steps so brokers understand what will happen: Step 1 (24hr): Quick check-in, Step 2 (72hr): Value offer, Step 3 (7d): Timeline re-check, Step 4 (14d): Close or keep. Allow brokers to toggle this on/off and adjust timing.
+
+4. ESCALATION VISIBILITY
+
+   a) Dashboard: If any qualified leads are waiting for agent response and approaching the escalation timeout, show a prominent warning card: "⚠️ 2 qualified leads waiting for agent response — escalation in 15 min." Color it amber/orange. This should be highly visible.
+
+   b) Leads table: Leads that have been escalated should show a small warning icon and "Escalated" indicator.
+
+5. INTEGRATION STATUS
+
+   In the Settings > Integrations tab, show real-time status for each connected integration:
+   - Connection status: green dot + "Connected" or red dot + "Disconnected"
+   - Last webhook received: timestamp
+   - Leads received this week: count
+   - Any recent errors: show last error message if applicable
+
+   For Follow Up Boss specifically: show the OAuth connection status and a "Test Connection" button.
+
+6. OBJECTION HANDLING SHOWCASE
+
+   In Settings > Assistant tab (where the conversation style picker is), add a section below the style picker called "Built-in Intelligence":
+   Show a collapsible list of capabilities the AI handles automatically:
+   - "Handles 'just browsing' responses"
+   - "Handles 'already working with an agent'"
+   - "Handles price pushback"
+   - "Handles 'send me listings' requests"
+   - "Handles scheduling requests"
+   - "Never asks the same question twice"
+   - "Separate buyer vs seller qualification flows"
+   This builds confidence for brokers that the AI is sophisticated.
+
+7. USAGE STATS ON BILLING PAGE
+
+   On the Billing page, below the plan cards, add a "This Month" usage section:
+   - Messages sent: [count]
+   - Leads received: [count]
+   - Leads qualified: [count]
+   - Leads auto-routed: [count] (Pro only)
+   - Average qualification time: [time]
+
+   This helps brokers see the value they're getting and justifies the monthly cost.
+
+For all of these changes, use the design system components (StatCard, DetailCard, StatusBadge, etc.) that should already exist from the previous task. Keep the styling consistent with the rest of the app.
+```
+
+---
+
+## PROMPT 6: Fix Stripe Billing End-to-End
+
+*Make sure you can actually charge people.*
+
+```
+You are working on LeadHandler.ai. Read CODEBASE_AUDIT.md for context.
+
+TASK: Harden the Stripe billing integration so it handles every real-world scenario.
+
+CURRENT STATE: The app has Stripe Checkout for signup and a billing page showing Essentials ($249/mo) and Pro ($749/mo) plans. Payment-first signup exists. But edge cases may not be handled.
+
+REQUIREMENTS:
+
+1. SIGNUP FLOW:
+   - New user selects a plan → Stripe Checkout session is created → User completes payment → Redirect back to app → Account is created with correct plan and entitlements → User enters onboarding flow
+   - If payment fails or user abandons checkout: no account is created, user sees an error page with "Try again" option
+   - The Stripe customer ID must be stored in the database linked to the brokerage
+
+2. STRIPE WEBHOOK HANDLING:
+   Set up webhook handlers for these Stripe events (if not already done):
+
+   - checkout.session.completed → Finalize account creation, set plan
+   - invoice.payment_succeeded → Mark subscription as active, update billing page
+   - invoice.payment_failed → Mark subscription as past_due, show warning banner in the app: "Payment failed — please update your payment method to continue using LeadHandler"
+   - customer.subscription.updated → Handle plan changes (upgrade/downgrade), update entitlements immediately
+   - customer.subscription.deleted → Mark brokerage as inactive, block access to the app (show "Your subscription has ended" page with reactivation option)
+
+   All webhook handlers must:
+   - Verify the Stripe signature
+   - Be idempotent (processing the same event twice shouldn't break anything)
+   - Log the event for debugging
+
+3. PLAN CHANGES:
+   - Upgrade (Essentials → Pro): Immediately grant Pro entitlements. Stripe handles prorated billing.
+   - Downgrade (Pro → Essentials): Schedule for end of billing period. Show message: "Your plan will change to Essentials on [date]. You'll keep Pro features until then."
+   - Create API endpoints for both: POST /api/billing/upgrade and POST /api/billing/downgrade
+
+4. BILLING PAGE:
+   - Show current plan and status (Active, Past Due, Canceled)
+   - Show next billing date and amount
+   - Show usage stats (messages sent, leads qualified this month)
+   - "Manage Payment Method" button → Stripe Customer Portal
+   - "Change Plan" button with the plan comparison cards
+   - If past_due: show prominent warning with "Update Payment Method" button
+
+5. CANCELLATION:
+   - "Cancel Subscription" in Settings > Danger Zone (or Billing page)
+   - Show confirmation: "Are you sure? You'll lose access to LeadHandler on [end of billing period]. Your data will be retained for 30 days."
+   - On cancellation: schedule for end of period, don't immediately cut access
+   - After access ends: show a reactivation page instead of the app
+
+6. SUBSCRIPTION GATING:
+   - If brokerage subscription is inactive (canceled, past_due for 7+ days, or never subscribed): block ALL app access
+   - Show a dedicated page: "Your subscription is [status]. [Reactivate / Update payment] to continue."
+   - API routes should also check subscription status and return 402 if inactive
+
+7. FREE TRIAL (if you want one):
+   - If implementing a trial: 7 or 14 day trial with full Pro features
+   - Collect payment method upfront via Stripe Checkout in trial mode
+   - Show trial status and days remaining in the app header
+   - Email reminder at 3 days and 1 day before trial ends
+   - Auto-convert to paid plan when trial ends
+
+   If NOT implementing a trial, skip this section.
+
+Make sure all Stripe API calls use proper error handling — network failures, invalid responses, and rate limits should all be caught and logged without crashing the app.
+```
+
+---
+
+## PROMPT 7: SMS Flow Hardening
+
+*Make sure the core product actually works reliably.*
+
+```
+You are working on LeadHandler.ai. Read CODEBASE_AUDIT.md for context.
+
+TASK: Harden the SMS messaging flow so it's reliable and handles every edge case.
+
+THE CORE FLOW:
+Lead arrives (webhook/form) → System creates lead record → AI generates first message → Twilio sends SMS → Lead replies → Twilio webhook receives reply → AI processes and responds → Loop until qualified → Handoff to agent
+
+REQUIREMENTS:
+
+1. MESSAGE QUEUING:
+   - If Twilio is temporarily unavailable or rate-limited, messages should be queued and retried
+   - Implement a simple retry strategy: retry after 30s, 60s, 5min, then flag as failed
+   - Failed messages should be visible in the admin panel and trigger an alert
+
+2. TWILIO WEBHOOK RELIABILITY:
+   - Verify Twilio signature on ALL inbound webhooks (HMAC-SHA1 validation should already exist — make sure it's enforced)
+   - Return 200 to Twilio quickly (within 5 seconds) even if processing takes longer — process the message asynchronously
+   - Handle duplicate webhooks (Twilio sometimes sends the same message twice) — check message SID for deduplication
+
+3. OPT-OUT HANDLING (LEGALLY REQUIRED):
+   - If a lead texts STOP, UNSUBSCRIBE, CANCEL, END, or QUIT:
+     - Immediately mark the lead as opted_out in the database
+     - Send ONE final message: "You've been unsubscribed. Reply START to opt back in."
+     - NEVER send another automated message to this number
+     - Block the AI from responding to this lead
+     - Log the opt-out with timestamp
+   - If they text START: remove the opt-out flag, resume normal flow
+   - This is required by TCPA law — it must work perfectly
+
+4. TIME-OF-DAY RULES:
+   - Define acceptable messaging hours: 8:00 AM to 8:00 PM in the LEAD's timezone (or brokerage timezone if lead timezone is unknown)
+   - If a lead arrives outside these hours: create the lead record but QUEUE the first message for 8:01 AM the next morning
+   - If a lead REPLIES outside these hours: AI CAN respond (they initiated contact) but keep the response brief
+   - Make these hours configurable per brokerage in Settings
+   - Store the schedule in the brokerage settings table
+
+5. CONVERSATION STATE MANAGEMENT:
+   - Each lead conversation should have a clear state: awaiting_response, ai_conversing, qualified, handed_off, opted_out, dead
+   - The AI should NOT send messages to leads in handed_off state (the agent is handling it now)
+   - The AI should NOT send messages to leads in dead or opted_out state
+   - If an agent "hands back" a lead to AI, the state should change back to ai_conversing
+
+6. ERROR HANDLING:
+   - Invalid phone numbers: detect early (validate format on intake), mark lead as invalid, don't attempt to send
+   - Twilio errors (undeliverable, invalid number, blocked): catch the status callback, update lead status, flag for review
+   - OpenAI errors (timeout, rate limit, API down): queue a retry, if persistent, notify broker: "AI is temporarily delayed, lead [name] will be contacted shortly"
+   - If AI generates an empty or nonsensical response: don't send it, flag for human review
+
+7. CONSENT TRACKING:
+   - Record when and how each lead opted in (form submission timestamp, webhook source)
+   - Before sending any message, check: does this lead have recorded consent? If not, flag for review
+   - Store consent records in a way that could survive a legal audit
+
+8. MESSAGING DASHBOARD STATUS:
+   - The Dashboard already shows a "Messaging" status card (you showed it as "Degraded" in the screenshot). Make this accurate:
+   - Green "Operational" = Twilio is responding, messages are sending
+   - Yellow "Degraded" = Some messages are failing or delayed
+   - Red "Down" = Twilio is unreachable or campaign is suspended
+   - Show last successful inbound and outbound message timestamps
+
+Test the entire flow end-to-end. Create a test script that simulates: webhook intake → first message → lead reply → qualification → handoff, and verify every step works.
+```
+
+---
+
+## PROMPT 8: AI Conversation Improvements
+
+*Make the AI smarter and more useful.*
+
+```
+You are working on LeadHandler.ai. Read CODEBASE_AUDIT.md for context.
+
+TASK: Improve the AI conversation system to be smarter, more reliable, and more useful to brokers and agents.
+
+1. AI RESPONSE QUALITY CHECKS:
+   Before sending any AI-generated message to a lead:
+   - Check length: if response is > 300 characters, it's too long for SMS. Shorten or split.
+   - Check for hallucinations: AI should never mention specific listings, prices, or addresses unless the brokerage has provided that data
+   - Check for promises: AI should never say "I'll have an agent call you in 10 minutes" unless that's actually going to happen
+   - Check for empty/garbage: if response is empty, just whitespace, or clearly broken, don't send — flag for review
+
+2. IMPROVE THE HANDOFF MESSAGE:
+   When AI qualifies a lead and is ready to hand off to an agent, the handoff message to the lead should:
+   - Confirm what the AI learned: "Quick recap — you're looking to buy in [area], around [budget], hoping to move by [timeline]. Sound right?"
+   - Introduce the agent by first name: "I'm connecting you with [Agent First Name], who knows that area really well."
+   - Set expectations: "They'll reach out to you shortly."
+   - NOT say "I'm an AI" or "I'm a bot" — keep it natural
+
+3. AGENT HANDOFF NOTIFICATION:
+   When a lead is handed to an agent, the agent notification (SMS and/or in-app) should include:
+   - Lead name and phone number
+   - Score (0-100)
+   - Summary: "Buyer, Cedar Park, $400K, pre-approved, 2-month timeline"
+   - Key detail: "Lead mentioned they need good schools — use this in your first call"
+   - Link to the lead in LeadHandler (deep link to the conversation)
+
+4. KNOWN FIELDS INJECTION — VERIFY IT WORKS:
+   The system should inject known fields about a lead into the AI context so it never asks the same question twice. Test this:
+   - If a lead already provided their budget in message 2, the AI should NOT ask about budget again in message 5
+   - If a lead was imported with a source of "Zillow" and a property address, the AI should reference it: "I see you were checking out [address] on Zillow — are you interested in that property specifically or the area in general?"
+
+5. SMART CONVERSATION ENDINGS:
+   If a lead is clearly not interested, the AI should gracefully close:
+   - "No worries at all! If anything changes, just text back anytime and we'll be here."
+   - Mark lead as dead with reason: "declined_interest"
+   - Do NOT keep pestering them
+
+   If a lead asks to be called instead of texting:
+   - "Absolutely, let me have someone give you a call. What's the best time today?"
+   - Flag for agent with reason: "requested_call"
+   - Mark as needs_action with the call request details
+
+6. CONVERSATION ANALYTICS:
+   Track and store for each conversation:
+   - Number of messages exchanged
+   - Time to qualification (first message → qualified)
+   - Which qualification questions were answered vs skipped
+   - Whether the lead asked any objection-triggering questions
+   - Final outcome (qualified, dead, opted_out, still_conversing)
+
+   Make this data available on the lead detail drawer and aggregated on the Performance page.
+
+7. AI ERROR RECOVERY:
+   If the AI conversation gets stuck in a loop (asking the same thing repeatedly, or lead keeps saying "what?" and AI keeps rephrasing), detect this pattern after 3 repeated exchanges and:
+   - Flag for human review
+   - Send a message: "Let me have someone from the team reach out to you directly — hang tight!"
+   - Notify the broker
+
+Test all of these scenarios with sample conversations to make sure they work correctly.
+```
+
+---
+
+## PROMPT 9: Auto-Reassignment & Escalation
+
+```
+You are working on LeadHandler.ai. Read CODEBASE_AUDIT.md for context.
+
+TASK: Build or fix the auto-reassignment and escalation system so qualified leads never go cold because an agent didn't respond.
+
+REQUIREMENTS:
+
+1. ESCALATION TIMER:
+   When a qualified lead is assigned to an agent, start a timer. Default: 30 minutes (configurable per brokerage in Settings).
+
+   If the agent hasn't opened the lead or sent a message within the timeout:
+   Step 1 — Warn: Send the agent an SMS: "Qualified lead [Name] has been waiting [X] minutes. Please respond or the lead will be reassigned."
+   Step 2 — Reassign: If no response after an additional 15 minutes, automatically reassign to the next available agent using the brokerage's routing rules.
+   Step 3 — Notify broker: "Lead [Name] was reassigned from [Agent A] to [Agent B] due to no response."
+
+2. REASSIGNMENT LOGIC:
+   - Skip the agent who didn't respond when choosing the next agent
+   - Use the same routing mode (round-robin, weighted, performance) but exclude the non-responsive agent for this lead
+   - If NO agents are available (all inactive or all at capacity), notify the broker directly: "Qualified lead [Name] has no available agent — please assign manually."
+   - Log every reassignment with: original agent, new agent, reason, timestamp
+
+3. AGENT RESPONSE TRACKING:
+   Track for each assigned lead:
+   - Time of assignment
+   - Time of first agent response (opened lead OR sent message)
+   - Whether escalation was triggered
+   - Whether reassignment occurred
+
+   Show this data on the Agents page and Performance page:
+   - Average response time per agent
+   - Escalation rate per agent (what % of their leads trigger escalation)
+   - Reassignment count
+
+4. CONFIGURATION:
+   In Settings > Routing (or a dedicated Escalation section):
+   - Escalation timeout: [input] minutes (default 30)
+   - Enable/disable auto-reassignment (toggle)
+   - Maximum reassignment attempts before flagging for broker: [input] (default 2)
+   - Notification preferences: SMS, email, or both
+
+5. DASHBOARD VISIBILITY:
+   On the broker dashboard, show:
+   - Number of leads currently waiting for agent response
+   - If any are approaching escalation: amber warning card
+   - If any have been escalated: red warning card with "X leads were reassigned today due to slow response"
+
+This should all work automatically in the background without the broker doing anything. The broker should only need to configure the timeout once in settings.
+```
+
+---
+
+## PROMPT 10: Weekly Reports & Broker Insights
+
+```
+You are working on LeadHandler.ai. Read CODEBASE_AUDIT.md for context.
+
+TASK: Build an automated weekly report system that emails brokers every Monday morning with performance insights.
+
+1. REPORT CONTENT:
+   Subject: "LeadHandler Weekly Report — [Brokerage Name] — [Date Range]"
+
+   Include:
+   - Total leads received (and +/- vs prior week)
+   - Leads qualified (count and % of total)
+   - Leads assigned to agents
+   - Leads converted (if tracked)
+   - Average qualification time
+   - Top lead source by volume and by qualification rate
+   - Top performing agent (by conversion rate or response time)
+   - Number of leads that went dead and top reasons
+   - Escalation count (leads reassigned due to slow agent response)
+   - AI insight: one data-driven recommendation, for example:
+     "Your Zillow leads qualify at 58% vs Facebook at 29%. Consider reallocating ad spend."
+     "Agent [Name] responds in an average of 8 minutes — 3x faster than your team average."
+     "12 leads went dead after asking about pricing. Consider adjusting your market area's price messaging."
+
+2. EMAIL TEMPLATE:
+   Clean, professional HTML email. Not overly designed — just clear and readable.
+   Brokerage logo if available, otherwise LeadHandler branding.
+   "View Full Dashboard" button linking to the Performance page.
+
+3. SCHEDULING:
+   - Send every Monday at 8:00 AM in the brokerage's timezone
+   - Use a cron job or scheduled task
+   - Only send to active brokerages with at least 1 lead in the past week
+   - Configurable: broker can turn this off in Settings > Notifications
+
+4. DATA AGGREGATION:
+   Create a backend service/function that:
+   - Queries lead data for the past 7 days for a given brokerage
+   - Computes all the metrics above
+   - Compares to the prior 7-day period for trend arrows
+   - Generates the AI insight by analyzing the data patterns
+
+5. IN-APP VERSION:
+   Also show this same report data on the Performance page under a "Weekly Summary" section.
+   Let brokers view past weeks (dropdown: "This week", "Last week", "2 weeks ago", etc.)
+
+Build this as a standalone service that can be triggered by a cron job. Test it with sample data before wiring up the email sending.
+```
+
+---
+
+## HOW TO RUN THESE
+
+Order matters. Follow this sequence:
+
+1. **PROMPT 1** (Audit) — Do this first. Read the output carefully before proceeding. Share the CODEBASE_AUDIT.md with Claude if you want help interpreting it.
+
+2. **PROMPT 2** (Backend Permissions) — Critical security fix. Test thoroughly.
+
+3. **PROMPT 3** (Frontend Permissions + Agent Dashboard + Kill Dark Mode) — Depends on backend being solid.
+
+4. **PROMPT 4** (Design System) — Can run in parallel with permission testing.
+
+5. **PROMPT 5** (Surface Hidden Features) — Depends on design system components existing.
+
+6. **PROMPT 6** (Stripe) — Can run independently anytime.
+
+7. **PROMPT 7** (SMS Hardening) — Can run independently, but do after permissions.
+
+8. **PROMPT 8** (AI Improvements) — After SMS is solid.
+
+9. **PROMPT 9** (Escalation & Reassignment) — After routing and notifications work.
+
+10. **PROMPT 10** (Weekly Reports) — After analytics data is reliable.
+
+---
+
+## AFTER ALL PROMPTS
+
+Run a final verification prompt:
+
+```
+Review the entire LeadHandler.ai application. Check:
+1. Every page renders without errors
+2. Every API route has authentication and authorization
+3. No console errors in the browser
+4. No unhandled promise rejections on the server
+5. All environment variables are documented
+6. No hardcoded test data visible to users
+7. No TODO comments remaining in critical paths
+8. Stripe webhooks are properly configured
+9. Twilio webhooks are properly configured
+10. The app works correctly for each role: Agent, Broker Essentials, Broker Pro, Owner
+
+Create a LAUNCH_CHECKLIST.md with the results of each check (PASS/FAIL) and any remaining issues.
+```

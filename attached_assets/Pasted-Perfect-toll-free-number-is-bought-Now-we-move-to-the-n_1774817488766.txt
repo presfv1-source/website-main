@@ -1,0 +1,66 @@
+Perfect — toll-free number is bought.
+Now we move to the next critical piece: connecting the toll-free number to your AI so voice calls work immediately.
+Step: Add the Voice Handler in Replit
+In your main Replit project, create a new file called voice-handler.js and paste this code:
+JavaScriptconst express = require('express');
+const app = express();
+app.use(express.urlencoded({ extended: true }));
+
+// ← Your existing qualification logic goes here
+// Replace this with your real qualification function
+async function qualifyLead(conversationHistory) {
+  // This is where your current AI qualification code runs
+  // It should return structured data
+  return {
+    status: "qualified",
+    summary: "Buyer looking in Katy area, $450k-$550k budget, 45-day timeline",
+    budget: "450k-550k",
+    timeline: "45 days",
+    area: "Katy",
+    readiness: "high"
+  };
+}
+
+// Post-Qualification Commitment System
+async function handlePostQualification(leadData, req) {
+  const summary = leadData.summary;
+
+  // This is the "Next-Step Conversion" part
+  const twiml = `
+    <Response>
+      <Say voice="Polly.Joanna">Got it — you're looking in ${leadData.area}, around $${leadData.budget}, and hoping to move in the next ${leadData.timeline}.</Say>
+      <Pause length="1"/>
+      <Say>The best next step is a quick 15-minute consult with your dedicated agent. I can help set that up right now.</Say>
+      <Pause length="1"/>
+      <Say>Would tomorrow at 11am or 2pm work better for you?</Say>
+    </Response>`;
+
+  return twiml;
+}
+
+app.post('/voice-inbound', async (req, res) => {
+  const from = req.body.From;
+  const to = req.body.To;           // your toll-free number
+  const callSid = req.body.CallSid;
+
+  console.log(`Voice call received from ${from}`);
+
+  // Run qualification (your existing logic)
+  const qualificationResult = await qualifyLead(req.body);
+
+  // If already qualified, run Post-Qualification Commitment
+  const twimlResponse = await handlePostQualification(qualificationResult, req);
+
+  res.type('text/xml');
+  res.send(twimlResponse);
+});
+
+app.listen(3000, () => {
+  console.log('Voice handler running on port 3000');
+});
+How to connect it
+
+In Twilio Console → Phone Numbers → click your toll-free number.
+Under Voice & Fax → A call comes in → set Webhook to your Replit URL + /voice-inbound
+Example: https://your-repl-name.replit.app/voice-inbound
+Save.

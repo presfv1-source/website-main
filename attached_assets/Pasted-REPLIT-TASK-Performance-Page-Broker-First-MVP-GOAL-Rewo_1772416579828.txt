@@ -1,0 +1,165 @@
+REPLIT TASK — Performance Page (Broker-First MVP)
+
+GOAL
+Rework the Performance page so it sells what brokers actually care about:
+1) Speed + coverage (leads contacted fast)
+2) Accountability (which agents are dropping the ball)
+3) Routing health (automation actually working)
+Keep it simple, readable, and “broker-brain” intuitive. Avoid vanity analytics.
+
+PAGE LAYOUT (FINAL)
+
+A) Header row
+- Title: Performance
+- Subtitle: Track lead coverage, response speed, and routing health.
+- Date range selector: Today / This Week / This Month / Custom
+- Optional filters (if easy): Source dropdown, Agent dropdown
+
+B) KPI Cards (top row, 5 cards)
+Replace current cards with these EXACT KPIs (left → right):
+
+1) Total Leads
+- Big number
+- Small sparkline optional (ok to keep)
+Definition: count of leads created in selected time range.
+
+2) Qualified Leads
+Definition: leads with status = “Qualified” (based on existing qualification guard logic).
+
+3) Median First Response (AI)
+Definition: median time from lead_created_at → first_ai_message_sent_at.
+Tooltip: “Measures how fast LeadHandler responds to new leads.”
+
+4) Contact Rate
+Definition: % of leads where the lead replied at least once AFTER the first AI message.
+contact_rate = leads_with_inbound_reply / total_leads.
+Tooltip: “Did leads engage at least once?”
+
+5) Auto-Assigned %
+Definition: % of qualified leads that were routed automatically (not manually assigned).
+auto_assigned_pct = qualified_auto_assigned / qualified_total.
+Tooltip: “Shows routing automation coverage.”
+
+IMPORTANT: REMOVE “Converted” and “Conversion Rate” from the top KPI row for MVP.
+(Conversions are not reliably tracked without CRM; we’ll add later.)
+
+C) Middle Row (2 columns)
+Left: Leads Over Time (keep existing line chart)
+- X-axis: day
+- Y-axis: lead count
+- Based on lead_created_at
+
+Right: Lead Sources (keep but make reliable)
+- Use either donut or table (donut ok)
+- Show top sources with counts
+
+Source attribution rule (MVP):
+Add lead.source enum:
+[sms, website, zillow, realtor, facebook, google, referral, manual, unknown]
+Population:
+- inbound SMS → source="sms"
+- website form → source="website"
+- imports/api → use provided source or "unknown"
+If source is missing: show as "unknown" instead of guessing.
+
+D) Next Row (2 columns)
+Left: Agent Workload (simple bar chart)
+- Title: Agent Workload
+- Metric: assigned_leads_count per agent (in date range)
+Tooltip: “How many leads each agent received.”
+
+Right: Lead Funnel (keep but reorder + rename for clarity)
+Stages (top → bottom):
+1) New (lead created)
+2) AI Contacted (first AI message sent)
+3) Replied (lead replied at least once)
+4) Qualified
+5) Assigned
+6) Dead
+
+REMOVE “Converted” stage for now (or show as “Outcome Set (optional)” with 0 default).
+If you keep it: rename to “Outcome Set” and explain it’s manual.
+
+E) Main Table (full width) — THIS IS THE MOST IMPORTANT PART
+Replace “Agent Conversion Metrics” table with “Agent Performance” table.
+This table should be sortable by columns.
+
+Columns (exact):
+- Agent (name + avatar)
+- Assigned Leads
+- Contact Rate
+- Median Response Time (Agent) OR “Agent Reply Time” if you have it
+- Qualified Leads (credited to assigned agent)
+- Stale Leads
+
+Definitions:
+Assigned Leads:
+count of leads assigned_to_agent_id within date range.
+
+Contact Rate (per agent):
+% of assigned leads that replied at least once after AI contacted them.
+(If you want agent-specific contact: use replies after assignment; otherwise overall lead reply is fine for MVP.)
+
+Median Response Time (Agent):
+If agent messaging exists:
+median time from lead_assigned_at → first_agent_message_sent_at.
+If agent messaging is NOT implemented yet:
+hide this column for now and show “—”.
+
+Stale Leads:
+count of assigned leads where no agent message was sent within X minutes.
+Set X = 15 minutes default (make it a constant).
+stale = assigned_leads where now - lead_assigned_at > X AND first_agent_message_sent_at is null.
+
+Row click behavior:
+Clicking an agent opens a drawer/modal with:
+- list of their assigned leads
+- each lead shows timeline:
+created → ai sent → lead replied → assigned → agent replied
+This can be MVP simple; even just lead list + timestamps is fine.
+
+F) Optional Section (bottom) — Routing Health (HIGH VALUE FOR PRO PLAN)
+If time allows, add a small “Routing Health” card set (3 mini cards):
+- Leads needing manual assignment (count)
+- Failed delivery / errors (count)
+- Distribution fairness (optional, later)
+
+If you can’t do it fast, skip for MVP.
+
+VISUAL / UX REQUIREMENTS
+- Keep cards clean and consistent. No dense walls of text.
+- Every metric that could confuse a broker MUST have a tooltip icon with a short definition.
+- Default date range = This Month
+- Empty states:
+  - If no leads: show “No leads in this date range”
+  - If sources missing: show “Unknown” bucket
+- Numbers:
+  - Response time formatted like “2m 14s”, “1h 05m”
+  - Percentages rounded to whole numbers
+
+DATA REQUIREMENTS (MVP)
+Needed fields (use whatever existing schema matches; add if missing):
+- lead.created_at
+- lead.source
+- lead.status (new/qualified/dead/etc)
+- lead.first_ai_message_at
+- lead.first_inbound_reply_at (or any inbound count)
+- lead.assigned_agent_id
+- lead.assigned_at
+- lead.first_agent_message_at (optional for now)
+- lead.manual_assignment boolean OR assignment_method enum (auto/manual)
+
+DO NOT GUESS SOURCE
+If you can’t reliably detect a source, store “unknown”.
+
+CONVERSIONS (DO NOT IMPLEMENT REAL CONVERSIONS YET)
+- Remove conversion KPI cards.
+- If you need something in funnel, use “Outcome Set” (manual) not “Converted”.
+Later we’ll add CRM integrations and real conversions.
+
+DELIVERABLE
+- Update the Performance page UI to match the layout above
+- Update metric labels + definitions + tooltips exactly
+- Ensure filters and tables work with date range
+
+END

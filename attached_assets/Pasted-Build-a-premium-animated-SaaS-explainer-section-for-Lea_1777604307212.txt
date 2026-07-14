@@ -1,0 +1,88 @@
+Build a premium animated SaaS explainer section for LeadHandler.ai that can be used on the landing page and screen-recorded as an Instagram/Reels-style ad.
+
+Goal:
+Create a polished motion-graphics style product demo that explains LeadHandler.ai visually in 15–25 seconds.
+
+Style:
+- Premium SaaS / Apple-like / clean luxury
+- White or soft off-white background
+- Blue accent color
+- Rounded cards, subtle shadows, lots of whitespace
+- Smooth Framer Motion animations
+- No clutter, no cheesy cartoon characters
+- Looks like a high-end AI real estate software product, not a cheap chatbot
+
+Format:
+Create a responsive component called AnimatedExplainerSection.
+Use React + TypeScript + Tailwind + Framer Motion.
+It should work on desktop and mobile.
+Make it visually strong enough that I can screen record it for social media.
+
+Story flow:
+1. Scene 1: “A new online real estate lead comes in”
+   - Show a lead card sliding in:
+     Name: Jessica M.
+     Source: Zillow
+     Looking for: 3–4 bedroom home in Houston
+     Timeline: 30–60 days
+   - Show a small alert: “New Lead”
+
+2. Scene 2: “LeadHandler responds instantly”
+   - Show AI voice call and SMS bubbles appearing.
+   - Copy should not say “bot” or “chatbot.”
+   - Use: “Hi Jessica, this is the assistant for Harbor Realty. I saw you were looking at homes in Houston…”
+
+3. Scene 3: “AI qualifies the lead”
+   - Show qualification chips filling in:
+     Budget: $450k–$550k
+     Area: Katy / Cypress
+     Timeline: 45 days
+     Financing: Pre-approved
+     Intent: Serious buyer
+   - Add a circular score animation going from 0 to 92.
+
+4. Scene 4: “AI secures the next step”
+   - Show a commitment card:
+     “Callback confirmed”
+     Tomorrow at 11:00 AM
+     Assigned to: Marcus R.
+   - Show a confirmation SMS being sent.
+
+5. Scene 5: “Broker and agent get visibility”
+   - Show a clean dashboard preview with:
+     Qualified lead
+     Assigned agent
+     Conversation summary
+     Next step
+     Response time: 12 seconds
+
+6. Final scene:
+   - Big text:
+     “Turn online real estate leads into committed conversations.”
+   - Subtext:
+     “Voice-first AI lead conversion for brokerages.”
+   - CTA button:
+     “Book a Demo”
+
+Animation requirements:
+- Use staggered animations
+- Cards slide/fade in smoothly
+- SMS bubbles appear one by one
+- Score ring animates
+- Use subtle pulse/glow only where appropriate
+- The whole section should feel like a premium SaaS explainer video
+- Avoid overusing icons
+- Keep the copy short and high-converting
+
+Important product accuracy:
+- LeadHandler is not just a chatbot.
+- It is a voice-first + SMS AI lead conversion system.
+- It contacts, qualifies, summarizes, routes, and commits leads to a next step.
+- Do not mention Twilio, Retell, OpenAI, CRM plumbing, webhooks, or technical backend details.
+- Broker-facing language should focus on outcomes, speed, visibility, and lead conversion.
+
+Deliverables:
+- Create the component
+- Add it to the homepage in a strong section
+- Make sure it looks good on mobile
+- Add clean comments so I can adjust the copy later

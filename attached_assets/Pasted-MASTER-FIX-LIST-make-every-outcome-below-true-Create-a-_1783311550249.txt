@@ -1,0 +1,73 @@
+MASTER FIX LIST — make every outcome below true. Create a checkpoint first and tell me its name.
+Work sections in order A→F. Typecheck + build must pass. Don't alter /api/webhooks/* or
+/api/demo/* transport behavior except where a section explicitly says to.
+
+A. SENDER PINNING — brokerage texts always come from the brokerage's own number
+Context: outbound goes through Twilio Messaging Service MG5f7bb13264833ee4098a95e91755594f whose
+pool holds +18327803970 (brokerage) and +14093122980 (website demo). Twilio's geo/sticky matching
+sent brokerage outreach from the demo 409 number.
+Outcome: wherever messages.create is called for a brokerage conversation, if the brokerage has
+both twilioMessagingServiceSid and twilioFromNumber, pass BOTH messagingServiceSid and
+from: brokerage.twilioFromNumber. The demo widget (/api/demo/text-me) keeps DEMO_FROM_NUMBER,
+unpinned.
+
+B. BOOKING → ASSIGNMENT — no confirmation text, ever
+1. The instant the AI locks a callback, the lead is auto-assigned per the routing mode
+   (round robin / rules / broker-only). Duplicate or stale agent records must not break rotation.
+2. The AI's FINAL booking message states the time and who's calling, and promises NOTHING else.
+   Kill the current "you'll get a confirm shortly" behavior. Example: "you're all set — one of
+   our agents will call you Monday at 12:15 PM." There is no separate confirmation SMS.
+3. If assignment fails for any reason, the lead state reads "assignment failed: <reason>" in
+   plain English — never a generic needs-review.
+
+C. ONE STATE → ONE LABEL, EVERYWHERE
+1. A single shared module (extend src/lib/humanize-status.ts) produces the chip text, banner
+   text, and reason for every lead state. Desktop drawer, mobile lead page, dashboard cards, and
+   emails all call it. Delete per-surface translations. (Real case: one lead simultaneously
+   showed "Waiting on agent" on desktop, "Needs Human Review" on mobile, and "AI paused because
+   it needs your input" in the banner — all wrong or contradictory.)
+2. Mobile and desktop read the SAME lead-fact fields (mobile showed Intent: Unknown while
+   desktop showed Buyer / April / 600k for the same lead).
+3. No vendor/model names in broker-facing UI: Trust Center "Using gpt-4-turbo" becomes
+   "AI engine active — conversations handled automatically."
+
+D. TRUST CENTER PROVIDER CHECK
+The Twilio status check 404s (code 20404 — bad resource path) and falls back to "estimated".
+Fix the call so the check actually succeeds.
+
+E. TEST-DATA CLEANUP — guarded super_admin-only endpoint; DRY-RUN default, confirm=true to
+execute, prints everything it touches
+- Remove the seeded junk: Test Realty's fake leads (the 11 duplicate "Jordan Ellis", 2 "Google
+  Calendar Verification Lead", "Codex LaunchQA", "Test Lead (Webhook Test)", all +1999000xxxx
+  test leads, etc.), the fake agents (maria/jake/priya/cody @texaspremier.test, "Test agent 1",
+  inactive "Zoe"), and the dead brokerages (Test Brokerage 2, Test broker 1, main test broker).
+- NEVER touch: Test Realty itself, preston realty, preston realty v2, or the real lead
+  Preston +14092043334.
+- Dedupe the two "Preston" agents in Test Realty (keep presfv1@gmail.com, preserve assignments)
+  if the account-repair endpoint hasn't already done it.
+
+F. VERIFY-OR-BUILD — these were requested in earlier tasks; confirm each exists on this branch,
+build any that are missing
+1. POST /api/owner/repair-agent-account (super_admin-only, dry-run default): detaches
+   presfv1@gmail.com from the stray Clerk org, attaches it to Test Realty as role=agent linked
+   to the existing Preston agent record.
+2. Invite-first onboarding: invited agents land directly in the agent workspace; users with no
+   membership and no invite see "Ask your broker for an invite"; no signup path can yield
+   platform admin; non-platform users never see a "Platform Admin" label.
+3. Inbound voice calls get an INBOUND greeting ("Thanks for calling Test Realty…"). If callers
+   still hear outbound-style "following up on your inquiry" wording, fix the callDirection
+   handling in the voice pipeline.
+
+ACCEPTANCE — state pass/fail for each
+- Brokerage text arrives from +18327803970 regardless of recipient area code; widget still sends
+  from DEMO_FROM_NUMBER.
+- Fresh full run: qualification → booking message with time + who's calling (no promised
+  confirm) → lead auto-assigned → identical labels on desktop, mobile, dashboard.
+- Forced assignment failure shows "assignment failed: <reason>" on every surface.
+- Trust Center provider check passes (no "estimated" fallback).
+- Cleanup dry-run lists junk only; after confirm, leads/team/dashboard show zero seeded data.
+- presfv1@gmail.com login → Test Realty agent workspace. Existing super_admin login unchanged —
+  verify this yourself and state the result.
+
+REPORT: checkpoint name; files changed per section; each acceptance item pass/fail; the cleanup
+dry-run output.

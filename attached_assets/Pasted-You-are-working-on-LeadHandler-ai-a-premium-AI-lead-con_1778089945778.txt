@@ -1,0 +1,88 @@
+You are working on LeadHandler.ai, a premium AI lead conversion system for real estate brokerages.
+
+Context:
+LeadHandler charges $1,997/month. The lead detail screen is the most-used broker screen. It must feel premium, clean, and mobile-first. Currently the lead detail screen may be cluttered, database-looking, or technically-worded. This prompt restructures it.
+
+Goal:
+Restructure the lead detail screen to match the product design specification.
+
+Current issue:
+Lead detail screen likely shows too many raw fields, unclear status, technical provider language, and may not be mobile-optimized.
+
+Required target structure:
+The lead detail screen should have exactly this layout:
+
+SECTION 1 — STATUS HEADER (sticky on mobile)
+  - Lead name (large, clear)
+  - Status badge: e.g., "Needs Agent Follow-Up", "Committed — Call Scheduled", "Qualified", "New Lead", "Opted Out"
+  - Lead source (small, subtle): e.g., "Zillow", "Follow Up Boss", "Web Form"
+  - Primary action button (one clear CTA): e.g., "Assign Agent", "View Conversation", "Mark Followed Up"
+
+SECTION 2 — SEGMENTED CONTROL
+  - Two tabs: "Overview" and "Messages"
+  - Default to Overview
+
+SECTION 3 — OVERVIEW TAB
+  A clean snapshot card showing:
+  - Intent: Buyer / Seller / Renter / Unknown
+  - Timeline: e.g., "1–3 months"
+  - Budget/Price: e.g., "$400K–$500K" or "Listing ~$650K"
+  - Area: e.g., "Houston Heights"
+  - Financing: e.g., "Pre-approved" or "Needs lender"
+  - Assigned Agent: name or "Unassigned"
+  - Next Step: e.g., "Call scheduled Fri at 2pm" or "Awaiting agent contact"
+  - Lead Score if available: e.g., "Strong buyer"
+  
+  Below the snapshot, an action panel:
+  - Assign Agent (if unassigned)
+  - Call Lead (tel: link to phone number)
+  - Mark Followed Up
+  - Reschedule (if committed)
+  - Expand Technical Details (collapsible, shows raw IDs, provider info — for owner/admin only)
+
+SECTION 4 — MESSAGES TAB
+  - Clean SMS/voice conversation thread
+  - AI messages should be labeled "AI Assistant"
+  - Agent messages labeled with agent name
+  - Human lead messages on the opposite side
+  - Timestamps visible, subtle
+
+IMPORTANT RULES:
+  - Remove or collapse any raw technical fields (Twilio SID, retell_call_id, webhook_payload, externalLeadId, etc.) — move them into the "Expand Technical Details" section visible only to owners
+  - Status labels must be human language: NOT "qualification_complete" → USE "Qualified"
+  - NOT "commitment_pending" → USE "Awaiting Commitment"  
+  - NOT "awaiting_agent_contact" → USE "Needs Agent Follow-Up"
+  - NOT "optedOut: true" → USE "Lead opted out — messaging paused"
+  - The entire screen must work cleanly at 390px width (iPhone 14 size)
+  - The status header should be sticky on mobile scroll
+  - Bottom nav / action buttons must clear the iOS home indicator safe area (add pb-safe or padding-bottom: env(safe-area-inset-bottom))
+
+Design rules:
+  - Light mode, white/off-white cards
+  - Blue accent for primary action buttons
+  - Rounded corners on cards (rounded-xl or rounded-2xl)
+  - High whitespace — do not pack fields tightly
+  - Typography: clear hierarchy, name large, fields in smaller muted text
+
+Do not break:
+  - Existing lead data fetching
+  - Existing message display logic
+  - Existing Clerk auth
+  - Existing Stripe billing
+  - Any other working routes
+
+Acceptance criteria:
+  - Lead detail loads with the 4-section structure above
+  - No raw technical field names visible to broker/agent role
+  - Technical details visible only when expanded, and only for owner role
+  - Status labels are all human-readable
+  - Screen works cleanly at 390px width
+  - iOS safe area bottom padding applied
+
+Test checklist:
+  - Run typecheck/build
+  - Open a lead in desktop — verify 4-section structure
+  - Open a lead at 390px width — verify mobile layout, no overflow
+  - Verify "Expand Technical Details" section is collapsed by default and only shown for owner role
+  - Check all human-readable status labels
+  - Report all changed files

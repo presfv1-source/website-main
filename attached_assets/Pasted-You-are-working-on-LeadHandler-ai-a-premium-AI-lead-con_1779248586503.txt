@@ -1,0 +1,55 @@
+You are working on LeadHandler.ai, a premium AI lead conversion system for real estate brokerages.
+
+============================================================
+GOAL
+============================================================
+Align first-outbound SMS compliance suffix with product spec and A2P docs: identify as the brokerage's AI assistant (not "LeadHandler AI for {name}").
+
+============================================================
+CURRENT ISSUE
+============================================================
+`src/lib/sms/first-message-suffix.ts` line 15:
+  return `\n\n— LeadHandler AI for ${name}. Reply STOP to opt out.`;
+
+Spec (CLAUDE.md / Twilio A2P Compliance):
+  "Hi, this is the AI assistant for [Brokerage]. I help match you with the right agent. Reply STOP anytime to opt out."
+
+Used by `appendFirstMessageSuffix` (pipeline `index.ts` ~971, `crm-outreach.ts` ~110). Tests: `src/__tests__/first-message-suffix.test.ts`.
+
+============================================================
+REQUIRED CHANGES
+============================================================
+
+1) Update `buildFirstMessageSuffix(brokerageName)` to return ONE canonical suffix, e.g.:
+   `\n\n— Hi, this is the AI assistant for ${name}. I help match you with the right agent. Reply STOP anytime to opt out.`
+   Use brokerage display name; fallback "our team" if empty (keep existing trim logic).
+
+2) Keep `appendFirstMessageSuffix` dedupe behavior (strip LLM "reply stop" sentences before append) — do not weaken.
+
+3) Update `first-message-suffix.test.ts` expectations (lines ~9–15, ~23–27).
+
+4) Do NOT change when suffix applies (`firstMessageSentAt` null only).
+
+============================================================
+ACCEPTANCE CRITERIA
+============================================================
+- First SMS to a new lead always includes "AI assistant for {Brokerage}" and "Reply STOP".
+- Second and later messages unchanged (no suffix).
+- typecheck + first-message-suffix tests pass.
+
+============================================================
+DO-NOT-BREAK RULES
+============================================================
+Do not change Twilio webhook STOP/START handling.
+Do not change `canSendOutbound` gates.
+
+============================================================
+TEST CHECKLIST
+============================================================
+- `npm test -- first-message-suffix` or full test run
+- typecheck
+
+============================================================
+EXPECTED REPORT BACK
+============================================================
+Exact new suffix string and test output.

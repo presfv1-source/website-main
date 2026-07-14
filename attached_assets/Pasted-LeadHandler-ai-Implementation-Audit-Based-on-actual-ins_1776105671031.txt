@@ -1,0 +1,373 @@
+LeadHandler.ai — Implementation Audit
+Based on actual inspection of: src/lib/pipeline/index.ts, src/lib/llm.ts, src/lib/pipeline/scoring.ts, src/lib/pipeline/routing.ts, src/lib/db/schema.ts, src/lib/types.ts, src/lib/commitment/confirmation.ts, src/app/app/dashboard/DashboardClientContent.tsx, src/app/app/leads/LeadDetailPanel.tsx, replit.md, schema (1009 lines), plus all pipeline, cron, and notification modules.
+
+SECTION A — What Is Already Built and Aligned
+These are real, working pieces of code that support the vision.
+
+1. Real pipeline with sequential decision logic (src/lib/pipeline/index.ts)
+The pipeline processes every inbound SMS through a genuine decision tree: subscription status check → messaging pause check → opted-out check → committed state check → ownership/handoff state check → dead lead reactivation → ghost recovery reset → LLM generation → contradiction detection → scoring → qualification gating → routing. This is not a simple "receive and reply" loop — it has actual branching logic with meaningful state consequences.
+
+2. Hard-gate scoring engine (src/lib/pipeline/scoring.ts)
+computeLeadScore() returns a real ScoreBreakdown object with: total (0–100), confidence (Low/Med/High), hardGates (per-field boolean pass/fail), missingFields (explicit list of what's still unknown), reasonCodes (why the score is what it is), and components (per-dimension breakdown). Buyer and seller paths have separate gate logic. This is a genuine qualification model, not a fake score.
+
+3. Contradiction detection (scoring.ts → checkContradictions())
+Real logic that flags cash-but-mentions-lender, wants-showing-but-won't-share-location, both-buy-sell-but-no-details, browsing-but-urgent-signals, represented-but-requesting-showings, pre-approved-but-no-lender. This is the beginning of actual lead consistency reasoning.
+
+4. Human review escalation logic (scoring.ts → shouldTriggerHumanReview())
+Triggers review when: contradictions detected, intent confidence low (<0.7), high-intent but missing required info after 4+ messages, agent representation uncertain, low engagement after 6 messages. Real threshold-based reasoning.
+
+5. Ownership state machine (schema.ts)
+The DB has a real ownership_state enum (ai_owned, human_owned, team_queue, closed) and ownershipAuditLog table that records every ownership change with actor, reason, from-state, to-state, and timestamp. This is a legitimate state audit trail.
+
+6. Soft handoff pattern (pipeline/index.ts)
+When needsHuman=true but it's not urgent, the pipeline does NOT hand off — it instead appends to metadata.pendingHumanQuestions, sets needsActionReason: 'agent_question_pending', and lets AI continue qualifying. This is the correct behavior: note the pending question, don't break the flow.
+
+7. Loop detection (pipeline/index.ts)
+If last 3 outbound messages share >60% word overlap, the system detects the loop, replaces the reply with a graceful handoff message, and transitions ownershipState to human_owned. It also logs this to the ownership audit log. Real.
+
+8. Post-Qualification Commitment System (src/lib/commitment/)
+runPostCommitmentFlow() creates an agent_tasks row with a computed deadline (from real business hours parsing), sends lead a confirmation SMS with the commitment details, notifies the agent via SMS + email + in-app. The non-committal fallback (runNonCommittalFallbackFlow) handles "just text me" and "I'll think about it" outcomes with different soft-deadline strategies.
+
+9. Conversation state tracking
+conversationState on leads tracks: ai_conversing, awaiting_response, qualified, handed_off, opted_out, dead, plus commitment states (committed, reschedule_requested, commitment_pending, etc.). The pipeline branches correctly on every state.
+
+10. Ghost recovery system (cron/re-engage)
+4-step staged re-engagement with step tracking in metadata, smart stop conditions (already represented, score <10 after step 2, explicit cold/not interested), and reset-on-reply logic.
+
+11. Playbook matching (pipeline/index.ts)
+The pipeline matches a playbook per source/intent, caches it on leads.playbookId, and injects tone, urgency, handoffThreshold, qualificationFocus, and ctaStyle into the LLM config. Meaning source-specific AI behavior is real and connected.
+
+12. RAG conversation memory (src/lib/rag/)
+Cosine similarity search against historical successful conversations. Embedded on terminal status transitions. Retrieved examples injected as reference context into the prompt. Logged for impact measurement. Actually functional.
+
+13. Escalation cron (cron/escalation, cron/task-escalation)
+Two separate escalation paths: one for unresponsive agents after escalationMinutes, one for overdue PQCS tasks. Both notify escalationTarget. Second alert fires at 2x the window.
+
+14. Role-separated dashboard entry point (DashboardClientContent.tsx)
+if (role === "agent") return <AgentDashboard /> is real. Agents get a different screen. The split exists.
+
+15. Notification gating
+Agents only notified when lead reaches qualified or needs_action. Owners on Essentials get SMS summaries. Trust mode logic adds extra owner notifications during first N days. This is intelligently gated, not fire-on-every-message.
+
+SECTION B — What Exists But Is Only Partial or Shallow
+1. The scoring engine computes missingFields but it never surfaces as an actionable item in the UI
+ScoreBreakdown.missingFields is computed correctly: ["Budget or financing", "Location"]. But the pipeline only uses it to decide whether hardGatesPassed. The UI (LeadDetailPanel, dashboard panels) does not display it as a "what the AI still needs to ask." It's computed and discarded.
+
+2. handoffThreshold exists in playbooks but there's no field-level blocking logic
+Each playbook has a handoffThreshold number (e.g., 60). The pipeline uses it as score.total >= (playbookOverrides?.handoffThreshold ?? 60). But there's no reasoning like: "financing is the primary required gate for this playbook — don't route until financing is answered regardless of total score." The gate logic is numeric only.
+
+3. Routing is stateless load balancing, not intelligent matching
+roundRobinRoute() picks the agent with the fewest active leads. rulesBasedRoute() matches static field conditions (source, budget, area). Neither considers: agent historical performance, agent specialty vs lead type, agent response-time record, or lead-agent fit quality. The routing decision is "who has fewest leads" not "who is the best match for this lead."
+
+4. The LLM reasons linearly through a fixed path, not adaptively about what is actually missing
+The prompt instructs the AI to follow Buyer Path or Seller Path in sequence. It checks KNOWN_FIELDS to avoid re-asking. But the AI does not receive an explicit "these specific gates are still missing and required before routing" signal. The decision of what to ask next is entirely LLM judgment, not a structured next-question computation. The AI could skip financing entirely if it doesn't feel like asking, and the pipeline would only catch this at scoring time.
+
+5. Ownership state exists in DB but is invisible in the UI
+ownershipState (ai_owned, human_owned) is tracked, written to DB, and logged in the audit table. But it's not shown in the leads list, not shown in the inbox filter, not shown in the lead detail panel. A broker cannot tell at a glance which leads AI is actively working vs which need human action.
+
+6. Post-handoff AI monitoring is alert-only, not action-capable
+After a lead reaches human_owned, the escalation cron sends alerts to the escalation target. But the system cannot: detect whether the agent actually responded, re-engage the lead if the agent stayed silent past the window, or suggest AI take the lead back. The escalation cron fires and stops. It cannot trigger any recovery action.
+
+7. Agent handoff notification is an SMS link, not a structured packet
+When an agent is assigned a qualified lead, they get an SMS with name, score, bullets, and a deep link. That's it. The agent has to click the link and read through the conversation to understand: what was promised, what's still missing, what question the lead asked that needs answering, what the suggested opener is. The data exists in the DB — it's just not assembled into a structured packet.
+
+8. LeadDetailPanel is basic
+src/app/app/leads/LeadDetailPanel.tsx shows: lead name, phone, source badge, status dropdown (static options), score via fallbackQualificationScore() if no real score, and a message list with a compose box. It does NOT show: conversation state, ownership state, what's known, what's missing, pending questions, what was promised, who owns the lead, what the AI recommended doing next, or any role-differentiated actions.
+
+9. The dashboard shows status panels, not a prioritized action queue
+NeedsAttentionPanel, CommittedLeadsPanel, RecentQualifiedPanel display lists of leads in those states. They do not: compute urgency ranking, tell the broker what decision to make, show what action would have the highest impact, or distinguish "AI is handling this" from "you need to act."
+
+10. qualificationSummary is AI-generated bullets, not a machine-readable fact set
+When a lead qualifies, GPT-4o-mini generates 3 bullet strings. These are stored in leads.qualification_summary as string[]. They are useful for human reading, but they're not a structured data structure that another system component can reason over. The actual structured facts (budget, timeline, intent, financing, area, motivation) live in separate columns and metadata fields — but there's no single "known facts object" that a UI or service can consume cleanly.
+
+SECTION C — What Is Missing Entirely
+1. A proactive Next-Best-Action engine
+There is no service or cron that, for every active lead, computes: "here is what should happen next, why, and whether AI or human should do it." Everything in the pipeline is reactive — it runs when a message comes in. Between messages, nothing evaluates the lead's state and decides what to do. This engine does not exist.
+
+2. A structured HandoffPacket type and builder
+There is no code that assembles: confirmed facts, missing facts, pending questions from the lead, what was promised, urgency level, suggested opener for the agent, and recommended task. This data exists scattered across metadata.pendingHumanQuestions, leads.aiSummary, leads.budget/timeline/area, agent_tasks.commitmentDetail. No code assembles it into a single structured object for handoff.
+
+3. Agent response tracking after assignment
+After a lead is assigned to an agent, the system does not know: did the agent actually contact the lead? When did they first reach out? Did the lead respond to the agent's outreach? The agent can mark a task "complete" but there's no tracking of actual agent behavior on the lead. The system cannot distinguish "agent handled this well" from "agent was assigned and did nothing."
+
+4. Risk state computation
+There is no computed risk score per lead. The system does not calculate: "this lead is at risk of going cold in the next 2 hours because the commitment window closes and the agent hasn't responded." The escalation cron fires after a threshold, but that's binary alerting. There's no continuous risk gradient.
+
+5. "Use AI next step" explicit action
+Brokers and agents have no way to explicitly say "have AI do X with this lead." There's a "hand back to AI" concept mentioned in the system but there's no prominent CTA that lets a broker trigger a specific AI action: re-engage, ask a specific missing question, draft an opener, send a re-qualification message. The only AI-triggering mechanism is the cron re-engagement, which runs automatically.
+
+6. A lead-level enriched state endpoint
+There is no API endpoint that returns a fully enriched lead state for display: facts known, facts missing, score breakdown, ownership state, conversation state, pending questions, commitment state, risk level, and recommended next action — all in one response. The UI has to stitch this from multiple sources and much of it is never shown.
+
+7. Inferred fact tracking
+The system captures stated facts (what the lead explicitly said). It does not track inferred facts: "mentioned moving for work implies high motivation and tight timeline," "asked about a specific neighborhood suggests they're familiar with pricing," "responded immediately to 3 messages suggests high engagement." Inferred signals that could modify scoring or routing decisions don't exist.
+
+8. Blocking field gate logic per playbook
+Playbooks have qualificationFocus (string array) and handoffThreshold (number). But there's no logic that says "for this playbook, financing is a required gate — don't route until answered." The pipeline treats all hard gates identically regardless of playbook. A luxury buyer playbook should require pre-approval confirmation before routing; a CRM import playbook might only require intent and timeline. This configuration doesn't exist.
+
+9. Lead-agent fit scoring for routing
+Routing picks "fewest leads" or "matching rules." There's no agent profile data (specialties, area expertise, language, historical close rate on specific lead types) and no matching algorithm that computes fit quality between a specific lead and a specific agent.
+
+10. A promise fulfillment loop
+agent_tasks tracks whether a task was completed. But there's no system that: verifies the promised outcome actually happened (did the call occur? did the lead respond positively?), triggers AI follow-up if the commitment was missed from the lead's side (agent called but lead didn't answer), or closes the loop on whether the promised next step was actually valuable.
+
+SECTION D — What Is Actively Misaligned With the Vision
+1. The primary action in LeadDetailPanel is a manual compose box
+The most prominent interactive element in the lead detail view is a text area for the broker or agent to manually write and send an SMS to the lead. This is the opposite of the vision. The primary interface should show the AI's current plan and offer the human a chance to approve or override it — not invite them to take over text communication.
+
+2. The broker dashboard shows data panels, not a decision queue
+The dashboard has NeedsAttentionPanel, CommittedLeadsPanel, and RecentQualifiedPanel. Each shows a list of leads. None of them tell the broker "here are the 3 decisions you need to make right now" or "here's what AI is doing and what needs your specific judgment." A broker looking at this dashboard faces the same mental work as looking at a CRM — they have to read, interpret, and decide what to do. The AI should have done that reasoning already.
+
+3. Roles aren't differentiated at the action level — only at the data level
+The role split (agent gets AgentDashboard, broker gets BrokerDashboard) separates which screen you see. But both screens give access to manual messaging. The broker's primary purpose should be: approve/override AI actions, manage team workload, handle escalations. The agent's primary purpose should be: follow through on committed handoffs, update outcomes, hand back to AI when appropriate. Neither role currently has a UI that makes these distinct purposes feel obvious.
+
+4. missingFields from the score engine is never shown to anyone
+The scoring engine explicitly computes what's missing: ["Budget or financing", "Timeline"]. This is exactly the information the vision requires — "what is still unknown." It is computed on every message. It is used only for the hard gate check. It is never shown in any UI panel, never included in the handoff notification, and never used to generate the AI's next question explicitly. This is a direct contradiction of "the system should know what is missing and reason about it."
+
+5. Post-handoff AI silence is the default
+Once ownershipState becomes human_owned, AI stops responding. If the agent doesn't act, the only consequence is an escalation SMS alert. The AI doesn't re-engage the lead, doesn't send a reminder, doesn't detect "agent missed the window and lead hasn't been contacted in 4 hours." The vision says "AI should support the human until follow-through happens." Currently AI exits completely the moment ownership transfers.
+
+6. The LLM prompt describes a sequential path rather than adaptive reasoning about gaps
+The TASK_AND_FLOW prompt section lays out a step-by-step qualification flow. This causes the AI to follow a script rather than reason about the lead's specific state. If budget is already known from the webhook payload, the AI still works through a near-sequential script. The prompt should receive an explicit "these gates are still open, ask about the highest-value missing gate next" instruction grounded in the score engine's output — not just KNOWN_FIELDS.
+
+7. Agent feedback exists but is not used
+leads.agentFeedback (good/bad) and AgentFeedback.tsx exist. But this feedback is not connected to anything: it doesn't adjust routing weights, it doesn't feed into RAG quality filtering, it doesn't surface in the owner's visibility. It's a dead-end data capture.
+
+8. The "handoff" often ends with a generic AI message, not a real commitment
+Looking at the LLM prompt and pipeline, when isQualified is true, the conversation goes to a "qualified" state and notifications fire. But the transition from "qualified" to "committed" (securing a specific next step) is only done in the voice pipeline via the 4-step TwiML flow. In the SMS pipeline, qualification and commitment happen in the same LLM generation. The AI might say "great, I'll have an agent reach out" without actually securing a specific time or commitment. The qualification-to-commitment gap is real and the SMS path doesn't always close it.
+
+SECTION E — Exact Architecture Needed
+1. Lead State Enrichment Layer
+Add to the leads table:
+
+nba_action         varchar(50)    -- "ask_financing", "re_engage", "route_now", "escalate", "wait"
+nba_reason         text           -- human-readable explanation
+nba_computed_at    timestamp
+nba_auto_execute   boolean        -- should AI act on this automatically?
+risk_level         varchar(10)    -- low, medium, high, critical
+risk_reason        text
+qualification_pct  integer        -- 0-100, how complete is qualification
+A src/lib/nba/engine.ts service computes these for any lead. Called from pipeline after each message AND from a 15-minute cron on all active leads.
+
+2. Structured HandoffPacket
+New type in src/lib/types.ts:
+
+interface HandoffPacket {
+  confirmedFacts: { field: string; value: string }[];
+  missingFacts: string[];
+  pendingLeadQuestions: string[];
+  promisedNextStep: string | null;
+  deadline: Date | null;
+  suggestedOpener: string;
+  urgencyLevel: "low" | "medium" | "high" | "critical";
+  riskFlags: string[];
+  recommendedTask: string;
+}
+A src/lib/handoff/packet.ts builder assembles this from lead data, score breakdown, metadata, and agent_tasks. Used by: notification-service (agent SMS/email), AgentDashboard, LeadDetailPanel.
+
+3. Next-Best-Action Engine
+src/lib/nba/engine.ts:
+
+Input: lead + brokerage + current score + ownership state + conversation state + time since last contact
+Output: { action: NBAction, reason: string, shouldAutoExecute: boolean, confidence: number }
+Actions: ask_missing_gate, re_engage, commit_follow_up, route_now, escalate_to_broker, mark_stale, offer_ai_re_engage
+Called from pipeline after each message
+Called from a 15-min cron on all ai_conversing leads with no inbound in >2 hours
+Called from a 30-min cron on all human_owned leads with no agent activity
+4. Prompt Enhancement — Explicit Gap Injection
+In generateReplyAndExtract(), before building the system prompt, compute the current score and inject into the prompt:
+
+QUALIFICATION STATUS:
+- Score: {score}/100 | Confidence: {High/Med/Low}
+- Hard gates passed: {true/false}
+- Still required: {missingFields joined as list}
+- Next highest-value missing gate: {field}
+- Priority: ask about "{field}" next if not already addressed in lead's message
+This makes the LLM reason about the actual gap, not just a linear script.
+
+5. Agent Response Tracking
+New columns on leads:
+
+agent_first_reply_at    timestamp   -- when agent first sent a message outbound
+agent_reply_count       integer
+agent_outcome_reported  varchar(20) -- connected, no_answer, voicemail, not_interested, appointment_set
+agent_outcome_at        timestamp
+Track when agent sends a manual message (already possible via messages.send), update agent_first_reply_at. Give agent a simple outcome selector in AgentDashboard: "Connected", "Left voicemail", "No answer", "Set appointment".
+
+6. Role-Aware Primary Actions
+In LeadDetailPanel and LeadDrawer, actions should vary by role:
+
+Owner/Broker: Assign, Reassign, Trigger AI Action (dropdown: re-engage / ask missing field / draft opener), Escalate, Archive
+Agent: Contact Lead (SMS/call), Mark Task Complete, Update Outcome, Hand Back to AI
+Remove manual compose as primary action for owners/brokers — it should be secondary/hidden under "Manual Override"
+7. Continuity Engine Cron
+New cron at /api/cron/continuity (run every 15 min):
+
+Queries all human_owned leads where assignedAgentId is set, ownershipChangedAt was >30 min ago, and agent_first_reply_at is null
+For each: check agent_task deadline; if within 1 hour of deadline and no reply, send escalation AND trigger AI to send a gentle lead check-in ("hey, just wanted to make sure you got connected with someone from the team — let me know if not!")
+Changes ownershipState back to team_queue and creates new NBA decision
+8. Visual Ownership State in UI
+Lead list and inbox should show ownership state as a visual badge:
+
+ai_owned → blue dot "AI Working"
+human_owned → amber dot "Waiting for Agent"
+team_queue → purple dot "In Queue"
+closed → gray dot "Closed"
+These communicate at a glance whether action is required from a human.
+SECTION F — Top 10 Highest Leverage Next Steps (Priority Order)
+1. Inject missingFields into the LLM prompt explicitly
+File: src/lib/llm.ts — buildSystemPrompt() or wherever the context is built
+Before calling OpenAI, compute computeLeadScore(lead), get missingFields and next priority gate, inject as QUALIFICATION STATUS block. This immediately makes AI smarter about what to ask next, with one function change. Highest leverage per effort.
+
+2. Build the HandoffPacket builder and wire it to agent notifications
+Files: new src/lib/handoff/packet.ts, src/lib/pipeline/notification-service.ts
+Assemble confirmed facts, missing facts, pending questions, commitment detail, suggested opener. Replace the current SMS bullets with structured packet. Agents immediately get more actionable handoffs.
+
+3. Rebuild LeadDetailPanel into an AI Operations Card
+File: src/app/app/leads/LeadDetailPanel.tsx
+Show: ownershipState badge, known facts (facts confirmed by AI), missing fields (computed from score), pending lead questions, what AI last decided, what was promised, and role-specific primary CTAs. Remove the manual compose as the hero element.
+
+4. Surface ownershipState as a visual badge everywhere leads appear
+Files: LeadsPageClient.tsx, inbox filter, dashboard panels
+Add a colored dot or badge next to every lead showing ai_owned / human_owned / team_queue. This is one CSS/data change that radically improves broker situational awareness.
+
+5. Build the NextBestAction engine (v1)
+File: new src/lib/nba/engine.ts
+Start with rule-based, not AI: if score >= handoffThreshold and not routed → route. If human_owned and no agent reply in 60min → escalate. If ai_conversing and no inbound in 4h → re-engage. If score < 30 after 6 messages → suggest stale. Wire to pipeline and to a new 15-min cron. v1 is just rules, v2 can add LLM reasoning.
+
+6. Add agent response tracking
+Files: schema.ts (columns), api/messages/send/route.ts (set agent_first_reply_at on first agent outbound), AgentDashboard (outcome selector)
+Without knowing whether the agent actually contacted the lead, the continuity system is flying blind.
+
+7. Build the Continuity Engine cron
+File: new /api/cron/continuity/route.ts
+Every 15 min: find human_owned leads where agent hasn't responded and deadline is approaching → trigger re-engagement or escalation. This is the "AI keeps watching after handoff" feature the vision requires.
+
+8. Add role-aware action menus to lead views
+Files: LeadDetailPanel.tsx, LeadDrawer.tsx, AgentDashboard.tsx
+Broker sees: Assign, Trigger AI Action, Escalate. Agent sees: Contact Lead, Update Outcome, Hand Back to AI. Manual text compose moves to a secondary "Override" section for brokers, removed from agent's primary view (agent should call/text via phone, not in-app compose).
+
+9. Fix agent feedback to connect to routing and RAG
+Files: src/lib/pipeline/routing.ts, src/lib/rag/embeddings.ts
+If agentFeedback === 'bad', reduce routingWeight for this agent on similar lead types. Exclude bad feedback leads from RAG training. This is a small change that closes a major feedback loop.
+
+10. Add risk_level computation to all active leads
+File: new function in src/lib/nba/engine.ts
+Risk = function of: time since last contact, qualification completeness, ownership state, agent reply presence, deadline proximity. Store on lead. Surface in broker dashboard as a prioritized "At Risk" section above the existing panels. Brokers should see "3 leads at risk of going cold in the next 2 hours" as the first thing on their dashboard.
+
+SECTION G — Files and Components Most Likely Needing Work
+File	What Needs Changing
+src/lib/llm.ts	Inject computed missingFields, nextPriorityGate into system prompt before each call
+src/lib/pipeline/index.ts	Call NBA engine after LLM result, store nba_action on lead
+src/lib/pipeline/scoring.ts	Export getNextPriorityGate(score, playbook) helper
+src/lib/pipeline/routing.ts	Add lead-agent fit scoring, not just load balancing
+src/lib/pipeline/notification-service.ts	Replace SMS bullets with HandoffPacket-formatted notification
+src/lib/db/schema.ts	Add nba_action, risk_level, qualification_pct, agent_first_reply_at columns to leads
+src/lib/types.ts	Add HandoffPacket type, enrich Lead type with ownershipState, conversationState, missingFields
+src/app/app/leads/LeadDetailPanel.tsx	Full rebuild as AI Operations Card
+src/app/app/dashboard/DashboardClientContent.tsx	Add "At Risk" priority section, NBA recommendations
+src/app/app/dashboard/components/NeedsAttentionPanel.tsx	Show ownershipState, urgency ranking, primary action buttons
+src/components/app/LeadDrawer.tsx	Surface handoff packet, ownership state, role-aware actions
+src/components/app/AgentDashboard.tsx	Replace generic list with structured handoff view per assigned lead
+src/app/api/cron/	Add continuity cron file
+New: src/lib/nba/engine.ts	NextBestAction engine
+New: src/lib/handoff/packet.ts	HandoffPacket builder
+SECTION H — Recommended Phased Build Plan
+Phase 1 — Lead State Intelligence (Foundation)
+Why: Everything else depends on the system knowing what's known, what's missing, and what the risk level is. Without this, all UI and action improvements are built on a weak base.
+
+User outcome unlocked: Every lead has a computed state that any component can read — what AI knows, what's missing, what's at risk. The system can now reason, not just store.
+
+Implementation pieces:
+
+Inject missingFields + nextPriorityGate into LLM prompt (llm.ts)
+Add nba_action, risk_level, qualification_pct, agent_first_reply_at columns to leads (schema + migration)
+Build src/lib/nba/engine.ts (v1: rule-based NBA computation)
+Build src/lib/handoff/packet.ts (HandoffPacket assembler)
+Wire NBA engine call into pipeline after every message
+Add 15-min cron for proactive NBA on all active leads
+Phase 2 — Handoff Intelligence
+Why: The handoff from AI to human is the highest-risk moment in the pipeline. Currently it's a link and some bullets. The lead can die here.
+
+User outcome unlocked: Agents get a structured packet with everything they need. Brokers can see exactly what AI confirmed and what's still unknown. The commitment loop is clear.
+
+Implementation pieces:
+
+Wire HandoffPacket into agent notifications (notification-service.ts)
+Surface HandoffPacket in LeadDrawer and LeadDetailPanel
+Add suggestedOpener field computed from known facts and commitment
+Add agent outcome selector (Connected / Voicemail / No Answer / Appointment Set)
+Surface missingFields as "still needed" card in LeadDetailPanel
+Phase 3 — Continuity Engine
+Why: Post-handoff is where leads currently go to die silently. The system needs to watch, detect inaction, and act.
+
+User outcome unlocked: AI never fully lets go of a lead. If the human doesn't follow through, the system detects it and either re-engages the lead or escalates with real context — not just a generic alert.
+
+Implementation pieces:
+
+Build /api/cron/continuity (15-min, checks human_owned leads for agent non-response)
+Add AI re-engagement trigger for leads in commitment window with no agent contact
+Add conversationState back-to-AI pathway triggered by continuity cron
+Track promise fulfillment: did the committed callback actually happen?
+Wire agent response tracking into continuity decisions
+Phase 4 — Role-Aware UI Overhaul
+Why: The current UI treats every user as someone who should manually manage leads. Roles need to feel different in purpose, not just in data access.
+
+User outcome unlocked: Brokers spend their time approving, overseeing, and handling escalations only. Agents spend their time on the specific leads handed to them with clear instructions. Neither feels like they're operating a CRM.
+
+Implementation pieces:
+
+Rebuild LeadDetailPanel as AI Operations Card with role-aware actions
+Add ownership state visual badges across all lead lists and inbox
+Add "Trigger AI Action" button for brokers (re-engage / ask missing field / draft opener)
+Add "At Risk" priority section to broker dashboard
+Rebuild AgentDashboard to show structured handoff card per assigned lead
+Move manual text compose to secondary/override position for owners
+Phase 5 — Intelligence Loops and Refinement
+Why: Once the foundation and handoff are solid, close the feedback loops that make the system smarter over time.
+
+User outcome unlocked: Agent feedback improves routing. Bad lead outcomes improve AI qualification. The system gets measurably better for each brokerage over time.
+
+Implementation pieces:
+
+Connect agentFeedback to routingWeight adjustment
+Filter RAG training data by feedback quality
+Add lead-agent fit scoring to routing (specialty, area, lead type match)
+Add "block field gate" config per playbook (required fields before routing)
+Add inferred signals to scoring (urgency signals from language, motivation from context)
+Weekly NBA accuracy review for owner: "AI recommended X, here's what happened"
+Answers to Your Specific Questions
+Q1. Do we have the beginnings of a real lead state engine, or mostly shallow statuses?
+You have real beginnings. ownershipState, conversationState, ScoreBreakdown with missingFields and hardGates, and pendingHumanQuestions in metadata constitute a real foundation. What's missing is: (a) it's scattered across multiple places instead of a unified state object, (b) missingFields is computed but never shown or acted on explicitly, (c) there's no continuous state evaluation between messages.
+
+Q2. Does the current AI/system truly reason about what is missing before next step?
+Partially. The AI checks KNOWN_FIELDS to avoid repeating questions, and the scoring engine computes exactly what's missing. But the AI does NOT receive an explicit "financing is the most important remaining gate — prioritize asking it" signal. It follows a script. The gap between scoring knowledge and LLM behavior is the central weakness in this area.
+
+Q3. Do we have a real next-best-action system, or only fragments?
+Fragments. The pipeline makes local branching decisions (qualify → route, loop → handoff, score < threshold → continue). The escalation cron makes a simple time-based decision. But there is no proactive, per-lead NBA computation that runs continuously, reasons about multiple factors, and produces an explicit recommended action with reasoning. That does not exist yet.
+
+Q4. How close are we to a true handoff packet / handoff intelligence layer?
+About 40% there. The data exists: confirmed facts in lead columns + metadata, pending questions in metadata.pendingHumanQuestions, commitment in agent_tasks.commitmentDetail, summary in leads.aiSummary. What doesn't exist is the assembly layer — nothing reads all of this and produces a single structured "here's everything the agent needs" object.
+
+Q5. Does the current UI present the lead like an AI-operated workflow, or like a generic CRM record?
+Generic CRM record. The LeadDetailPanel has a status dropdown, message history, and a compose box. There is no AI plan, no "what I know vs what's missing" display, no recommended action, no ownership state indicator. An agent looking at this lead sees the same interface they'd see in any basic CRM.
+
+Q6. Is the current broker/owner experience too manual?
+Yes. The primary interactive element in the lead detail view is a compose box for writing manual texts. The dashboard shows information but requires the broker to interpret what to do. No prioritized action queue, no suggested actions, no "approve AI next step" button.
+
+Q7. What is missing for AI to keep owning the lead after assignment/handoff?
+Specifically: a continuity cron that detects agent non-response, the ability to re-engage a lead when ownership_state=human_owned but no agent contact has been made, and a pathway back to ai_conversing when the window is missed.
+
+Q8. What would have to be built for "Use AI next step" to be a real trustworthy action?
+Three things: (a) the NBA engine that computes what the right next AI action is for this specific lead, (b) a preview mode so the broker can see what the AI intends to say before it sends, (c) a rate-limited execute pathway that sends the AI message and logs it as broker-approved. Without the preview step, brokers won't trust it. With it, they will.
+
+Q9. What are the biggest architectural risks or weak spots right now?
+Three: (1) Post-handoff silence — leads die quietly when agents don't act and no continuity mechanism exists beyond the escalation alert. (2) LLM as the decision engine for "what to ask next" — it's correct most of the time but unpredictable, and missingFields from the deterministic scorer should be driving this, not LLM judgment. (3) No agent response tracking — the system cannot distinguish a well-handled lead from an abandoned one, which breaks every analytics and accountability feature.
+
+Q10. What is the shortest realistic path from current codebase to a real v1 of this vision?
+Six weeks, three focused efforts:
+
+Week 1–2: Inject missingFields into LLM prompt + build NBA engine (rule-based v1) + add risk/nba columns to DB
+Week 3–4: Build HandoffPacket + wire to notifications + rebuild LeadDetailPanel as operations card + surface ownership state in UI
+Week 5–6: Build continuity cron + add agent response tracking + add "Trigger AI Action" button for brokers + rebuild AgentDashboard with handoff card
+That path does not require a full rebuild of anything. It extends what's already there

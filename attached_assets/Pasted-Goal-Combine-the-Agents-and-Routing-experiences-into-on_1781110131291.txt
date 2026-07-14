@@ -1,0 +1,105 @@
+Goal:
+Combine the Agents and Routing experiences into one premium Team surface without breaking existing agent management, routing setup, permissions, or APIs.
+
+Issue:
+Right now /app/agents and /app/routing are separate pages, but brokers think of these as one workflow: who receives qualified leads and how LeadHandler assigns them. This should feel like one operating surface, not two disconnected settings pages.
+
+Required changes:
+- Create one combined page experience called Team.
+- Use tabs or segmented navigation inside the page:
+  - Agents
+  - Lead Routing
+- Keep the current Agents functionality:
+  - invite agent
+  - active/inactive status
+  - seat usage
+  - capacity per day
+  - team capacity/load
+  - agent performance
+  - agent drawer
+  - reassign/open lead controls if currently present
+- Keep the current Routing functionality:
+  - routing mode selection
+  - round robin order
+  - broker review mode
+  - rules-based routing
+  - fallback behavior
+  - AI follow-up scheduling toggle
+- Rename broker-facing copy:
+  - “Agents” page/nav concept should become “Team”
+  - “Routing” tab should display as “Lead Routing”
+  - “Manual assignment” should become “Rules-based routing”
+- Preserve existing APIs. Do not merge backend routes unless absolutely necessary.
+- Prefer extracting/reusing components instead of pasting both giant pages into one giant component.
+
+Likely files/routes:
+- src/app/app/agents/page.tsx
+- src/app/app/agents/AgentsPageContent.tsx
+- src/app/app/routing/page.tsx
+- src/app/app/routing/RoutingPageContent.tsx
+- src/lib/nav.ts
+- possibly create:
+  - src/app/app/team/page.tsx
+  - src/app/app/team/TeamPageContent.tsx
+  - src/app/app/team/AgentsPanel.tsx
+  - src/app/app/team/RoutingPanel.tsx
+
+Routing/navigation requirements:
+- Add a new canonical nav item:
+  - href: /app/team
+  - label: Team
+- /app/team should be the primary combined experience.
+- Keep /app/agents and /app/routing working as compatibility routes, either by redirecting to /app/team?tab=agents and /app/team?tab=routing or by rendering the same tabbed page with the correct default tab.
+- Do not break deep links from dashboard panels, empty states, or settings links.
+
+Permission requirements:
+- Existing /app/agents behavior is owner-only for invite/seat/billing controls.
+- Existing /app/routing behavior is broker-and-above.
+- The combined Team page should be available to broker-and-above.
+- If the user is not an owner, hide or disable owner-only controls such as inviting agents, billing seat changes, or deleting agents.
+- Agents should not see the Team/Routing management page.
+
+Acceptance criteria:
+- Broker/owner can open /app/team and switch between Agents and Lead Routing.
+- Existing /app/agents and /app/routing URLs still work or redirect cleanly.
+- Owner can still invite agents and manage seats.
+- Broker/admin can still view team/routing where previously allowed, without seeing owner-only billing controls.
+- Routing mode saves exactly as before.
+- Rules-based routing still works.
+- Round robin ordering still saves.
+- Capacity updates still work.
+- Agent active/inactive toggles still work.
+- Mobile layout remains clean, with no overlapping controls or giant nested cards.
+- Broker-facing copy is clear and non-technical.
+
+Test checklist:
+- Run npm run typecheck.
+- Run existing agents/routing tests, including:
+  - e2e/agents-page.spec.ts if available
+  - routing page empty-state test if available
+  - any agent/routing API tests
+- Manually verify:
+  - /app/team
+  - /app/team?tab=agents
+  - /app/team?tab=routing
+  - /app/agents
+  - /app/routing
+  - owner role
+  - broker role
+  - agent role blocked
+  - mobile viewport
+
+Do-not-break rules:
+- Do not change database schema.
+- Do not rewrite routing assignment logic.
+- Do not remove existing APIs.
+- Do not remove seat-limit enforcement.
+- Do not expose provider jargon to brokers.
+- Do not make this a marketing/landing page; it should be the actual working Team management surface.
+
+Report back with:
+- Exact files changed.
+- Whether /app/agents and /app/routing redirect or render compatibility views.
+- Any permission behavior changed.
+- Tests run and results.
+- Screenshots or a short description of the final layout.

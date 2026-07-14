@@ -1,0 +1,390 @@
+You are working on LeadHandler.ai. Your job is to take this app from “mostly built” to “safe enough for first real client launch.”
+
+Use maximum effort. Do not make cosmetic changes unless needed for launch readiness. Focus on correctness, safety, production hardening, and proving the app can handle a real brokerage pilot.
+
+Current situation:
+
+* LeadHandler.ai is an AI lead conversion system for real estate brokerages.
+* It ingests real estate leads from CRM/webhooks/FUB/Zillow-style sources.
+* AI contacts leads by SMS/voice, qualifies them, secures a committed next step, routes to agents, and sends handoff summaries.
+* Pricing is $1,997/month including 5 seats + $397/month per extra seat.
+* This is demo-led and first-client focused, not mass self-serve yet.
+* The product is believed to be 80–90% complete, but there are launch blockers.
+
+Important rule:
+Do not fake success. If something fails, say exactly what failed, where, and what remains. Do not mark anything complete unless build/tests/smoke logic proves it.
+
+Main goal:
+Create a final launch-hardening patch set that fixes all P0 launch blockers, adds tests where appropriate, updates env/docs/checklists, and produces a final report saying whether this app is ready for:
+
+1. demos only,
+2. first paid pilot with manual onboarding,
+3. fully self-serve public launch.
+
+First: determine source of truth
+
+1. Inspect the current workspace.
+2. Inspect any uploaded zip or alternate codebase if present.
+3. Identify whether there are divergent copies of LeadHandler.
+4. Pick the current workspace as canonical unless the uploaded zip clearly contains newer production code.
+5. If there is divergence, create a SOURCE_OF_TRUTH_REPORT.md explaining:
+
+   * which version is canonical,
+   * what exists only in workspace,
+   * what exists only in zip,
+   * what must be merged before launch,
+   * what should be ignored.
+
+Then run baseline checks:
+
+* install dependencies if needed
+* typecheck
+* lint if available
+* tests
+* production build
+* search for TODO/FIXME around auth, Twilio, Stripe, consent, onboarding, FUB, routing, cron, env, debug routes
+
+Do not stop after the first failure. Fix all obvious launch-blocking failures.
+
+P0 launch blockers to fix
+
+1. CANCEL must not opt the lead out forever
+   Problem:
+
+* Appointment confirmation copy tells leads they can reply CANCEL to cancel a commitment/appointment.
+* If CANCEL is included in STOP keywords, a lead trying to cancel an appointment gets permanently SMS-suppressed.
+
+Required fix:
+
+* Remove CANCEL from global STOP/opt-out keywords.
+* Keep STOP, STOPALL, UNSUBSCRIBE, END, QUIT as hard opt-out keywords.
+* Route CANCEL through the commitment/appointment cancellation logic only.
+* Add or update tests:
+
+  * “STOP” opts out.
+  * “unsubscribe” opts out.
+  * “CANCEL” cancels/reschedules commitment but does not set optedOut.
+  * After CANCEL, future permitted confirmation/reschedule messages are still allowed unless the lead also opts out.
+
+2. Consent must never be incorrectly upgraded
+   Problem:
+
+* Webform/webhook/CRM intake may coerce unknown/blank/opted_out consent into implied.
+* This can cause auto-texting leads that should not be texted.
+
+Required fix:
+
+* Preserve consent values accurately.
+* Never rewrite opted_out to implied.
+* Never rewrite unknown/blank to implied unless there is an explicit broker-level override that says imported/portal leads have consent.
+* Add a clear consent policy helper, probably something like:
+  canAutoContactLead({ lead, brokerage, source, consentStatus, consentSource })
+* Rules:
+
+  * opted_out = never send.
+  * explicit/opted_in = send allowed.
+  * implied = send allowed only when source and broker settings support it.
+  * unknown/blank = do not auto-text unless broker has enabled an explicit “assume consent for CRM/imported leads” setting.
+* FUB/CRM imports should be visible in the app even when consent is unknown, but AI should not auto-contact unless allowed by the above policy.
+* Add tests:
+
+  * opted_out inbound lead never triggers AI.
+  * unknown CRM import does not trigger AI without broker override.
+  * unknown CRM import can trigger AI when broker override is enabled.
+  * explicit consent triggers AI.
+  * consent can upgrade from unknown to explicit but cannot downgrade/erase opted_out.
+
+3. First outbound message disclosure must be global
+   Problem:
+
+* Some outbound first-contact paths may send without AI identity and STOP language.
+* This is bad for trust, A2P review, and compliance posture.
+
+Required fix:
+
+* Centralize first-message formatting at the final outbound SMS send layer, not scattered per caller.
+* If lead.firstMessageSentAt is null and this is the first outbound SMS to that lead, append a brokerage-aware disclosure.
+* Suggested copy:
+  “This is the AI assistant for [Brokerage Name]. I help match you with the right agent. Reply STOP anytime to opt out.”
+* Make sure this applies to:
+
+  * initial AI outreach
+  * sequence sends
+  * re-engage cron
+  * manual first send
+  * AI follow-up
+  * CRM outreach
+  * any direct Twilio send path
+* Make sure it only appears on the first outbound message, not every message.
+* Add tests for at least 3 send paths.
+
+4. Natural-language opt-outs must persist
+   Problem:
+
+* Exact STOP may work, but phrases like “please stop,” “stop texting me,” “unsubscribe me,” “don’t contact me,” etc. may fall through to the AI.
+
+Required fix:
+
+* Add deterministic phrase detection before LLM where possible.
+* Add LLM intent handling: if intent is opt_out, immediately persist opt-out and stop the conversation.
+* Make opt-out write idempotent.
+* Suggested phrase examples:
+
+  * “stop texting me”
+  * “please stop”
+  * “unsubscribe me”
+  * “don’t text me”
+  * “do not contact me”
+  * “remove me”
+  * “take me off your list”
+* Add tests:
+
+  * exact STOP persists.
+  * natural phrase persists.
+  * LLM opt_out intent persists.
+  * once opted out, outbound send gate blocks future SMS.
+
+5. One real outbound SMS gate
+   Problem:
+
+* There may be a guard that checks subscription/A2P, but not all real send paths use it.
+* If Twilio credentials exist, automation may send even when A2P is not approved or brokerage is past_due.
+
+Required fix:
+
+* Identify the final shared function used before any outbound SMS hits Twilio.
+* Enforce all launch-critical checks there.
+* Required blocks:
+
+  * missing brokerage
+  * brokerage subscription inactive/canceled/past_due unless internal test mode
+  * A2P_READY is false in production
+  * messaging paused
+  * lead opted out
+  * lead consent opted_out
+  * unknown consent without broker override
+  * no valid Twilio number/messaging service
+* Return structured skip reasons and log them.
+* Do not silently fail.
+* Ensure all outbound SMS paths call this one gate.
+* Add tests:
+
+  * A2P_READY=false blocks production send.
+  * past_due blocks automated send.
+  * optedOut blocks send.
+  * unknown consent blocks send without override.
+  * valid active brokerage + allowed consent sends.
+
+6. Messaging Service STOP resolution
+   Problem:
+
+* Inbound STOP may resolve brokerage only by twilioFromNumber = To.
+* If using a Messaging Service/SID/pool, STOP may not persist correctly.
+
+Required fix:
+
+* Resolve brokerage by:
+
+  * inbound To number,
+  * messagingServiceSid if present,
+  * subaccount if available,
+  * fallback to lead phone mapping if safe.
+* Add tests or at least a documented simulated test.
+
+7. Stripe webhook reliability
+   Problem:
+
+* Stripe webhook may return 200 before async DB sync completes.
+* If sync fails after response, Stripe will not retry.
+* checkout.session.completed with no brokerage match may silently 200.
+
+Required fix:
+
+* Await critical DB sync before returning 200.
+* If critical sync fails, return non-2xx so Stripe retries.
+* Log unmatched brokerage/customer/session cases clearly.
+* Preserve idempotency.
+* Add tests:
+
+  * checkout.session.completed updates brokerage active.
+  * invoice.payment_failed updates past_due.
+  * unmatched customer/session creates clear error log and correct response behavior.
+
+8. Subscription source of truth
+   Problem:
+
+* API subscription checks may read Clerk metadata while app layout trusts brokerage DB row.
+* They can disagree.
+
+Required fix:
+
+* Make brokerage DB subscription status the source of truth for app access and send gating.
+* Clerk metadata may cache/display but must not be authoritative for billing enforcement.
+* Add tests or document which helper is authoritative.
+
+9. Owner alerting on handoff partial failure
+   Problem:
+
+* Owner may only be alerted when both SMS and email fail.
+* If SMS succeeds but email fails, nobody knows email handoff broke.
+
+Required fix:
+
+* Alert/log any handoff channel failure.
+* If one channel succeeds and one fails, create an in-app warning/admin notification.
+* Do not block the whole pipeline if at least one handoff succeeds.
+* Add test if easy.
+
+10. Missing demo route
+    Problem:
+
+* Demo toggle UI calls /api/demo/state but route may not exist.
+
+Required fix:
+
+* Implement /api/demo/state or remove/update the caller.
+* It should be auth-protected.
+* It should be scoped to the current brokerage/user.
+* Add a test or smoke note.
+
+11. Lock down debug/test routes
+    Problem:
+
+* Debug/health/test routes may leak env flags or counts.
+* /api/llm/reply may be open if LLM_API_KEY is unset.
+
+Required fix:
+
+* Production debug routes must be:
+
+  * removed,
+  * protected by super-admin auth,
+  * or disabled unless NODE_ENV !== production.
+* No unauthenticated route should expose env flags, counts, lead data, broker data, Twilio data, Stripe data, or LLM behavior.
+* /api/llm/reply must fail closed in production if no auth/key.
+* Add a SECURITY_ROUTE_AUDIT.md listing every debug/test route and its production status.
+
+12. Production env checklist
+    Problem:
+
+* Production checklist may be missing required env vars.
+
+Required fix:
+
+* Update/create PRODUCTION_ENV_CHECKLIST.md.
+* Include required variables, what they do, where to get them, and how to verify them.
+* Do not put real secret values in the file.
+* Include at least:
+
+  * SESSION_SECRET, 32+ chars
+  * DATABASE_URL
+  * CRON_SECRET, 16+ chars
+  * INTEGRATION_ENCRYPTION_KEY, 64 hex chars
+  * NEXT_PUBLIC_APP_URL
+  * NODE_ENV=production
+  * DEV_BYPASS_AUTH must be unset/false
+  * DEV_ADMIN_EMAIL
+  * Clerk:
+
+    * NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY
+    * CLERK_SECRET_KEY
+    * sign-in URL /login
+    * sign-up URL /signup
+  * Stripe:
+
+    * STRIPE_SECRET_KEY
+    * NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY
+    * STRIPE_WEBHOOK_SECRET
+    * STRIPE_PRICE_ID_PRO
+    * NEXT_PUBLIC_STRIPE_PRICE_ID_PRO
+    * webhook endpoint /api/webhooks/stripe
+  * Twilio:
+
+    * TWILIO_ACCOUNT_SID
+    * TWILIO_AUTH_TOKEN
+    * TWILIO_FROM_NUMBER or Messaging Service config
+    * TWILIO_SKIP_PURCHASE=false in production
+    * A2P_READY=false until campaign is approved
+  * OpenAI
+  * Resend
+  * Retell if voice is enabled
+  * FUB OAuth/API vars if enabled
+  * any app-specific webhook secrets
+
+13. Add launch smoke test script/checklist
+    Create FINAL_LAUNCH_SMOKE_TEST.md with exact steps:
+
+* Fresh broker signup.
+* Complete onboarding.
+* Provision/connect SMS number.
+* Confirm launch blocked until required fields/consent setup.
+* Create/import test lead with explicit consent.
+* Confirm first outbound message includes AI identity + STOP disclosure.
+* Reply STOP; confirm future sends blocked.
+* Reply START; confirm re-enabled.
+* Run lead through qualification.
+* Commit appointment/callback.
+* Confirm one agent task.
+* Confirm agent handoff SMS/email/in-app.
+* Reply CANCEL; confirm appointment canceled but lead not opted out.
+* Test FUB sync/import with unknown consent; confirm it imports but does not auto-text unless broker override is on.
+* Stripe checkout; confirm brokerage active.
+* Simulate invoice.payment_failed; confirm access/send behavior.
+* Confirm /api/debug-env or equivalent is super-admin only.
+* Confirm no public debug/test route leaks production info.
+* Run build/typecheck/tests again.
+
+14. Add internal launch status page or script if practical
+    If easy and safe:
+
+* Create a super-admin-only Launch Readiness page or CLI script.
+* It should check:
+
+  * required env vars present
+  * auth configured
+  * Stripe configured
+  * Twilio configured
+  * A2P_READY status
+  * CRON_SECRET present
+  * database reachable
+  * production URL set
+  * debug routes locked
+  * recent failed sends
+* It must not expose secret values.
+
+15. Final output required
+    After implementing, produce:
+
+* LAUNCH_HARDENING_REPORT.md
+* SOURCE_OF_TRUTH_REPORT.md
+* SECURITY_ROUTE_AUDIT.md
+* PRODUCTION_ENV_CHECKLIST.md
+* FINAL_LAUNCH_SMOKE_TEST.md
+
+Final report must include:
+
+* what was fixed
+* files changed
+* tests added/updated
+* commands run and exact results
+* remaining blockers
+* whether ready for demos
+* whether ready for first paid pilot
+* whether ready for full public launch
+* what Preston must personally do outside the codebase
+
+Success criteria:
+
+* Typecheck passes.
+* Production build passes.
+* Tests pass or every failing test has a clear non-code reason.
+* No P0 launch blocker remains.
+* No outbound SMS can bypass the real send gate.
+* STOP and natural opt-outs persist.
+* CANCEL does not opt out.
+* First outbound SMS always includes identity + STOP disclosure.
+* Unknown/opted-out consent is never auto-upgraded incorrectly.
+* Production env docs are complete.
+* Final smoke test checklist is clear enough for a non-engineer founder to run.
+
+Do not ask me questions unless truly blocking. Make the safest launch-first decision and document it.

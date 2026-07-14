@@ -1,0 +1,97 @@
+You are working inside the updated LeadHandler.ai codebase. Do not add new features yet. This task is a stabilization/idempotency pass for the new commitment accountability work.
+
+Goal:
+Make the post-qualification/commitment flow run exactly once per commitment. No duplicate tasks, no duplicate lead confirmation SMS, no duplicate agent handoff, no duplicate calendar event, no duplicate downstream webhook/CRM side effects.
+
+First inspect these files:
+- src/lib/commitment/ensure-accountability.ts
+- src/lib/commitment/confirmation.ts
+- src/lib/commitment/confirmation-sms.ts
+- src/lib/pipeline/downstream.ts
+- src/lib/calendar/availability.ts
+- src/app/api/webhooks/retell/route.ts
+- src/lib/pipeline/ingest.ts
+- drizzle migrations
+
+Fix the following:
+
+1. Single post-commitment owner
+   Decide and enforce this structure:
+   - ensureCommittedLeadAccountability owns only:
+     state updates, routing, assignment/team queue, task creation/update, owner escalation, lead_events.
+   - runPostCommitmentFlow owns only:
+     lead confirmation SMS, agent handoff notification, calendar event creation.
+   - SMS/free-form handlers should not directly send agent handoff or create calendar events if runPostCommitmentFlow/downstream will also do it.
+   - Avoid calling runPostQualificationDownstream in a way that re-runs post-commitment side effects after the SMS handler already did them.
+
+2. Add idempotency keys/guards
+   Add durable guards so these only happen once per lead commitment:
+   - commitment accepted event
+   - active commitment task
+   - lead confirmation SMS
+   - agent handoff notification
+   - owner escalation notification
+   - calendar event
+   - downstream committed webhook/CRM push if applicable
+
+   Use existing message metadata, notification logs, lead metadata, task metadata, or lead_events where appropriate. Do not create a giant duplicate system if existing tables can support this.
+
+3. Calendar event idempotency
+   Store calendarEventId or equivalent metadata on the task or lead commitment metadata.
+   Before creating a calendar event, check if one already exists for this commitment.
+   Calendar event creation should happen in only one place.
+
+4. Messaging Service support
+   In runPostCommitmentFlow and any lead-facing confirmation SMS logic, support both:
+   - brokerage.twilioFromNumber
+   - brokerage.twilioMessagingServiceSid
+
+   Do not skip lead confirmation just because twilioFromNumber is null if a Messaging Service SID exists.
+
+5. Fix migration numbering
+   There are two 0041 migrations:
+   - 0041_compliance_optout_consent.sql
+   - 0041_weekly_report_recipients.sql
+
+   Rename/resequence so migration order is clean, likely making weekly report recipients 0042. Update Drizzle metadata/journal/snapshot as needed. Verify migrations apply cleanly.
+
+6. Update duplicate lead consent handling
+   In src/lib/pipeline/ingest.ts, when an incoming webhook/CRM lead matches an existing lead, update consent proof fields if the incoming payload has better consent data:
+   - consentStatus
+   - consentSource
+   - consentSourceUrl
+   - consentTimestamp
+   - consentTextVersion
+   - consentCapturedBy
+   - sendingPhoneNumber if relevant
+
+7. Add tests specifically for duplicate side effects
+   Add tests proving:
+   - Lead replies "1" and only one active commitment task exists.
+   - Lead replies "1" and only one lead confirmation SMS is sent.
+   - Lead replies "1" and only one agent handoff notification is sent.
+   - Calendar verified commitment creates only one calendar event.
+   - Calling ensureCommittedLeadAccountability twice updates the same task instead of creating duplicates.
+   - Calling downstream after SMS commitment does not duplicate post-commitment side effects.
+   - Retell commitment uses the same final post-commitment path and does not duplicate.
+   - Messaging Service-only brokerage can still send lead confirmation.
+   - Duplicate CRM import upgrades consent fields instead of leaving them unknown.
+
+8. Validation
+   Run:
+   - typecheck
+   - tests
+   - build
+
+   Report:
+   - files changed
+   - migration changes
+   - tests added/updated
+   - commands passed
+   - commands failed
+   - any remaining TODOs
+
+Do not redesign UI.
+Do not touch the marketing site.
+Do not add new dashboard features.
+This is only a reliability/idempotency cleanup.

@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { db } from "@/lib/db";
-import { leads } from "@/lib/db/schema";
+import { leads, ownerAuditLog } from "@/lib/db/schema";
 import { eq, and } from "drizzle-orm";
 import { enqueueInboundJob, runInboundJob } from "@/lib/inbound/jobs";
 import { validateTwilioSignature } from "@/lib/twilio-validate";
@@ -50,7 +50,7 @@ async function applyOptOutScoped(opts: {
   optedOut: boolean;
   conversationState?: string;
   messagingServiceSid?: string | null;
-}) {
+}): Promise<string | null> {
   try {
     const route = await resolveBrokerageForTwilioInbound({
       to: opts.sendingNumber,
@@ -111,8 +111,48 @@ async function applyOptOutScoped(opts: {
         `[twilio-webhook] No brokerage matched sender ${opts.sendingNumber} for ${opts.leadPhone} — refusing global lead.optedOut mutation`,
       );
     }
+    return brokerage?.id ?? null;
   } catch (err) {
     console.error("[twilio-webhook] Failed to apply scoped opt-out:", err);
+    return null;
+  }
+}
+
+async function resolveKeywordBrokerage(payload: Record<string, string>): Promise<string | null> {
+  const route = await resolveBrokerageForTwilioInbound({
+    to: payload.To,
+    from: payload.From,
+    messagingServiceSid: payload.MessagingServiceSid ?? null,
+    allowLeadPhoneFallback: true,
+    requireConfiguredNumber: false,
+  });
+  return route.ok && route.brokerage ? route.brokerage.id : null;
+}
+
+async function recordKeywordEvidence(
+  brokerageId: string | null,
+  keyword: "stop" | "start" | "help",
+  providerMessageSid?: string,
+): Promise<void> {
+  if (!brokerageId) return;
+  try {
+    await db.insert(ownerAuditLog).values({
+      actorUserId: "system:twilio",
+      brokerageId,
+      action: "pilot.sms_keyword_verified",
+      metadata: {
+        keyword,
+        providerMessageSid: providerMessageSid || null,
+        signedProviderCallback: true,
+      },
+    });
+  } catch (err) {
+    // Keyword behavior must still return its carrier response if readiness
+    // evidence storage is temporarily unavailable.
+    console.warn(
+      `[twilio-webhook] Could not persist ${keyword.toUpperCase()} verification evidence:`,
+      err instanceof Error ? err.message : err,
+    );
   }
 }
 
@@ -176,30 +216,33 @@ export async function POST(req: NextRequest) {
     const keyword = payload.Body.trim().toUpperCase();
 
     if (STOP_KEYWORDS.has(keyword)) {
-      await applyOptOutScoped({
+      const brokerageId = await applyOptOutScoped({
         leadPhone: payload.From,
         sendingNumber: payload.To,
         optedOut: true,
         conversationState: "opted_out",
         messagingServiceSid: payload.MessagingServiceSid ?? null,
       });
+      await recordKeywordEvidence(brokerageId, "stop", payload.MessageSid);
       console.info(`[twilio-webhook] STOP received from=${payload.From} to=${payload.To}`);
       return twimlResponse(TWIML_OPTOUT_CONFIRM);
     }
 
     if (UNSTOP_KEYWORDS.has(keyword)) {
-      await applyOptOutScoped({
+      const brokerageId = await applyOptOutScoped({
         leadPhone: payload.From,
         sendingNumber: payload.To,
         optedOut: false,
         conversationState: "ai_conversing",
         messagingServiceSid: payload.MessagingServiceSid ?? null,
       });
+      await recordKeywordEvidence(brokerageId, "start", payload.MessageSid);
       console.info(`[twilio-webhook] UNSTOP received from=${payload.From} to=${payload.To}`);
       return twimlResponse(TWIML_EMPTY);
     }
 
     if (HELP_KEYWORDS.has(keyword)) {
+      await recordKeywordEvidence(await resolveKeywordBrokerage(payload), "help", payload.MessageSid);
       console.info("[twilio-webhook] HELP received");
       return twimlResponse(TWIML_HELP);
     }

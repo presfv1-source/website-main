@@ -448,10 +448,13 @@ export function buildTrustCenterReport(
   let max = 0;
   let failing = 0;
   let warning = 0;
+  let pausedCount = 0;
   for (const item of allItems) {
     max += item.weight;
-    if (item.status === "ready" || item.status === "test_mode" || item.status === "paused") {
+    if (item.status === "ready" || item.status === "test_mode") {
       earned += item.weight;
+    } else if (item.status === "paused") {
+      pausedCount += 1;
     } else if (item.status === "needs_attention") {
       if (item.halfCreditOnWarn) earned += item.weight / 2;
       warning += 1;
@@ -462,9 +465,13 @@ export function buildTrustCenterReport(
 
   const score = Math.round((earned / Math.max(max, 1)) * 100);
   const status: TrustCenterReport["status"] =
-    score >= 90 && failing === 0 ? "ready" : score >= 70 ? "almost_ready" : "needs_setup";
+    score >= 90 && failing === 0 && pausedCount === 0
+      ? "ready"
+      : score >= 70
+        ? "almost_ready"
+        : "needs_setup";
 
-  const fixesNeeded = failing + warning;
+  const fixesNeeded = failing + warning + pausedCount;
   const summary =
     status === "ready"
       ? `Launch readiness ${score} — ready to go live.`
@@ -480,7 +487,7 @@ export function buildTrustCenterReport(
     status,
     summary,
     itemsFailing: failing,
-    itemsWarning: warning,
+    itemsWarning: warning + pausedCount,
     items: allItems,
     sections,
     a2pLiveStatus: a2p.liveStatus,

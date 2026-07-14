@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { getSession } from "@/lib/auth";
 import { resolveBrokerage } from "@/lib/db/queries";
 import { db } from "@/lib/db/index";
-import { leads, agentTasks } from "@/lib/db/schema";
+import { leads, agentTasks, brokerages } from "@/lib/db/schema";
 import { eq, and, sql, gte, desc } from "drizzle-orm";
 import { computeLeadScore } from "@/lib/pipeline/scoring";
 import { buildHandoffPacket } from "@/lib/handoff/packet";
@@ -12,6 +12,10 @@ export async function GET() {
     const session = await getSession();
     if (!session) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    }
+    const effectiveRole = session.effectiveRole ?? session.role;
+    if (effectiveRole !== "agent") {
+      return NextResponse.json({ error: "Agent access required" }, { status: 403 });
     }
 
     const agentId = session.dbUserId ?? session.agentId;
@@ -24,6 +28,14 @@ export async function GET() {
       const brokerage = await resolveBrokerage(session.userId);
       brokerageId = brokerage.id;
     }
+    const [pilotState] = await db
+      .select({
+        messagingPaused: brokerages.messagingPaused,
+        routingPaused: brokerages.routingPaused,
+      })
+      .from(brokerages)
+      .where(eq(brokerages.id, brokerageId))
+      .limit(1);
 
     const now = new Date();
     const todayStart = new Date(now.getFullYear(), now.getMonth(), now.getDate());
@@ -287,6 +299,7 @@ export async function GET() {
     });
 
     return NextResponse.json({
+      pilot_paused: !!pilotState?.messagingPaused || !!pilotState?.routingPaused,
       stats: {
         leads_this_week: stats.leads_this_week,
         conversions: stats.conversions,

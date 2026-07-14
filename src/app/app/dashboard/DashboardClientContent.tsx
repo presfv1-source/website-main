@@ -20,6 +20,7 @@ import { useLivePoll } from "@/hooks/useLivePoll";
 import { useOpenLead } from "@/lib/ui/lead-route";
 import { humanizeCommitmentDetail, humanizeText } from "@/lib/humanize-status";
 import { cn } from "@/lib/utils";
+import type { PilotReadinessReport } from "@/lib/pilot-readiness";
 import type {
   ActionQueueItem,
   AppointmentTodayItem,
@@ -107,6 +108,8 @@ function BrokerDashboard({
   const [data, setData] = useState<OverviewData | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(false);
+  const [pilotReport, setPilotReport] = useState<PilotReadinessReport | null>(null);
+  const [pilotReportError, setPilotReportError] = useState(false);
   const [aiModalLeadId, setAiModalLeadId] = useState<string | null>(null);
   const activeRequestRef = useRef<AbortController | null>(null);
 
@@ -138,6 +141,32 @@ function BrokerDashboard({
     return () => activeRequestRef.current?.abort();
   }, [fetchData]);
   useLivePoll(fetchData, 4000);
+
+  useEffect(() => {
+    let active = true;
+    const loadPilotReadiness = async () => {
+      try {
+        const response = await fetch("/api/pilot-readiness", {
+          credentials: "include",
+          cache: "no-store",
+        });
+        const payload = await response.json();
+        if (!response.ok || !payload.success) throw new Error("Pilot readiness unavailable");
+        if (active) {
+          setPilotReport(payload.data as PilotReadinessReport);
+          setPilotReportError(false);
+        }
+      } catch {
+        if (active) setPilotReportError(true);
+      }
+    };
+    void loadPilotReadiness();
+    const interval = window.setInterval(loadPilotReadiness, 60_000);
+    return () => {
+      active = false;
+      window.clearInterval(interval);
+    };
+  }, []);
 
   const openLead = useOpenLead();
 
@@ -285,7 +314,7 @@ function BrokerDashboard({
         </motion.div>
 
         <motion.div variants={fadeUp}>
-          <ReliabilityStrip data={data} />
+          <ReliabilityStrip data={data} pilotReport={pilotReport} pilotReportError={pilotReportError} />
         </motion.div>
       </motion.div>
 
@@ -605,13 +634,46 @@ function ProofMetric({ label, value }: { label: string; value: string | number }
   );
 }
 
-function ReliabilityStrip({ data }: { data: OverviewData }) {
+function ReliabilityStrip({
+  data,
+  pilotReport,
+  pilotReportError,
+}: {
+  data: OverviewData;
+  pilotReport: PilotReadinessReport | null;
+  pilotReportError: boolean;
+}) {
   const issues =
     data.health.failedSends +
     data.health.failedNotifications +
     data.health.crm.failedSyncs +
     (data.health.routing.healthy ? 0 : 1) +
     (data.health.messaging.level === "ok" ? 0 : 1);
+  const blockedCount = pilotReport ? pilotReport.total - pilotReport.passed : 0;
+  const pilotReady = pilotReport?.decision === "monitored_pilot";
+  const pilotPaused = pilotReport?.decision === "paused";
+  const pilotBlocked = pilotReport?.decision === "blocked";
+  const heading = pilotReportError
+    ? "Pilot readiness unavailable"
+    : pilotReady
+      ? "Ready for one monitored pilot"
+      : pilotPaused
+        ? "Pilot paused"
+        : pilotBlocked
+          ? `Setup blocked — ${blockedCount} required check${blockedCount === 1 ? "" : "s"}`
+          : "Checking pilot readiness";
+  const nextBlocker = pilotReport?.gates.find((gate) => gate.status !== "pass");
+  const detail = pilotReportError
+    ? "Open the Trust Center before sending real brokerage traffic."
+    : pilotReady
+      ? "Every required launch gate has fresh production evidence. Monitor every lead."
+      : pilotPaused
+        ? "Automated texting and routing are stopped; leads, tasks, transcripts, and opt-outs are preserved."
+        : nextBlocker?.nextAction ??
+          (issues > 0
+            ? "Business texting, routing, or delivery needs attention."
+            : "Production evidence is still loading.");
+  const healthy = pilotReady && issues === 0;
 
   return (
     <section className="rounded-xl border border-border bg-white px-4 py-3 shadow-sm">
@@ -619,16 +681,16 @@ function ReliabilityStrip({ data }: { data: OverviewData }) {
         <div className="flex items-center gap-3">
           <span className={cn(
             "flex h-8 w-8 items-center justify-center rounded-lg",
-            issues > 0 ? "bg-amber-50 text-amber-700" : "bg-emerald-50 text-emerald-700",
+            healthy ? "bg-emerald-50 text-emerald-700" : "bg-amber-50 text-amber-700",
           )}>
             <ShieldCheck className="h-4 w-4" />
           </span>
           <div>
             <h2 className="text-sm font-semibold text-slate-950">
-              {issues > 0 ? "Setup needs attention" : "System is ready"}
+              {heading}
             </h2>
             <p className="text-xs text-slate-500">
-              Business texting, routing, and account setup are monitored quietly below the work queues.
+              {detail}
             </p>
           </div>
         </div>
@@ -636,7 +698,7 @@ function ReliabilityStrip({ data }: { data: OverviewData }) {
           href="/app/settings/trust-center"
           className="inline-flex items-center gap-1 self-start rounded-lg border border-border px-2.5 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 sm:self-auto"
         >
-          Check setup
+          Open Trust Center
           <ArrowRight className="h-3.5 w-3.5" />
         </Link>
       </div>

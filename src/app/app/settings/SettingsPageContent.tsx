@@ -27,11 +27,9 @@ import {
   Eye,
   EyeOff,
   Loader2,
-  Mail,
   Pencil,
   RefreshCw,
   Shield,
-  Smartphone,
   Sparkles,
   Trash2,
   Unplug,
@@ -42,8 +40,6 @@ interface SettingsPageContentProps {
   brokerage: Brokerage;
   agents: Agent[];
   demoEnabled?: boolean;
-  devToolsPhone: string;
-  integrationStatus?: { twilio: boolean; stripe?: boolean };
 }
 
 const TIMEZONES = [
@@ -95,8 +91,6 @@ export function SettingsPageContent({
   session,
   brokerage,
   demoEnabled = false,
-  devToolsPhone,
-  integrationStatus = { twilio: false },
 }: SettingsPageContentProps) {
   const router = useRouter();
   const isOwner = session?.role === "owner";
@@ -113,7 +107,7 @@ export function SettingsPageContent({
           </p>
         </header>
 
-        <IdentityRow brokerage={brokerage} isOwner={isOwner} />
+        <IdentityRow brokerage={brokerage} />
 
         {isBrokerProOrAbove && (
           <ConnectionsSection
@@ -136,8 +130,6 @@ export function SettingsPageContent({
             isOwner={!!isOwner}
             isSuperAdmin={!!isSuperAdmin}
             demoEnabled={demoEnabled}
-            devToolsPhone={devToolsPhone}
-            integrationStatus={integrationStatus}
             onRefresh={() => router.refresh()}
           />
         )}
@@ -150,13 +142,7 @@ export function SettingsPageContent({
  * Identity row — brokerage name, market area, timezone, SMS number *
  * ---------------------------------------------------------------- */
 
-function IdentityRow({
-  brokerage,
-  isOwner,
-}: {
-  brokerage: Brokerage;
-  isOwner: boolean;
-}) {
+function IdentityRow({ brokerage }: { brokerage: Brokerage }) {
   const [name, setName] = useState(brokerage.name ?? "");
   const [marketArea, setMarketArea] = useState(brokerage.marketArea ?? "");
   const [timezone, setTimezone] = useState(brokerage.timezone ?? "America/Chicago");
@@ -201,7 +187,7 @@ function IdentityRow({
   }, []);
 
   return (
-    <div className="rounded-xl border border-[#eee] bg-white p-4 sm:p-5 mb-12 shadow-[0_1px_2px_rgba(0,0,0,0.02)]">
+    <div id="business-texting" className="scroll-mt-6 rounded-xl border border-[#eee] bg-white p-4 sm:p-5 mb-12 shadow-[0_1px_2px_rgba(0,0,0,0.02)]">
       <div className="flex items-center gap-2 mb-3">
         <Building2 className="h-4 w-4 text-[#999]" />
         <span className="text-xs font-medium text-[#888] uppercase tracking-wide">Brokerage</span>
@@ -323,7 +309,7 @@ function ConnectionsSection({
   }
 
   return (
-    <section className="mb-12">
+    <section id="connections" className="scroll-mt-6 mb-12">
       <SectionHeader
         title="Connections"
         subtitle="Connect your CRM and calendar so leads flow in and appointments sync automatically."
@@ -349,7 +335,7 @@ function ConnectionsSection({
         <GoogleCalendarCard canCreateVerification={canCreateVerification} />
 
         {isOwner && showManualIntegration && (
-          <ManualApiAccordion brokerageId={brokerage.id} initialSecret={brokerage.webhookSecret ?? ""} />
+          <ManualApiAccordion initialSecret={brokerage.webhookSecret ?? ""} />
         )}
       </div>
     </section>
@@ -540,13 +526,7 @@ function GoogleCalendarCard({ canCreateVerification }: { canCreateVerification: 
   );
 }
 
-function ManualApiAccordion({
-  brokerageId: _brokerageId,
-  initialSecret,
-}: {
-  brokerageId: string;
-  initialSecret: string;
-}) {
+function ManualApiAccordion({ initialSecret }: { initialSecret: string }) {
   const [open, setOpen] = useState(false);
   const [webhookUrl, setWebhookUrl] = useState(
     typeof window !== "undefined" ? `${window.location.origin}/api/webhooks/lead` : "/api/webhooks/lead",
@@ -983,16 +963,12 @@ function AdminToolsFooter({
   isOwner,
   isSuperAdmin,
   demoEnabled,
-  devToolsPhone,
-  integrationStatus,
   onRefresh,
 }: {
   brokerage: Brokerage;
   isOwner: boolean;
   isSuperAdmin: boolean;
   demoEnabled: boolean;
-  devToolsPhone: string;
-  integrationStatus: { twilio: boolean; stripe?: boolean };
   onRefresh: () => void;
 }) {
   const [showAdmin, setShowAdmin] = useState(false);

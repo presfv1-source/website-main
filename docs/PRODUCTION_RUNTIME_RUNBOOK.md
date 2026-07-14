@@ -52,6 +52,8 @@ Create six Replit Scheduled Deployments from the production commit and secrets:
 
 Required secrets are `CRON_SECRET` (at least 32 characters) and `NEXT_PUBLIC_APP_URL` (the exact published `https://` origin). Do not also schedule each route in a second scheduler.
 
+For this pilot release, set `LEADHANDLER_RELEASE_ID=ceo-swarm-2026-07-14-v1` on the same deployment only after typecheck, the complete test suite, and the production build pass. The brokerage Pilot Readiness screen intentionally remains blocked when that exact marker is absent; a local commit or an unpublished Replit workspace is not deployment evidence.
+
 ## Post-republish proof
 
 1. Confirm the published commit contains the intended release SHA.

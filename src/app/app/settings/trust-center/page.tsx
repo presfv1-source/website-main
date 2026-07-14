@@ -5,6 +5,7 @@ import { brokerages } from "@/lib/db/schema";
 import { getSession } from "@/lib/auth";
 import { hasAtLeastRole } from "@/lib/roles";
 import { loadTrustCenterReport } from "@/lib/trust-center/signals";
+import { loadPilotReadinessReport } from "@/lib/pilot-readiness";
 import { canRunSimulator } from "@/lib/simulator/test-lead-access";
 import { TrustCenterClient } from "./TrustCenterClient";
 
@@ -30,12 +31,14 @@ export default async function TrustCenterPage() {
     }),
     loadTrustCenterReport(session.brokerageId),
   ]);
+  const pilotReport = await loadPilotReadinessReport(session.brokerageId, report);
 
   return (
     <TrustCenterClient
       initialReport={report}
+      initialPilotReport={pilotReport}
       canRunSimulator={canRunSimulator({ role }, brokerage)}
-      isOwner={role === "owner"}
+      canControlPilot={hasAtLeastRole(role, "broker")}
       initialSendTestTrafficToRealNumbers={brokerage?.sendTestTrafficToRealNumbers ?? false}
     />
   );

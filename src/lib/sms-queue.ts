@@ -258,6 +258,22 @@ export async function processRetryQueue() {
           channel: "sms",
         });
         if (!gate.allowed) {
+          if (gate.reason === "messaging_paused") {
+            // A deliberate pilot pause is a reversible hold, not a delivery
+            // failure. Keep the existing retry count and re-check the complete
+            // consent/opt-out gate after the brokerage resumes.
+            await db
+              .update(smsQueue)
+              .set({
+                status: "retry",
+                nextRetryAt: new Date(Date.now() + 5 * 60_000),
+                errorMessage: "held:messaging_paused",
+                updatedAt: new Date(),
+              })
+              .where(ownedSmsLease(item));
+            console.info(`[sms-queue] Holding retry while brokerage messaging is paused: item=${item.id}`);
+            continue;
+          }
           await db
             .update(smsQueue)
             .set({

@@ -29,13 +29,13 @@ import {
   FlaskConical,
 } from "lucide-react";
 import { DetailCard } from "@/components/app/DetailCard";
-import { SIMULATOR_BYPASS_TEXT } from "@/lib/brokerCopy";
 import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
 import { cn } from "@/lib/utils";
 import type { ChecklistItem, TrustCenterReport, TrustCenterSection } from "@/lib/trust-center/signals";
 import { BROKER_STATUS_META } from "@/lib/trust-center/copy-map";
 import type { BrokerStatus } from "@/lib/trust-center/copy-map";
+import type { PilotReadinessReport } from "@/lib/pilot-readiness";
 
 const LAST_SIM_RESULT_KEY = "lh.trustCenter.lastSimResult";
 
@@ -70,8 +70,9 @@ interface ComplianceData {
 
 interface TrustCenterClientProps {
   initialReport: TrustCenterReport;
+  initialPilotReport: PilotReadinessReport;
   canRunSimulator: boolean;
-  isOwner?: boolean;
+  canControlPilot?: boolean;
   initialSendTestTrafficToRealNumbers?: boolean;
 }
 
@@ -369,9 +370,138 @@ function ScoreRing({ score, status }: { score: number; status: TrustCenterReport
       </svg>
       <div className="absolute inset-0 flex flex-col items-center justify-center">
         <span className="text-4xl font-bold text-[#111] tabular-nums">{score}</span>
-        <span className="text-[11px] uppercase tracking-wide text-[#999] mt-1">readiness</span>
+        <span className="text-[11px] uppercase tracking-wide text-[#999] mt-1">setup</span>
       </div>
     </div>
+  );
+}
+
+function PilotDecisionCard({
+  report,
+  canControlPilot,
+  actionRunning,
+  onAction,
+}: {
+  report: PilotReadinessReport;
+  canControlPilot: boolean;
+  actionRunning: boolean;
+  onAction: (action: "pause" | "resume") => void;
+}) {
+  const ready = report.decision === "monitored_pilot";
+  const paused = report.decision === "paused";
+  const tone = ready
+    ? "border-emerald-200 bg-emerald-50"
+    : paused
+      ? "border-slate-200 bg-slate-50"
+      : "border-red-200 bg-red-50";
+  const badge = ready
+    ? "bg-emerald-700 text-white"
+    : paused
+      ? "bg-slate-700 text-white"
+      : "bg-red-700 text-white";
+  const label = ready ? "READY FOR ONE MONITORED PILOT" : paused ? "PILOT PAUSED" : "PILOT BLOCKED";
+
+  return (
+    <section aria-live="polite" aria-labelledby="pilot-decision-title" className={cn("rounded-2xl border p-4 sm:p-6", tone)}>
+      <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
+        <div className="min-w-0">
+          <span className={cn("inline-flex rounded-full px-3 py-1 text-[11px] font-bold tracking-wide", badge)}>
+            {label}
+          </span>
+          <h2 id="pilot-decision-title" className="mt-3 text-xl font-semibold text-foreground">
+            Monitored pilot decision
+          </h2>
+          <p className="mt-1 max-w-2xl text-sm text-muted-foreground">{report.summary}</p>
+          <p className="mt-2 text-xs font-medium text-foreground">
+            {report.passed} of {report.total} required evidence gates passed
+          </p>
+        </div>
+        {canControlPilot && (
+          paused ? (
+            <Button
+              type="button"
+              onClick={() => onAction("resume")}
+              disabled={actionRunning || !report.resumeAllowed}
+              className="min-h-11 shrink-0 bg-[#111] px-4 text-white hover:bg-[#2a2a2a]"
+              title={!report.resumeAllowed ? "Complete every required gate before resuming" : undefined}
+            >
+              <Play className="mr-2 h-4 w-4" />
+              Resume monitored pilot
+            </Button>
+          ) : (
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => onAction("pause")}
+              disabled={actionRunning}
+              className="min-h-11 shrink-0 border-slate-300 bg-white px-4 text-slate-800"
+            >
+              <PauseCircle className="mr-2 h-4 w-4" />
+              Pause pilot safely
+            </Button>
+          )
+        )}
+      </div>
+
+      <div className="mt-5 grid gap-3">
+        {report.gates.map((item, index) => {
+          const passed = item.status === "pass";
+          const GateIcon = passed ? CheckCircle2 : item.status === "paused" ? PauseCircle : XCircle;
+          return (
+            <div key={item.id} className="rounded-xl border border-white/80 bg-white p-4 shadow-[0_1px_2px_rgba(0,0,0,0.03)]">
+              <div className="flex items-start gap-3">
+                <div className={cn("mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-full", passed ? "bg-emerald-50 text-emerald-700" : item.status === "paused" ? "bg-slate-100 text-slate-600" : "bg-red-50 text-red-700")}>
+                  <GateIcon className="h-4 w-4" aria-hidden="true" />
+                </div>
+                <div className="min-w-0 flex-1">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <h3 className="text-sm font-semibold text-foreground">{index + 1}. {item.title}</h3>
+                    <span className={cn("rounded-full px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide", passed ? "bg-emerald-50 text-emerald-700" : item.status === "paused" ? "bg-slate-100 text-slate-600" : "bg-red-50 text-red-700")}>
+                      {passed ? "Passed" : item.status === "paused" ? "Paused" : "Blocked"}
+                    </span>
+                  </div>
+                  <p className="mt-1 text-sm text-muted-foreground">{item.detail}</p>
+                  {!passed && (
+                    <div className="mt-3 rounded-lg bg-muted/40 p-3 text-xs">
+                      <p><span className="font-semibold text-foreground">Why it matters:</span> <span className="text-muted-foreground">{item.why}</span></p>
+                      <p className="mt-1"><span className="font-semibold text-foreground">Next action:</span> <span className="text-muted-foreground">{item.nextAction}</span></p>
+                      {item.href && (
+                        <Link href={item.href} className="mt-2 inline-flex min-h-11 items-center font-semibold text-blue-700 hover:underline">
+                          Open the right screen <span aria-hidden="true" className="ml-1">→</span>
+                        </Link>
+                      )}
+                    </div>
+                  )}
+                  <dl className="mt-3 grid gap-1 text-[11px] text-muted-foreground sm:grid-cols-3">
+                    <div><dt className="inline font-semibold text-foreground">Owner: </dt><dd className="inline">{item.owner}</dd></div>
+                    <div><dt className="inline font-semibold text-foreground">Due: </dt><dd className="inline">{item.due}</dd></div>
+                    <div><dt className="inline font-semibold text-foreground">Evidence: </dt><dd className="inline">{item.evidenceAt ? new Date(item.evidenceAt).toLocaleString() : "Not recorded"}</dd></div>
+                  </dl>
+                </div>
+              </div>
+            </div>
+          );
+        })}
+      </div>
+
+      {report.latestTask && (
+        <div className="mt-4 rounded-xl border border-blue-100 bg-blue-50 p-4">
+          <p className="text-xs font-semibold uppercase tracking-wide text-blue-800">Latest controlled outcome</p>
+          <p className="mt-1 text-sm text-blue-950">
+            {report.latestTask.leadName}: {report.latestTask.taskType ?? "no task"} · owner {report.latestTask.taskOwner} · due {report.latestTask.dueAt ? new Date(report.latestTask.dueAt).toLocaleString() : "not set"}
+          </p>
+          <Link href={`/app/leads/${report.latestTask.leadId}`} className="mt-2 inline-flex min-h-11 items-center text-xs font-semibold text-blue-800 hover:underline">
+            Review transcript and next action <span aria-hidden="true" className="ml-1">→</span>
+          </Link>
+        </div>
+      )}
+
+      {paused && !report.resumeAllowed && (
+        <p className="mt-4 text-xs font-medium text-slate-700">
+          Resume stays locked until every required gate passes. Inbound records continue to be kept; queued texts are held without consuming retries.
+        </p>
+      )}
+    </section>
   );
 }
 
@@ -488,9 +618,10 @@ function TestActivityPanel({
   );
 }
 
-export function TrustCenterClient({ initialReport, canRunSimulator, isOwner = false, initialSendTestTrafficToRealNumbers = false }: TrustCenterClientProps) {
+export function TrustCenterClient({ initialReport, initialPilotReport, canRunSimulator, canControlPilot = false, initialSendTestTrafficToRealNumbers = false }: TrustCenterClientProps) {
   const router = useRouter();
   const [report, setReport] = useState<TrustCenterReport>(initialReport);
+  const [pilotReport, setPilotReport] = useState<PilotReadinessReport>(initialPilotReport);
   const [isRefreshing, startRefresh] = useTransition();
   const [simRunning, setSimRunning] = useState(false);
   const [cleanupRunning, setCleanupRunning] = useState(false);
@@ -498,6 +629,7 @@ export function TrustCenterClient({ initialReport, canRunSimulator, isOwner = fa
   const [lastResult, setLastResult] = useState<SimulatorResult | null>(null);
   const [sendTestToReal, setSendTestToReal] = useState(initialSendTestTrafficToRealNumbers);
   const [updatingTestTraffic, setUpdatingTestTraffic] = useState(false);
+  const [pilotActionRunning, setPilotActionRunning] = useState(false);
 
   useEffect(() => {
     try {
@@ -521,15 +653,50 @@ export function TrustCenterClient({ initialReport, canRunSimulator, isOwner = fa
   function refresh() {
     startRefresh(async () => {
       try {
-        const res = await fetch("/api/trust-center", { credentials: "include", cache: "no-store" });
-        const data = await res.json();
-        if (res.ok && data.success) setReport(data.data as TrustCenterReport);
-        else toast.error(data.error?.message ?? "Failed to refresh");
+        const [trustRes, pilotRes] = await Promise.all([
+          fetch("/api/trust-center", { credentials: "include", cache: "no-store" }),
+          fetch("/api/pilot-readiness", { credentials: "include", cache: "no-store" }),
+        ]);
+        const [trustData, pilotData] = await Promise.all([trustRes.json(), pilotRes.json()]);
+        if (trustRes.ok && trustData.success) setReport(trustData.data as TrustCenterReport);
+        else toast.error(trustData.error?.message ?? "Failed to refresh setup checks");
+        if (pilotRes.ok && pilotData.success) setPilotReport(pilotData.data as PilotReadinessReport);
+        else toast.error(pilotData.error?.message ?? pilotData.error ?? "Failed to refresh pilot checks");
       } catch {
         toast.error("Failed to refresh");
       }
       router.refresh();
     });
+  }
+
+  async function pilotAction(action: "pause" | "resume") {
+    const prompt = action === "pause"
+      ? "Pause automated texting and lead routing? Existing leads, transcripts, tasks, and opt-outs will be preserved."
+      : "Resume the monitored pilot? Every evidence gate will be checked again first.";
+    if (!confirm(prompt)) return;
+    setPilotActionRunning(true);
+    try {
+      const res = await fetch("/api/pilot-readiness", {
+        method: "POST",
+        credentials: "include",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          action,
+          confirm: action === "pause" ? "PAUSE_MONITORED_PILOT" : "RESUME_MONITORED_PILOT",
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok || !data.success) {
+        throw new Error(data.error?.message ?? data.error ?? "Pilot state could not be changed");
+      }
+      setPilotReport(data.data as PilotReadinessReport);
+      toast.success(action === "pause" ? "Pilot paused safely" : "Monitored pilot resumed");
+      refresh();
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Pilot state could not be changed");
+    } finally {
+      setPilotActionRunning(false);
+    }
   }
 
   async function runSimulator() {
@@ -629,10 +796,10 @@ export function TrustCenterClient({ initialReport, canRunSimulator, isOwner = fa
 
   const statusCopy =
     report.status === "ready"
-      ? "You're ready to launch."
+      ? "Core setup items are complete."
       : report.status === "almost_ready"
-      ? "Almost there — finish the items below to go live with confidence."
-      : "Setup incomplete — these items need attention before launch.";
+      ? "Core setup is almost complete."
+      : "Core setup still needs attention.";
 
   const readyCount = report.items.filter((i) => i.status === "ready" || i.status === "test_mode").length;
 
@@ -658,8 +825,15 @@ export function TrustCenterClient({ initialReport, canRunSimulator, isOwner = fa
       </div>
 
       <div className="max-w-5xl mx-auto px-6 sm:px-8 lg:px-10 py-8 sm:py-10 space-y-6">
+        <PilotDecisionCard
+          report={pilotReport}
+          canControlPilot={canControlPilot}
+          actionRunning={pilotActionRunning}
+          onAction={pilotAction}
+        />
+
         <DetailCard
-          title="Launch Readiness"
+          title="Setup progress"
           icon={<Sparkles className="h-4 w-4 text-blue-500" />}
           accentColor="blue"
           headerAction={
@@ -676,10 +850,12 @@ export function TrustCenterClient({ initialReport, canRunSimulator, isOwner = fa
           }
         >
           <div className="flex flex-col sm:flex-row items-center sm:items-start gap-6">
-            <ScoreRing score={report.score} status={report.status} />
+              <ScoreRing score={report.score} status={report.status} />
             <div className="flex-1 min-w-0">
               <p className="text-base font-semibold text-[#111]">{statusCopy.replace(/'/g, "\u2019")}</p>
-              <p className="text-sm text-[#666] mt-1">{report.summary}</p>
+              <p className="text-sm text-[#666] mt-1">
+                This score helps finish configuration. It does not override the evidence-based pilot decision above.
+              </p>
               <div className="mt-4 flex flex-wrap gap-2">
                 <span className="inline-flex items-center gap-1.5 rounded-full bg-red-50 px-2.5 py-1 text-xs font-medium text-red-700">
                   <XCircle className="h-3 w-3" />
@@ -707,7 +883,7 @@ export function TrustCenterClient({ initialReport, canRunSimulator, isOwner = fa
         {report.sections.map((section) => {
           if (section.id === "texting_permission") {
             return (
-              <div key={section.id} data-testid={`section-${section.id}`}>
+              <div id="consent" className="scroll-mt-6" key={section.id} data-testid={`section-${section.id}`}>
                 <SectionCard section={section}>
                   <ComplianceCard />
                 </SectionCard>
@@ -717,7 +893,7 @@ export function TrustCenterClient({ initialReport, canRunSimulator, isOwner = fa
 
           if (section.id === "reports") {
             return (
-              <div key={section.id} data-testid={`section-${section.id}`}>
+              <div id="controlled-test" className="scroll-mt-6" key={section.id} data-testid={`section-${section.id}`}>
                 <SectionCard section={section}>
                   {canRunSimulator && (
                     <div className="mt-2 space-y-4">
@@ -725,7 +901,7 @@ export function TrustCenterClient({ initialReport, canRunSimulator, isOwner = fa
                         Runs a fake inbound text → AI offers two slots → reply selects one → accountability
                         task is created and routed. Texts are sandboxed and never reach a real device.
                       </p>
-                      {isOwner && (
+                      {canControlPilot && (
                         <div className="rounded-xl border border-amber-200 bg-amber-50 p-3 flex items-start gap-3">
                           <FlaskConical className="h-4 w-4 text-amber-600 shrink-0 mt-0.5" />
                           <div className="flex-1 min-w-0">
@@ -761,7 +937,12 @@ export function TrustCenterClient({ initialReport, canRunSimulator, isOwner = fa
           }
 
           return (
-            <div key={section.id} data-testid={`section-${section.id}`}>
+            <div
+              id={section.id === "text_messaging" ? "delivery" : undefined}
+              className={section.id === "text_messaging" ? "scroll-mt-6" : undefined}
+              key={section.id}
+              data-testid={`section-${section.id}`}
+            >
               <SectionCard section={section} />
             </div>
           );

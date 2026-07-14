@@ -200,7 +200,6 @@ export default function OnboardingPage() {
   const [provisionError, setProvisionError] = useState<string | null>(null);
   const [portExisting, setPortExisting] = useState(false);
   const [portNumber, setPortNumber] = useState("");
-  const [brokerageId, setBrokerageId] = useState<string | null>(null);
 
   const [agentCount, setAgentCount] = useState(8);
   const [invites, setInvites] = useState<Array<{ email: string; role: "broker" | "agent" }>>([]);
@@ -259,7 +258,6 @@ export default function OnboardingPage() {
       .then((d) => {
         const b = d?.data;
         if (!b) return;
-        if (b.id) setBrokerageId(b.id);
         if (b.twilioFromNumber) setSmsNumber(b.twilioFromNumber);
         if (b.conversationStyle) setConversationStyle(b.conversationStyle);
         if (b.name) setBrokerage((p) => ({ ...p, name: b.name }));
@@ -446,20 +444,6 @@ export default function OnboardingPage() {
     setLoading(true);
     setInlineMsg(null);
     try {
-      try {
-        await fetch("/api/v2/brokerage", {
-          method: "PATCH",
-          headers: { "Content-Type": "application/json" },
-          credentials: "include",
-          body: JSON.stringify({
-            importConsentSource,
-            importConsentOverride,
-            assumeConsentForCrmImports: importConsentOverride,
-          }),
-        });
-      } catch {
-        /* non-blocking — onboarding completion proceeds */
-      }
       const res = await fetch("/api/onboarding", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -475,7 +459,7 @@ export default function OnboardingPage() {
       });
       const data = await res.json();
       if (data.success) {
-        router.push("/app/dashboard");
+        router.push(data.data?.next ?? "/app/settings/trust-center");
         router.refresh();
       } else {
         setInlineMsg({ type: "error", text: data.error?.message ?? "Failed" });
@@ -927,8 +911,8 @@ export default function OnboardingPage() {
           {step === 4 && (
             <StepCard key="launch">
               <StepHeader
-                title="AI preferences &amp; launch"
-                subtitle="Configure your AI, review your setup, and go live."
+                title="AI preferences &amp; controlled test"
+                subtitle="Finish setup, then verify the full workflow before real leads are enabled."
               />
               <StepBody>
                 <div className="space-y-3">
@@ -1144,9 +1128,9 @@ export default function OnboardingPage() {
                   className="flex-1 bg-gradient-to-r from-blue-600 to-blue-500 hover:from-blue-700 hover:to-blue-600 text-white gap-2 h-12 text-sm font-medium shadow-lg shadow-blue-500/25 disabled:opacity-50"
                 >
                   {loading ? (
-                    <><Loader2 className="h-4 w-4 animate-spin" /> Launching…</>
+                    <><Loader2 className="h-4 w-4 animate-spin" /> Finishing setup…</>
                   ) : (
-                    <><Rocket className="h-4 w-4" /> Launch LeadHandler</>
+                    <><Rocket className="h-4 w-4" /> Finish setup and run tests</>
                   )}
                 </Button>
               </StepFooter>

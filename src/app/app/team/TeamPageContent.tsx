@@ -46,26 +46,30 @@ export function TeamPageContent({
 
       {/* Section 1 — how new leads are assigned (modes, AI follow-up, rules,
           rotation order, fallback). */}
-      <RoutingPageContent
-        embedded
-        agents={agentsForRoutingTab}
-        demoEnabled={isDemo}
-        dbFetchError={dbFetchError}
-        hasBrokerage={hasBrokerage}
-      />
+      <section id="routing" className="scroll-mt-6">
+        <RoutingPageContent
+          embedded
+          agents={agentsForRoutingTab}
+          demoEnabled={isDemo}
+          dbFetchError={dbFetchError}
+          hasBrokerage={hasBrokerage}
+        />
+      </section>
 
       <div className="border-t border-border" />
 
       {/* Section 2 — your team: roster, availability, capacity, per-agent
           drawer, invite/remove. */}
-      <AgentsPageContent
-        embedded
-        agents={agentsForAgentsTab}
-        dbFetchError={dbFetchError}
-        showEmptyState={showEmptyState}
-        isDemo={isDemo}
-        isOwner={isOwner}
-      />
+      <section id="agents" className="scroll-mt-6">
+        <AgentsPageContent
+          embedded
+          agents={agentsForAgentsTab}
+          dbFetchError={dbFetchError}
+          showEmptyState={showEmptyState}
+          isDemo={isDemo}
+          isOwner={isOwner}
+        />
+      </section>
     </div>
   );
 }

@@ -19,6 +19,7 @@ import {
   Loader2,
   PhoneCall,
   Phone,
+  PauseCircle,
   RotateCcw,
   CheckSquare,
   Bot,
@@ -93,6 +94,7 @@ interface CommittedTask {
 }
 
 interface AgentData {
+  pilot_paused?: boolean;
   stats: {
     leads_this_week: number;
     conversions: number;
@@ -176,7 +178,7 @@ export function AgentDashboard({ firstName }: AgentDashboardProps) {
   useEffect(() => {
     fetchData();
   }, [fetchData]);
-  useLivePoll(fetchData, 4000);
+  useLivePoll(fetchData, 15000);
 
   function openDrawer(leadId: string) {
     openLead(leadId);
@@ -215,7 +217,7 @@ export function AgentDashboard({ firstName }: AgentDashboardProps) {
     );
   }
 
-  const { stats, active_leads, recent_handoffs, committed_tasks: rawTasks } = data;
+  const { stats, active_leads, recent_handoffs, committed_tasks: rawTasks, pilot_paused: pilotPaused = false } = data;
   const committed_tasks = rawTasks ?? [];
   const nextLead = active_leads[0];
 
@@ -236,15 +238,27 @@ export function AgentDashboard({ firstName }: AgentDashboardProps) {
           />
         </motion.div>
 
+        {pilotPaused && (
+          <motion.div variants={fadeUp} role="status" className="rounded-2xl border border-slate-200 bg-slate-50 p-4">
+            <div className="flex items-start gap-3">
+              <PauseCircle className="mt-0.5 h-5 w-5 shrink-0 text-slate-600" />
+              <div>
+                <p className="text-sm font-semibold text-slate-900">Brokerage pilot is paused</p>
+                <p className="mt-1 text-xs text-slate-600">You can still review leads and complete task outcomes. New texts and routing stay off until the broker resumes the monitored pilot.</p>
+              </div>
+            </div>
+          </motion.div>
+        )}
+
         <motion.div variants={fadeUp}>
           <GlowCard accent="blue" padding>
-            <div className="flex items-center justify-between">
-              <div className="flex items-center gap-3">
+            <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+              <div className="flex min-w-0 items-center gap-3">
                 <div className="h-10 w-10 rounded-xl bg-blue-50 flex items-center justify-center">
                   <Zap className="h-5 w-5 text-blue-600" />
                 </div>
-                <div>
-                  <p className="text-lg font-semibold font-display text-[#222]">
+                <div className="min-w-0">
+                  <p className="text-base font-semibold font-display text-[#222] sm:text-lg">
                     {stats.new_qualified > 0
                       ? `You have ${stats.new_qualified} new qualified lead${stats.new_qualified === 1 ? "" : "s"}`
                       : "No new qualified leads today"}
@@ -257,7 +271,7 @@ export function AgentDashboard({ firstName }: AgentDashboardProps) {
               {nextLead && (
                 <button
                   onClick={() => openDrawer(nextLead.id)}
-                  className="inline-flex items-center gap-2 px-4 py-2 bg-blue-600 text-white text-sm font-medium rounded-lg hover:bg-blue-700 transition-colors shrink-0"
+                  className="inline-flex min-h-11 w-full shrink-0 items-center justify-center gap-2 rounded-lg bg-blue-600 px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-blue-700 sm:w-auto"
                 >
                   View Next Lead
                   <ArrowRight className="h-4 w-4" />
@@ -315,6 +329,7 @@ export function AgentDashboard({ firstName }: AgentDashboardProps) {
                     lead={lead}
                     onOpen={() => openDrawer(lead.id)}
                     onRefresh={fetchData}
+                    messagingPaused={pilotPaused}
                   />
                 ))}
               </div>
@@ -383,10 +398,12 @@ function HandoffCard({
   lead,
   onOpen,
   onRefresh,
+  messagingPaused,
 }: {
   lead: ActiveLead;
   onOpen: () => void;
   onRefresh: () => void;
+  messagingPaused: boolean;
 }) {
   const [submitting, setSubmitting] = useState(false);
   const [handingBack, setHandingBack] = useState(false);
@@ -549,7 +566,7 @@ function HandoffCard({
                 disabled={submitting}
                 onClick={() => setSelectedOutcome(selectedOutcome === opt.value ? "" : opt.value)}
                 className={cn(
-                  "text-[10px] font-medium px-2 py-0.5 rounded-full border transition-colors disabled:opacity-50",
+                  "min-h-11 text-[11px] font-medium px-3 py-1.5 rounded-lg border transition-colors disabled:opacity-50",
                   selectedOutcome === opt.value
                     ? opt.color + " ring-1 ring-offset-0 ring-current"
                     : "border-[#e8e8e8] bg-white text-[#666] hover:border-[#ccc]"
@@ -572,7 +589,7 @@ function HandoffCard({
                 type="button"
                 disabled={submitting}
                 onClick={handleOutcomeSubmit}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#111] text-white text-[11px] font-semibold hover:bg-[#222] transition-colors disabled:opacity-50"
+                className="inline-flex min-h-11 items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#111] text-white text-[11px] font-semibold hover:bg-[#222] transition-colors disabled:opacity-50"
               >
                 {submitting ? <Loader2 className="h-3 w-3 animate-spin" /> : <CheckSquare className="h-3 w-3" />}
                 Confirm Outcome
@@ -593,15 +610,16 @@ function HandoffCard({
         <button
           type="button"
           onClick={() => setShowCompose((v) => !v)}
-          className="inline-flex items-center gap-1.5 text-[11px] font-semibold px-3 py-1.5 rounded-lg bg-[#111] text-white hover:bg-[#222] transition-colors"
+          disabled={messagingPaused}
+          className="inline-flex min-h-11 flex-1 items-center justify-center gap-1.5 text-[11px] font-semibold px-3 py-1.5 rounded-lg bg-[#111] text-white hover:bg-[#222] transition-colors disabled:cursor-not-allowed disabled:opacity-50 sm:flex-none"
         >
           <Phone className="h-3 w-3" />
-          Contact Lead
+          {messagingPaused ? "Texting Paused" : "Contact Lead"}
         </button>
         <button
           type="button"
           onClick={onOpen}
-          className="inline-flex items-center gap-1.5 text-[11px] font-medium px-3 py-1.5 rounded-lg border border-[#e8e8e8] bg-white text-[#444] hover:border-[#ccc] hover:bg-[#fafafa] transition-colors"
+          className="inline-flex min-h-11 flex-1 items-center justify-center gap-1.5 text-[11px] font-medium px-3 py-1.5 rounded-lg border border-[#e8e8e8] bg-white text-[#444] hover:border-[#ccc] hover:bg-[#fafafa] transition-colors sm:flex-none"
         >
           <CheckSquare className="h-3 w-3 text-green-500" />
           Update Outcome
@@ -610,7 +628,7 @@ function HandoffCard({
           type="button"
           onClick={handleHandBack}
           disabled={handingBack}
-          className="inline-flex items-center gap-1.5 text-[11px] font-medium px-3 py-1.5 rounded-lg border border-[#e8e8e8] bg-white text-[#444] hover:border-blue-300 hover:text-blue-600 hover:bg-blue-50 transition-colors disabled:opacity-50"
+          className="inline-flex min-h-11 flex-1 items-center justify-center gap-1.5 text-[11px] font-medium px-3 py-1.5 rounded-lg border border-[#e8e8e8] bg-white text-[#444] hover:border-blue-300 hover:text-blue-600 hover:bg-blue-50 transition-colors disabled:opacity-50 sm:flex-none"
         >
           {handingBack ? (
             <Loader2 className="h-3 w-3 animate-spin" />
@@ -622,14 +640,14 @@ function HandoffCard({
         <button
           type="button"
           onClick={onOpen}
-          className="inline-flex items-center gap-1.5 text-[11px] font-medium px-3 py-1.5 rounded-lg border border-[#e8e8e8] bg-white text-[#999] hover:text-[#555] hover:border-[#ccc] transition-colors ml-auto"
+          className="inline-flex min-h-11 flex-1 items-center justify-center gap-1.5 text-[11px] font-medium px-3 py-1.5 rounded-lg border border-[#e8e8e8] bg-white text-[#999] hover:text-[#555] hover:border-[#ccc] transition-colors sm:ml-auto sm:flex-none"
         >
           Full View
           <ArrowRight className="h-3 w-3" />
         </button>
       </div>
 
-      {showCompose && (
+      {showCompose && !messagingPaused && (
         <div className="mt-3">
           <ComposeInline leadId={lead.id} leadPhone={lead.phone} onSent={() => { setShowCompose(false); onRefresh(); }} />
         </div>
@@ -687,7 +705,8 @@ function ComposeInline({ leadId, leadPhone, onSent }: { leadId: string; leadPhon
       <button
         type="submit"
         disabled={sending || !body.trim()}
-        className="shrink-0 px-3 py-2 bg-[#111] text-white rounded-xl hover:bg-[#222] transition-colors disabled:opacity-50"
+        aria-label="Send message"
+        className="min-h-11 min-w-11 shrink-0 px-3 py-2 bg-[#111] text-white rounded-xl hover:bg-[#222] transition-colors disabled:opacity-50"
       >
         {sending ? <Loader2 className="h-4 w-4 animate-spin" /> : <Bot className="h-4 w-4" />}
       </button>
@@ -771,8 +790,13 @@ function AgentCommittedTasks({
 
           return (
             <div key={task.taskId} className="px-5 py-3.5 hover:bg-[#fafafa] transition-colors group">
-              <div className="flex items-start gap-3">
-                <div className="flex-1 min-w-0 cursor-pointer" onClick={() => onOpenLead(task.leadId)}>
+              <div className="flex flex-col items-stretch gap-3 sm:flex-row sm:items-start">
+                <button
+                  type="button"
+                  className="min-h-11 min-w-0 flex-1 text-left"
+                  onClick={() => onOpenLead(task.leadId)}
+                  aria-label={`Open ${task.leadName} task`}
+                >
                   <div className="flex items-center gap-2 flex-wrap">
                     <span className="text-[13px] font-semibold text-[#222] group-hover:text-blue-600 transition-colors">
                       {task.leadName}
@@ -809,12 +833,12 @@ function AgentCommittedTasks({
                     )}
                     <span className="text-[11px] text-[#bbb] capitalize">{task.taskType}</span>
                   </div>
-                </div>
-                <div className="flex items-center gap-2 shrink-0 mt-1">
+                </button>
+                <div className="flex w-full shrink-0 items-center gap-2 sm:mt-1 sm:w-auto">
                   {!isCompleted && (
-                    <div className="relative">
+                    <div className="relative flex-1 sm:flex-none">
                       {pickerOpenId === task.taskId ? (
-                        <div className="flex flex-col gap-1 bg-white border border-[#f0f0f0] rounded-xl shadow-sm p-2 z-10 min-w-[150px]">
+                        <div className="z-10 flex w-full min-w-0 flex-col gap-1 rounded-xl border border-[#f0f0f0] bg-white p-2 shadow-sm sm:min-w-[180px]">
                           {AGENT_OUTCOME_OPTIONS.filter((opt) =>
                             !(task.taskType === "consultation" && opt.value === "wrong_number")
                           ).map((opt) => (
@@ -822,7 +846,7 @@ function AgentCommittedTasks({
                               key={opt.value}
                               type="button"
                               onClick={() => handleOutcomeSelect(task.leadId, task.taskId, opt.value)}
-                              className="text-left px-2 py-1 text-[11px] text-[#333] hover:bg-[#f5f5f5] rounded-lg transition-colors"
+                              className="min-h-11 rounded-lg px-3 py-2 text-left text-[11px] text-[#333] transition-colors hover:bg-[#f5f5f5]"
                             >
                               {opt.label}
                             </button>
@@ -830,7 +854,7 @@ function AgentCommittedTasks({
                           <button
                             type="button"
                             onClick={() => setPickerOpenId(null)}
-                            className="text-left px-2 py-1 text-[11px] text-slate-400 hover:bg-[#f5f5f5] rounded-lg transition-colors"
+                            className="min-h-11 rounded-lg px-3 py-2 text-left text-[11px] text-slate-400 transition-colors hover:bg-[#f5f5f5]"
                           >
                             Cancel
                           </button>
@@ -840,7 +864,7 @@ function AgentCommittedTasks({
                           type="button"
                           onClick={() => setPickerOpenId(task.taskId)}
                           disabled={!!isLoading}
-                          className="flex items-center gap-1 px-2.5 py-1 text-[11px] font-medium text-green-700 bg-green-50 border border-green-200 rounded-lg hover:bg-green-100 transition-colors disabled:opacity-50"
+                          className="flex min-h-11 flex-1 items-center justify-center gap-1 rounded-lg border border-green-200 bg-green-50 px-3 py-2 text-[11px] font-medium text-green-700 transition-colors hover:bg-green-100 disabled:opacity-50 sm:flex-none"
                         >
                           {isLoading ? (
                             <Loader2 className="h-3 w-3 animate-spin" />
@@ -852,7 +876,12 @@ function AgentCommittedTasks({
                       )}
                     </div>
                   )}
-                  <button type="button" onClick={() => onOpenLead(task.leadId)}>
+                  <button
+                    type="button"
+                    onClick={() => onOpenLead(task.leadId)}
+                    aria-label={`Open ${task.leadName}`}
+                    className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-lg hover:bg-blue-50"
+                  >
                     <ArrowRight className="h-4 w-4 text-[#ccc] group-hover:text-blue-400 group-hover:translate-x-0.5 transition-all" />
                   </button>
                 </div>

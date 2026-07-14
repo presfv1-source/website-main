@@ -21,13 +21,7 @@ export async function GET() {
   }
 
   try {
-    const [report, brokerage] = await Promise.all([
-      loadTrustCenterReport(session.brokerageId),
-      db.query.brokerages.findFirst({
-        where: eq(brokerages.id, session.brokerageId),
-        columns: { plan: true, sendTestTrafficToRealNumbers: true },
-      }),
-    ]);
+    const report = await loadTrustCenterReport(session.brokerageId);
     return Response.json({
       success: true,
       data: {
@@ -56,23 +50,12 @@ export async function GET() {
  */
 export async function PATCH(request: Request) {
   const session = await getSession();
+  const deny = requireRole(session, "broker");
+  if (deny) return deny;
   if (!session?.brokerageId) {
     return Response.json(
-      { success: false, error: { code: "UNAUTHORIZED", message: "Sign in required" } },
-      { status: 401 },
-    );
-  }
-
-  if (session.role !== "owner") {
-    return Response.json(
-      {
-        success: false,
-        error: {
-          code: "FORBIDDEN",
-          message: "Only owners can change this setting.",
-        },
-      },
-      { status: 403 },
+      { success: false, error: { code: "NO_BROKERAGE", message: "User has no brokerage" } },
+      { status: 400 },
     );
   }
 

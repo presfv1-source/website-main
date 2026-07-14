@@ -5,7 +5,6 @@ import { getDemoBrokerage, getDemoAgents } from "@/lib/demo/data";
 import { Skeleton } from "@/components/ui/skeleton";
 import type { Agent, Brokerage } from "@/lib/types";
 import { SettingsPageContent } from "./SettingsPageContent";
-import { env } from "@/lib/env.mjs";
 import { resolveBrokerage, getAgentsForBrokerage } from "@/lib/db/queries";
 
 async function SettingsContent() {
@@ -74,24 +73,12 @@ async function SettingsContent() {
     }
   }
 
-  // Texting "configured" reflects this brokerage's own number, not the platform Twilio creds.
-  // Platform creds gate sending in lib/twilio.ts; here we surface readiness to the broker.
-  const brokerageHasNumber = !!(brokerage.twilioFromNumber || brokerage.twilioMessagingServiceSid);
-  const stripeConfigured = !!env.server.STRIPE_SECRET_KEY?.trim();
-
-  const isSA = session?.platformRole === "super_admin";
-
   return (
     <SettingsPageContent
       session={session ? { name: session.name, email: session.email, role: session.role, platformRole: session.platformRole } : null}
       brokerage={brokerage}
       agents={agents}
       demoEnabled={!!demoEnabled}
-      devToolsPhone={isSA ? (process.env.TWILIO_PHONE_NUMBER || process.env.TWILIO_FROM_NUMBER || "") : ""}
-      integrationStatus={{
-        twilio: brokerageHasNumber,
-        stripe: stripeConfigured,
-      }}
     />
   );
 }

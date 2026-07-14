@@ -13,7 +13,6 @@ import {
   createUser,
   resolveBrokerage,
 } from "@/lib/db/queries";
-import { sendBrokerLaunchNotification } from "@/lib/notifications/comms";
 import { purchaseNumber } from "@/lib/twilio-numbers";
 import { getSeatUsage, reserveAgentSeat, seatLimitMessage } from "@/lib/seats";
 
@@ -331,7 +330,11 @@ export async function POST(request: NextRequest) {
       brokerage = await resolveBrokerage(session.userId);
       const updates: Record<string, unknown> = {
         smsConsentAgreedAt: new Date(),
-        launchedAt: new Date(),
+        // Finishing setup is not permission to process live traffic. The
+        // evidence-backed pilot gate is the only place that may resume these
+        // controls after real provider and worker verification.
+        messagingPaused: true,
+        routingPaused: true,
       };
       if (conversationStyle && ["direct", "conversational", "concierge"].includes(conversationStyle)) {
         updates.conversationStyle = conversationStyle;
@@ -354,11 +357,10 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    sendBrokerLaunchNotification(brokerage.id).catch((err) =>
-      console.error("[onboarding] Launch notification failed (non-blocking):", err)
-    );
-
-    const res = NextResponse.json({ success: true, data: { done: true } });
+    const res = NextResponse.json({
+      success: true,
+      data: { done: true, next: "/app/settings/trust-center" },
+    });
     setDoneCookie(res);
     return res;
   }

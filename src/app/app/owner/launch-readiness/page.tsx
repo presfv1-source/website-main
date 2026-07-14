@@ -6,6 +6,8 @@ import { hasStripe, hasTwilio, hasLlm, hasRetell, isA2PReady } from "@/lib/confi
 import { db } from "@/lib/db";
 import { sql } from "drizzle-orm";
 import { getPlatformSetting, PLATFORM_SETTING_KEYS } from "@/lib/platform-settings";
+import { getCronStaleness } from "@/lib/cron-heartbeat";
+import { EXPECTED_PILOT_RELEASE_ID } from "@/lib/pilot-readiness";
 
 export const dynamic = "force-dynamic";
 
@@ -188,11 +190,38 @@ export default async function LaunchReadinessPage() {
 
   const cronSet = present(env.server.CRON_SECRET);
   checks.push({
-    label: "Cron",
+    label: "Scheduler authentication",
     status: cronSet && env.server.CRON_SECRET.length >= 32 ? "pass" : "fail",
     detail: cronSet && env.server.CRON_SECRET.length >= 32
       ? "CRON_SECRET is configured with at least 32 characters."
       : "CRON_SECRET is missing or too short for production.",
+  });
+
+  try {
+    const jobHealth = await getCronStaleness();
+    const unhealthy = jobHealth.filter((job) => job.stale || job.lastOk !== true);
+    checks.push({
+      label: "Production job heartbeats",
+      status: unhealthy.length === 0 ? "pass" : "fail",
+      detail: unhealthy.length === 0
+        ? `${jobHealth.length} required jobs are reporting successfully.`
+        : `Missing or stale: ${unhealthy.map((job) => job.name).join(", ")}.`,
+    });
+  } catch {
+    checks.push({
+      label: "Production job heartbeats",
+      status: "fail",
+      detail: "Runtime evidence is unavailable. Verify the production database and scheduler.",
+    });
+  }
+
+  const runningRelease = process.env.LEADHANDLER_RELEASE_ID ?? null;
+  checks.push({
+    label: "Published pilot release",
+    status: runningRelease === EXPECTED_PILOT_RELEASE_ID ? "pass" : "fail",
+    detail: runningRelease === EXPECTED_PILOT_RELEASE_ID
+      ? `Running verified marker ${EXPECTED_PILOT_RELEASE_ID}.`
+      : `Expected ${EXPECTED_PILOT_RELEASE_ID}; running marker is ${runningRelease ?? "missing"}. Resolve hosting billing and republish the verified commit.`,
   });
 
   const encKeyValid = /^[0-9a-fA-F]{64}$/.test(env.server.INTEGRATION_ENCRYPTION_KEY ?? "");
@@ -267,9 +296,9 @@ export default async function LaunchReadinessPage() {
   return (
     <div className="mx-auto max-w-4xl space-y-6">
       <div>
-        <h1 className="text-2xl font-semibold">Launch readiness</h1>
+        <h1 className="text-2xl font-semibold">Platform release diagnostics</h1>
         <p className="mt-1 text-sm text-slate-600">
-          Super-admin only. Checks production configuration shape without exposing secret values.
+          Super-admin only. Checks the running platform and release evidence without exposing secret values. Brokerage pilot decisions live in each brokerage Trust Center.
         </p>
       </div>
 
@@ -283,7 +312,7 @@ export default async function LaunchReadinessPage() {
         }`}
       >
         {overall === "pass"
-          ? "Config shape is ready. Continue with live provider smoke."
+          ? "Platform diagnostics pass. Brokerage-specific live evidence is still required."
           : overall === "warn"
             ? `${warnCount} item${warnCount === 1 ? "" : "s"} need review before scale.`
             : `${failCount} blocker${failCount === 1 ? "" : "s"} must be fixed before launch traffic.`}

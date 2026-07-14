@@ -1,6 +1,6 @@
 import { db } from "@/lib/db";
 import { randomBytes } from "node:crypto";
-import { leads, users, brokerages, messages, claimTokens, ownershipAuditLog } from "@/lib/db/schema";
+import { leads, users, brokerages, messages, claimTokens, ownershipAuditLog, ownerAuditLog } from "@/lib/db/schema";
 import { eq, and, ne, asc, isNull, sql } from "drizzle-orm";
 import { sendEmail, EMAIL_SUPPORT } from "@/lib/email";
 import { createInAppNotification } from "./in-app";
@@ -134,6 +134,37 @@ async function claimLeadInTransaction(
 export async function claimLeadAtomic(opts: { leadId: string; agentId: string }): Promise<ClaimLeadAtomicResult> {
   const result = await db.transaction((tx) => claimLeadInTransaction(tx, opts));
 
+  // Durable, tenant-scoped launch evidence for the real two-agent race. This
+  // records outcomes only; it never changes who won and never blocks a claim
+  // if the evidence write is temporarily unavailable.
+  try {
+    const brokerageId = result.claimed
+      ? result.lead.brokerageId
+      : (await db
+          .select({ brokerageId: leads.brokerageId })
+          .from(leads)
+          .where(eq(leads.id, opts.leadId))
+          .limit(1))[0]?.brokerageId;
+    if (brokerageId) {
+      await db.insert(ownerAuditLog).values({
+        actorUserId: opts.agentId,
+        brokerageId,
+        action: "pilot.claim_attempt",
+        metadata: {
+          leadId: opts.leadId,
+          agentId: opts.agentId,
+          outcome: result.claimed
+            ? result.alreadyMine
+              ? "already_mine"
+              : "won"
+            : result.error,
+        },
+      });
+    }
+  } catch (err) {
+    console.warn("[claim] Could not persist pilot claim evidence:", err instanceof Error ? err.message : err);
+  }
+
   if (result.claimed && !result.alreadyMine) {
     await ensureLeadCalendarForAgent({ leadId: opts.leadId, agentId: opts.agentId }).catch((err) =>
       console.warn("[claim] calendar projection failed:", err instanceof Error ? err.message : err),
@@ -158,7 +189,7 @@ export async function claimLeadFromToken(
   now = new Date(),
 ): Promise<ClaimLeadFromTokenResult> {
   const [candidate] = await db
-    .select({ leadId: claimTokens.leadId })
+    .select({ leadId: claimTokens.leadId, agentId: claimTokens.agentId })
     .from(claimTokens)
     .where(eq(claimTokens.token, token))
     .limit(1);
@@ -226,6 +257,34 @@ export async function claimLeadFromToken(
 
     return { ...claim, agent };
   });
+
+  try {
+    const brokerageId = result.claimed
+      ? result.lead.brokerageId
+      : (await db
+          .select({ brokerageId: leads.brokerageId })
+          .from(leads)
+          .where(eq(leads.id, candidate.leadId))
+          .limit(1))[0]?.brokerageId;
+    if (brokerageId) {
+      await db.insert(ownerAuditLog).values({
+        actorUserId: candidate.agentId,
+        brokerageId,
+        action: "pilot.claim_attempt",
+        metadata: {
+          leadId: candidate.leadId,
+          agentId: candidate.agentId,
+          outcome: result.claimed
+            ? result.alreadyMine
+              ? "already_mine"
+              : "won"
+            : result.error,
+        },
+      });
+    }
+  } catch (err) {
+    console.warn("[claim-token] Could not persist pilot claim evidence:", err instanceof Error ? err.message : err);
+  }
 
   if (result.claimed && !result.alreadyMine) {
     await ensureLeadCalendarForAgent({ leadId: result.lead.id, agentId: result.agent.id }).catch((err) =>

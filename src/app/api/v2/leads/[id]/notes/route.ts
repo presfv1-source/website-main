@@ -1,7 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getSession } from "@/lib/auth";
 import { getLeadNotes, createLeadNote, getLeadById, getUserByClerkId } from "@/lib/db/queries";
-import { requireAuth, requireAgentLeadAccess } from "@/lib/guards";
+import { requireAgentLeadAccess } from "@/lib/guards";
+import { writeManualNote } from "@/lib/integrations/crm-writeback";
 
 export async function GET(
   request: NextRequest,
@@ -68,13 +69,11 @@ export async function POST(
       content: body.content.trim(),
     });
 
-    if (lead.externalLeadId && lead.source) {
-      const provider = lead.source === "followupboss" ? "followupboss" : lead.source;
-      import("@/lib/integrations/crm-sync").then(({ pushNoteTocrm }) => {
-        pushNoteTocrm(lead.brokerageId, provider, lead.externalLeadId!, body.content.trim()).catch((err) =>
-          console.warn("[notes POST] CRM note sync failed (non-blocking):", err)
-        );
-      }).catch(() => {});
+    if (lead.externalLeadId) {
+      const writeback = await writeManualNote(id, body.content.trim());
+      if (writeback.attempted && !writeback.success) {
+        console.warn("[notes POST] CRM note preserved for retry");
+      }
     }
 
     return NextResponse.json({

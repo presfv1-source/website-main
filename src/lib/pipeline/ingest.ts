@@ -31,6 +31,8 @@ export interface NormalizedLeadInput {
   email?: string;
   source?: string;
   sourceDetail?: string;
+  /** Source-system modification timestamp used for stale webhook reconciliation. */
+  sourceUpdatedAt?: string;
   externalLeadId?: string;
   intent?: string;
   budget?: string;
@@ -192,6 +194,8 @@ function buildMetadata(input: NormalizedLeadInput): Record<string, unknown> {
   if (input.listingTimeline) meta.listing_timeline = input.listingTimeline;
   if (input.hasAgent) meta.has_agent = input.hasAgent;
   if (input.tags && input.tags.length > 0) meta.tags = input.tags;
+  if (input.sourceUpdatedAt) meta.source_updated_at = input.sourceUpdatedAt;
+  if (input.externalLeadId && input.source) meta.crm_external_provider = input.source;
   return meta;
 }
 
@@ -294,7 +298,9 @@ function buildDedupUpdatePayload(
   const existingMeta = (existing.metadata ?? {}) as Record<string, unknown>;
   const mergedMeta: Record<string, unknown> = { ...existingMeta };
   for (const [k, v] of Object.entries(richMeta)) {
-    if (v != null && (allowOverwrite || !existingMeta[k])) mergedMeta[k] = v;
+    // Source modification cursors must always advance; all other imported
+    // facts retain the fill-in-blanks contract unless overwrite is explicit.
+    if (v != null && (k === "source_updated_at" || allowOverwrite || !existingMeta[k])) mergedMeta[k] = v;
   }
   const consentUpgrade = computeConsentUpgrade(input, existing);
   const payload: UpdateLeadData = {

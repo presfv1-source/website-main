@@ -110,6 +110,7 @@ import {
   crmWritebackRetryBackoffMs,
   drainCrmWritebackJobs,
   enqueueAndRunCrmWritebackJob,
+  retryDeadCrmWritebacks,
   runCrmWritebackJob,
   type CrmWritebackPayload,
 } from "@/lib/integrations/crm-writeback-queue";
@@ -251,5 +252,30 @@ describe("CRM write-back durable queue", () => {
     expect(crmWritebackRetryBackoffMs(1)).toBe(2 * 60_000);
     expect(crmWritebackRetryBackoffMs(4)).toBe(16 * 60_000);
     expect(crmWritebackRetryBackoffMs(10)).toBe(30 * 60_000);
+  });
+
+  it("requeues dead write-backs only for the requesting brokerage", async () => {
+    for (const [id, brokerageId] of [["dead-1", "brokerage-1"], ["dead-2", "brokerage-2"]]) {
+      queueDb.rows.push({
+        id,
+        channel: "crm_writeback",
+        messageSid: `key-${id}`,
+        payload,
+        status: "dead",
+        attempts: 5,
+        nextAttemptAt: null,
+        processingStartedAt: null,
+        completedAt: null,
+        lastError: "provider unavailable",
+        brokerageId,
+        leadId: payload.leadId,
+        createdAt: new Date(),
+      });
+    }
+
+    expect(await retryDeadCrmWritebacks("brokerage-1")).toBe(1);
+    expect(queueDb.rows[0]).toMatchObject({ status: "failed", attempts: 0, lastError: null });
+    expect(queueDb.rows[0].nextAttemptAt).toBeInstanceOf(Date);
+    expect(queueDb.rows[1]).toMatchObject({ status: "dead", attempts: 5 });
   });
 });

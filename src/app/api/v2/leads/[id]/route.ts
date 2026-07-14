@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { getSession } from "@/lib/auth";
 import { getLeadWithMessages, updateLead, deleteLead, getLeadById } from "@/lib/db/queries";
 import { getEntitlements, stripProFieldsFromLead } from "@/lib/entitlements";
-import { requireAuth, requireRole, requireAgentLeadAccess } from "@/lib/guards";
+import { requireRole, requireAgentLeadAccess } from "@/lib/guards";
 import { sendQualificationNotifications } from "@/lib/pipeline/notification-service";
 import { notifyManualLeadAssignment } from "@/lib/notifications/assignment";
 import { moveLeadCalendarEvents } from "@/lib/calendar/reassign";
@@ -10,6 +10,7 @@ import { db } from "@/lib/db";
 import { agentTasks, leads as leadsTable, overrideLogs } from "@/lib/db/schema";
 import { eq, and, sql } from "drizzle-orm";
 import type { DecisionOutcomeEntry } from "@/lib/db/schema";
+import { writeStatusTransition } from "@/lib/integrations/crm-writeback";
 
 export async function GET(
   _request: NextRequest,
@@ -192,7 +193,8 @@ export async function PATCH(
         (updateData.metadata as Record<string, unknown> | undefined) ??
         ((lead.metadata ?? {}) as Record<string, unknown>);
       if (existingMeta && "committedAt" in existingMeta) {
-        const { committedAt: _dropped, ...restMeta } = existingMeta;
+        const restMeta = { ...existingMeta };
+        delete restMeta.committedAt;
         updateData.metadata = restMeta;
       }
     }
@@ -212,7 +214,8 @@ export async function PATCH(
       if (note) {
         updateData.metadata = { ...existingMeta, reassignmentNote: note.slice(0, 500) };
       } else {
-        const { reassignmentNote: _removed, ...restMeta } = existingMeta;
+        const restMeta = { ...existingMeta };
+        delete restMeta.reassignmentNote;
         updateData.metadata = restMeta;
       }
     } else if (
@@ -222,7 +225,8 @@ export async function PATCH(
     ) {
       // Agent actually changing and no new note provided: clear stale context from previous assignment
       const existingMeta = (updateData.metadata ?? lead.metadata ?? {}) as Record<string, unknown>;
-      const { reassignmentNote: _cleared, ...cleanMeta } = existingMeta;
+      const cleanMeta = { ...existingMeta };
+      delete cleanMeta.reassignmentNote;
       updateData.metadata = cleanMeta;
     }
 
@@ -372,13 +376,11 @@ export async function PATCH(
       });
     }
 
-    if (updateData.status && updateData.status !== previousStatus && lead.externalLeadId && lead.source) {
-      const provider = lead.source === "followupboss" ? "followupboss" : lead.source;
-      import("@/lib/integrations/crm-sync").then(({ pushStatusToCrm }) => {
-        pushStatusToCrm(lead.brokerageId, provider, lead.externalLeadId!, updateData.status as string).catch((err) =>
-          console.warn("[leads/:id PATCH] CRM status sync failed (non-blocking):", err)
-        );
-      }).catch(() => {});
+    if (updateData.status && updateData.status !== previousStatus && lead.externalLeadId) {
+      const writeback = await writeStatusTransition(id, updateData.status as string);
+      if (writeback.attempted && !writeback.success) {
+        console.warn("[leads/:id PATCH] CRM status preserved for retry");
+      }
     }
 
     const gatedUpdated = stripProFieldsFromLead(updated as Record<string, unknown>, entitlements);

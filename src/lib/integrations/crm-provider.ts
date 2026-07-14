@@ -21,6 +21,7 @@ export interface CrmLead {
   budget?: string;
   createdAt?: string;
   updatedAt?: string;
+  assignedAgentExternalId?: string;
 }
 
 export interface CrmTag {

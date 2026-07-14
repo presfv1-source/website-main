@@ -1,9 +1,22 @@
 import { NextRequest, NextResponse } from "next/server";
+import { timingSafeEqual } from "node:crypto";
 import { db } from "@/lib/db";
-import { crmConnections, leads, brokerages } from "@/lib/db/schema";
+import { crmAgentMappings, crmConnections, leads, brokerages } from "@/lib/db/schema";
 import { eq, and } from "drizzle-orm";
 import { ingestLeadFromImport } from "@/lib/pipeline/ingest";
 import { updateLead } from "@/lib/db/queries";
+import {
+  extractFubAssignedAgentExternalId,
+  isStaleFubUpdate,
+  mapFubStageToLeadStatus,
+  shouldApplyFubStatus,
+  validFubModifiedAt,
+} from "@/lib/integrations/fub-mapping";
+import { mergeCrmConnectionConfig } from "@/lib/integrations/crm-connection-health";
+import { describeFubHttpFailure, redactFubError } from "@/lib/integrations/fub-errors";
+import { resolveFubCredential } from "@/lib/integrations/fub-credentials";
+import { fubFetch } from "@/lib/integrations/providers/followupboss";
+import { fubPeopleResourcePaths, verifyFubWebhookSignature } from "@/lib/integrations/fub-webhook-contract";
 
 function normalizePhone(raw: string | undefined | null): string {
   if (!raw) return "";
@@ -57,21 +70,9 @@ function extractPerson(body: Record<string, unknown>) {
                  typeof priceStr === "number" ? `$${priceStr.toLocaleString()}` : undefined;
 
   const stage = typeof person.stage === "string" ? person.stage : undefined;
+  const assignedAgentExternalId = extractFubAssignedAgentExternalId(person);
 
-  return { person, phones, emails, name, fubSource, externalLeadId, tags, notes, propertyAddress, budget, stage };
-}
-
-function mapFubStageToStatus(stage: string): string | undefined {
-  const map: Record<string, string> = {
-    "New": "new",
-    "Contacted": "contacted",
-    "Qualified": "qualified",
-    "Prospect": "assigned",
-    "Active Client": "converted",
-    "Past Client": "closed",
-    "Trash": "dead",
-  };
-  return map[stage];
+  return { person, phones, emails, name, fubSource, externalLeadId, tags, notes, propertyAddress, budget, stage, assignedAgentExternalId };
 }
 
 async function verifyWebhookSecret(request: NextRequest, brokerageId: string): Promise<boolean> {
@@ -89,10 +90,183 @@ async function verifyWebhookSecret(request: NextRequest, brokerageId: string): P
 
   const providedSecret =
     request.headers.get("x-webhook-secret") ??
-    request.headers.get("x-fub-signature") ??
     request.nextUrl.searchParams.get("secret");
 
-  return providedSecret === storedSecret;
+  if (!providedSecret) return false;
+  const stored = Buffer.from(storedSecret);
+  const provided = Buffer.from(providedSecret);
+  return stored.length === provided.length && timingSafeEqual(stored, provided);
+}
+
+async function resolveAssignedAgentHint(brokerageId: string, externalAgentId: string | undefined) {
+  if (!externalAgentId) return undefined;
+  const [mapping] = await db
+    .select({ userId: crmAgentMappings.userId })
+    .from(crmAgentMappings)
+    .where(
+      and(
+        eq(crmAgentMappings.brokerageId, brokerageId),
+        eq(crmAgentMappings.provider, "followupboss"),
+        eq(crmAgentMappings.externalAgentId, externalAgentId),
+        eq(crmAgentMappings.isActive, true),
+      ),
+    )
+    .limit(1);
+  return mapping?.userId;
+}
+
+async function resolveWebhookPeople(
+  body: Record<string, unknown>,
+  connection: typeof crmConnections.$inferSelect,
+): Promise<Record<string, unknown>[]> {
+  if (body.person && typeof body.person === "object") {
+    return [body.person as Record<string, unknown>];
+  }
+  if (body.data && typeof body.data === "object" && (body.data as Record<string, unknown>).id != null) {
+    return [body.data as Record<string, unknown>];
+  }
+  if (body.id != null || body.personId != null || body.contactId != null) return [body];
+
+  const paths = fubPeopleResourcePaths(body);
+  if (paths.length === 0) throw new Error("Follow Up Boss webhook did not identify a valid people resource");
+  const credential = await resolveFubCredential(connection);
+  const people: Record<string, unknown>[] = [];
+  for (const path of paths) {
+    const response = await fubFetch(credential.credential, path);
+    if (!response.ok) {
+      throw new Error(describeFubHttpFailure("Webhook resource fetch", response.status, response.headers.get("retry-after")));
+    }
+    const data = await response.json().catch(() => ({})) as Record<string, unknown>;
+    const page = Array.isArray(data.people) ? data.people : [];
+    people.push(...page.filter((person): person is Record<string, unknown> => !!person && typeof person === "object"));
+  }
+  return people;
+}
+
+async function processWebhookPerson(input: {
+  brokerageId: string;
+  event: "peopleCreated" | "peopleUpdated";
+  notification: Record<string, unknown>;
+  personRecord: Record<string, unknown>;
+}) {
+  const { brokerageId, event, notification, personRecord } = input;
+  const {
+    person,
+    phones,
+    emails,
+    name,
+    fubSource,
+    externalLeadId,
+    tags,
+    notes,
+    propertyAddress,
+    budget,
+    stage,
+    assignedAgentExternalId,
+  } = extractPerson({ person: personRecord });
+  const sourceUpdatedAt = validFubModifiedAt(
+    person.updatedAt ?? person.updated ?? notification.updatedAt ?? notification.updated ?? notification.eventCreated,
+  );
+  const assignedAgentHint = await resolveAssignedAgentHint(brokerageId, assignedAgentExternalId);
+
+  if (!externalLeadId) return { action: "skipped_missing_external_id" };
+
+  if (event === "peopleUpdated") {
+    const [existingLead] = await db
+      .select()
+      .from(leads)
+      .where(and(eq(leads.brokerageId, brokerageId), eq(leads.externalLeadId, externalLeadId)))
+      .limit(1);
+
+    if (existingLead) {
+      const existingMetadata = (existingLead.metadata ?? {}) as Record<string, unknown>;
+      if (isStaleFubUpdate(existingMetadata.source_updated_at, sourceUpdatedAt)) {
+        return { action: "skipped_stale", leadId: existingLead.id };
+      }
+
+      await ingestLeadFromImport({
+        brokerageId,
+        phone: existingLead.phone,
+        name: name ?? undefined,
+        email: emails[0] ?? undefined,
+        source: "followupboss",
+        externalLeadId,
+        sourceUpdatedAt,
+        tags: tags ?? undefined,
+        notes,
+        targetLeadId: existingLead.id,
+        allowOverwrite: false,
+        triggerAi: false,
+        assignedAgentHint,
+      });
+
+      if (assignedAgentHint && existingLead.assignedAgentId !== assignedAgentHint) {
+        await updateLead(existingLead.id, { assignedAgentId: assignedAgentHint });
+      }
+
+      if (stage) {
+        const mappedStatus = mapFubStageToLeadStatus(stage);
+        if (mappedStatus && shouldApplyFubStatus(existingLead.status, mappedStatus)) {
+          const typedStatus = mappedStatus as typeof leads.$inferSelect.status;
+          await updateLead(existingLead.id, { status: typedStatus });
+        }
+      }
+      return { action: "updated", leadId: existingLead.id };
+    }
+  }
+
+  const phone = normalizePhone(phones[0]);
+  if (!phone) return { action: "skipped_no_phone" };
+
+  const result = await ingestLeadFromImport({
+    brokerageId,
+    phone,
+    name: name || undefined,
+    email: emails[0],
+    source: "followupboss",
+    sourceDetail: fubSource,
+    externalLeadId,
+    sourceUpdatedAt,
+    notes,
+    propertyAddress,
+    budget,
+    tags,
+    consentStatus: "unknown",
+    consentSource: "crm",
+    consentSourceUrl: typeof notification.uri === "string" ? notification.uri : "fub:webhook",
+    consentTextVersion: "fub-import-v1",
+    consentCapturedBy: "webhook:followupboss",
+    triggerAi: false,
+    assignedAgentHint,
+  });
+
+  if (assignedAgentHint) {
+    const [currentAssignment] = await db
+      .select({ assignedAgentId: leads.assignedAgentId })
+      .from(leads)
+      .where(and(eq(leads.id, result.leadId), eq(leads.brokerageId, brokerageId)))
+      .limit(1);
+    if (currentAssignment && currentAssignment.assignedAgentId !== assignedAgentHint) {
+      await updateLead(result.leadId, { assignedAgentId: assignedAgentHint });
+    }
+  }
+
+  if (stage) {
+    const mappedStatus = mapFubStageToLeadStatus(stage);
+    if (mappedStatus) {
+      const [current] = await db
+        .select({ status: leads.status })
+        .from(leads)
+        .where(and(eq(leads.id, result.leadId), eq(leads.brokerageId, brokerageId)))
+        .limit(1);
+      if (current && shouldApplyFubStatus(current.status, mappedStatus)) {
+        const typedStatus = mappedStatus as typeof leads.$inferSelect.status;
+        await updateLead(result.leadId, { status: typedStatus });
+      }
+    }
+  }
+
+  return { action: result.created ? "created" : "deduplicated", leadId: result.leadId };
 }
 
 export async function POST(request: NextRequest) {
@@ -107,6 +281,11 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: "Invalid brokerageId format" }, { status: 400 });
   }
 
+  if (!(await verifyWebhookSecret(request, brokerageId))) {
+    console.warn("[fub/webhook] Invalid webhook secret for brokerage:", brokerageId);
+    return NextResponse.json({ error: "Invalid webhook secret" }, { status: 401 });
+  }
+
   const [connection] = await db
     .select()
     .from(crmConnections)
@@ -117,134 +296,64 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: "No active Follow Up Boss connection" }, { status: 404 });
   }
 
-  if (!(await verifyWebhookSecret(request, brokerageId))) {
-    console.warn("[fub/webhook] Invalid webhook secret for brokerage:", brokerageId);
-    return NextResponse.json({ error: "Invalid webhook secret" }, { status: 401 });
-  }
-
   const config = (connection.config ?? {}) as Record<string, unknown>;
   if (config.enabled === false) {
     return NextResponse.json({ ok: true, skipped: "integration_disabled" });
   }
 
+  const rawBody = await request.text();
+  const systemKey = process.env.FUB_SYSTEM_KEY;
+  if (systemKey && !verifyFubWebhookSignature(rawBody, request.headers.get("fub-signature"), systemKey)) {
+    console.warn("[fub/webhook] Invalid FUB signature for brokerage:", brokerageId);
+    return NextResponse.json({ error: "Invalid webhook signature" }, { status: 401 });
+  }
+
   let body: Record<string, unknown>;
   try {
-    body = await request.json();
+    body = JSON.parse(rawBody) as Record<string, unknown>;
   } catch {
     return NextResponse.json({ error: "Invalid JSON" }, { status: 400 });
   }
 
   try {
-    const event = (body.event as string) ?? "";
+    const event = typeof body.event === "string" ? body.event : "";
     console.info("[fub/webhook] event=%s brokerageId=%s", event || "<unknown>", brokerageId);
-    const { phones, emails, name, fubSource, externalLeadId, tags, notes, propertyAddress, budget, stage } = extractPerson(body);
-
-    if (event === "usersCreated" || event === "usersUpdated") {
-      try {
-        const { syncAgentRoster } = await import("@/lib/integrations/crm-sync");
-        await syncAgentRoster(brokerageId, "followupboss");
-      } catch (e) {
-        console.warn("[fub/webhook] Agent roster sync failed:", e);
-      }
-      await db
-        .update(crmConnections)
-        .set({ lastSyncAt: new Date(), lastError: null, updatedAt: new Date() })
-        .where(eq(crmConnections.id, connection.id));
-      return NextResponse.json({ ok: true, action: "agent_roster_synced" });
+    if (event !== "peopleCreated" && event !== "peopleUpdated") {
+      return NextResponse.json({ ok: true, skipped: "unsupported_event" });
     }
 
-    if (event === "peopleUpdated" && externalLeadId) {
-      const [existingLead] = await db
-        .select()
-        .from(leads)
-        .where(and(eq(leads.brokerageId, brokerageId), eq(leads.externalLeadId, externalLeadId)))
-        .limit(1);
-
-      if (existingLead) {
-        const crmUpdatedAt = body.updatedAt
-          ? new Date(body.updatedAt as string)
-          : (body.person as Record<string, unknown>)?.updatedAt
-            ? new Date((body.person as Record<string, unknown>).updatedAt as string)
-            : new Date();
-        const localUpdatedAt = existingLead.updatedAt ? new Date(existingLead.updatedAt) : new Date(0);
-
-        if (crmUpdatedAt < localUpdatedAt) {
-          await db
-            .update(crmConnections)
-            .set({ lastSyncAt: new Date(), lastError: null, updatedAt: new Date() })
-            .where(eq(crmConnections.id, connection.id));
-          return NextResponse.json({ ok: true, leadId: existingLead.id, action: "skipped_stale" });
-        }
-
-        await ingestLeadFromImport({
-          brokerageId,
-          phone: existingLead.phone,
-          name: name ?? undefined,
-          email: emails[0] ?? undefined,
-          source: "followupboss",
-          externalLeadId,
-          tags: tags ?? undefined,
-          notes,
-          targetLeadId: existingLead.id,
-          allowOverwrite: false,
-          triggerAi: false,
-        });
-
-        if (stage) {
-          const mappedStatus = mapFubStageToStatus(stage);
-          if (mappedStatus) {
-            const typedStatus = mappedStatus as "new" | "contacted" | "qualified" | "assigned" | "needs_action" | "human_review" | "converted" | "dead" | "appointment" | "closed" | "handed_off" | "lost" | "qualifying" | "do_not_contact" | "committed";
-            await updateLead(existingLead.id, { status: typedStatus });
-          }
-        }
-
-        await db
-          .update(crmConnections)
-          .set({ lastSyncAt: new Date(), lastError: null, updatedAt: new Date() })
-          .where(eq(crmConnections.id, connection.id));
-
-        return NextResponse.json({ ok: true, leadId: existingLead.id, action: "updated" });
-      }
+    const people = await resolveWebhookPeople(body, connection);
+    if (people.length === 0) throw new Error("Follow Up Boss webhook resource returned no people");
+    const receivedAt = new Date().toISOString();
+    const results = [];
+    for (const personRecord of people) {
+      results.push(await processWebhookPerson({
+        brokerageId,
+        event,
+        notification: body,
+        personRecord,
+      }));
     }
-
-    const phone = normalizePhone(phones[0]);
-    if (!phone) {
-      console.warn("[fub/webhook] No phone in payload:", JSON.stringify(body).slice(0, 200));
-      return NextResponse.json({ ok: true, skipped: "no_phone" });
-    }
-
-    const result = await ingestLeadFromImport({
-      brokerageId,
-      phone,
-      name: name || undefined,
-      email: emails[0],
-      source: "followupboss",
-      sourceDetail: fubSource,
-      externalLeadId,
-      notes,
-      propertyAddress,
-      budget,
-      tags,
-      consentStatus: "unknown",
-      consentSource: "crm",
-      consentSourceUrl: typeof body.url === "string" ? body.url : "fub:webhook",
-      consentTextVersion: "fub-import-v1",
-      consentCapturedBy: "webhook:followupboss",
-      triggerAi: false,
-    });
 
     await db
       .update(crmConnections)
       .set({ lastSyncAt: new Date(), lastError: null, updatedAt: new Date() })
       .where(eq(crmConnections.id, connection.id));
+    await mergeCrmConnectionConfig(connection.id, {
+      lastInboundAt: receivedAt,
+      lastInboundEvent: event,
+      lastInboundSkipReason: results.every((result) => result.action.startsWith("skipped_"))
+        ? results.map((result) => result.action).join(",")
+        : null,
+    });
 
-    return NextResponse.json({ ok: true, leadId: result.leadId, created: result.created });
+    return NextResponse.json({ ok: true, processed: results.length, results });
   } catch (e) {
-    console.error("[fub/webhook] Error processing:", e);
-
+    const safeError = redactFubError(e);
+    console.error("[fub/webhook] Error processing:", safeError);
     await db
       .update(crmConnections)
-      .set({ lastError: e instanceof Error ? e.message : String(e), updatedAt: new Date() })
+      .set({ lastError: safeError, updatedAt: new Date() })
       .where(eq(crmConnections.id, connection.id));
 
     return NextResponse.json({ error: "Processing failed" }, { status: 500 });

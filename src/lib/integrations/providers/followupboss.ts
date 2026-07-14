@@ -8,68 +8,64 @@ import type {
   CrmAppointmentPayload,
   CrmSyncResult,
 } from "../crm-provider";
+import { describeFubHttpFailure, redactFubError } from "../fub-errors";
+import { extractFubAssignedAgentExternalId } from "../fub-mapping";
 
 function authHeader(apiKey: string): string {
+  if (/^Bearer\s+/i.test(apiKey)) return apiKey;
   return "Basic " + Buffer.from(`${apiKey}:`).toString("base64");
 }
 
 export async function registerFollowUpBossWebhook(
-  apiKey: string,
+  _apiKey: string,
   brokerageId: string,
   appUrl: string
 ): Promise<{ webhookId: string | null; error?: string }> {
-  try {
-    const base = appUrl.replace(/\/$/, "");
-    const webhookUrl = `${base}/api/integrations/followupboss/webhook?brokerageId=${brokerageId}`;
-    // FUB requires `system` (and `X-System` header) to identify the
-    // integration on API-key-authenticated requests. OAuth requests get this
-    // automatically from the OAuth app, but API-key callers must set it.
-    const systemName = process.env.FUB_SYSTEM_NAME || "LeadHandler";
-    const systemKey = process.env.FUB_SYSTEM_KEY;
-    const headers: Record<string, string> = {
-      Authorization: authHeader(apiKey),
-      "Content-Type": "application/json",
-      "X-System": systemName,
-    };
-    if (systemKey) headers["X-System-Key"] = systemKey;
-
-    const res = await fetch("https://api.followupboss.com/v1/webhooks", {
-      method: "POST",
-      headers,
-      body: JSON.stringify({
-        event: "peopleCreated",
-        url: webhookUrl,
-        system: systemName,
-        ...(systemKey ? { systemKey } : {}),
-      }),
-    });
-
-    if (!res.ok) {
-      const errText = await res.text().catch(() => "");
-      return { webhookId: null, error: `FUB webhook registration failed (${res.status}): ${errText.slice(0, 200)}` };
-    }
-
-    const data = await res.json().catch(() => ({}));
-    const id = data?.id ?? data?.webhookId;
-    return { webhookId: id != null ? String(id) : null };
-  } catch (err) {
-    return { webhookId: null, error: err instanceof Error ? err.message : "Webhook registration error" };
-  }
+  // Legacy entrypoint retained for scripts. The shared registrar owns secret
+  // generation, secret-bearing callback URLs, both event types, and dedupe.
+  const { registerFubWebhooks } = await import("../fub-webhooks");
+  const result = await registerFubWebhooks(brokerageId, appUrl);
+  const firstError = result.registered.find((row) => row.error)?.error;
+  return { webhookId: result.primaryWebhookId, error: firstError };
 }
 
-async function fubFetch(
+function retryDelayMs(response: Response, attempt: number): number {
+  const retryAfter = response.headers.get("retry-after");
+  if (retryAfter) {
+    const seconds = Number(retryAfter);
+    if (Number.isFinite(seconds)) return Math.min(Math.max(seconds * 1000, 0), 2_000);
+  }
+  return Math.min(250 * 2 ** attempt, 2_000);
+}
+
+function shouldRetry(method: string, status: number, attempt: number): boolean {
+  if (attempt >= 2) return false;
+  if (status === 429) return true;
+  return (method === "GET" || method === "PUT") && status >= 500;
+}
+
+export async function fubFetch(
   apiKey: string,
   path: string,
   opts?: { method?: string; body?: unknown }
 ): Promise<Response> {
-  return fetch(`https://api.followupboss.com/v1${path}`, {
-    method: opts?.method ?? "GET",
-    headers: {
-      Authorization: authHeader(apiKey),
-      "Content-Type": "application/json",
-    },
-    ...(opts?.body ? { body: JSON.stringify(opts.body) } : {}),
-  });
+  const method = opts?.method ?? "GET";
+  let response: Response | null = null;
+  for (let attempt = 0; attempt < 3; attempt++) {
+    response = await fetch(`https://api.followupboss.com/v1${path}`, {
+      method,
+      headers: {
+        Authorization: authHeader(apiKey),
+        "Content-Type": "application/json",
+        "X-System": process.env.FUB_SYSTEM_NAME || "LeadHandler",
+        ...(process.env.FUB_SYSTEM_KEY ? { "X-System-Key": process.env.FUB_SYSTEM_KEY } : {}),
+      },
+      ...(opts?.body ? { body: JSON.stringify(opts.body) } : {}),
+    });
+    if (!shouldRetry(method, response.status, attempt)) return response;
+    await new Promise((resolve) => setTimeout(resolve, retryDelayMs(response!, attempt)));
+  }
+  return response!;
 }
 
 /**
@@ -78,7 +74,7 @@ async function fubFetch(
  * Some FUB accounts reject the strict query (sort + fields filter) with HTTP
  * 400 — usually because one of the requested `fields` isn't enabled for that
  * account or the `sort` key isn't accepted. When that happens we retry with a
- * minimal query (`limit` + `offset` only, plus `lastModified` if provided)
+ * minimal query (`limit` + `offset` only, plus `updatedAfter` if provided)
  * and return whatever shape FUB gives us. Compliance/auth errors (401/403)
  * are NOT retried.
  */
@@ -87,8 +83,8 @@ async function fetchFubPeoplePage(
   opts: { limit: number; offset: number; since?: string }
 ): Promise<CrmSyncResult<Record<string, unknown>>> {
   const { limit, offset, since } = opts;
-  const sinceQs = since ? `&lastModified=${encodeURIComponent(since)}` : "";
-  const strictPath = `/people?limit=${limit}&offset=${offset}&sort=created&fields=id,firstName,lastName,emails,phones,source,stage,tags,created,updated,streetAddress,price${sinceQs}`;
+  const sinceQs = since ? `&updatedAfter=${encodeURIComponent(since)}` : "";
+  const strictPath = `/people?limit=${limit}&offset=${offset}&sort=created&fields=id,firstName,lastName,emails,phones,source,stage,tags,created,updated,streetAddress,price,assignedTo${sinceQs}`;
   const fallbackPath = `/people?limit=${limit}&offset=${offset}${sinceQs}`;
 
   const strictRes = await fubFetch(apiKey, strictPath);
@@ -98,10 +94,9 @@ async function fetchFubPeoplePage(
   }
 
   if (strictRes.status !== 400) {
-    const errText = await strictRes.text().catch(() => "");
     return {
       success: false,
-      error: `Failed to fetch leads (${strictRes.status}): ${errText.slice(0, 200)}`,
+      error: describeFubHttpFailure("Lead fetch", strictRes.status, strictRes.headers.get("retry-after")),
     };
   }
 
@@ -115,11 +110,30 @@ async function fetchFubPeoplePage(
     return { success: true, data: data as Record<string, unknown> };
   }
 
-  const errText = await fallbackRes.text().catch(() => "");
   return {
     success: false,
-    error: `Failed to fetch leads (${fallbackRes.status}): ${errText.slice(0, 200)}`,
+    error: describeFubHttpFailure("Lead fetch", fallbackRes.status, fallbackRes.headers.get("retry-after")),
   };
+}
+
+async function fetchAllFubUsers(apiKey: string): Promise<CrmSyncResult<Record<string, unknown>[]>> {
+  const users: Record<string, unknown>[] = [];
+  const limit = 100;
+  for (let offset = 0; offset < 2_000; offset += limit) {
+    const response = await fubFetch(apiKey, `/users?limit=${limit}&offset=${offset}`);
+    if (!response.ok) {
+      return {
+        success: false,
+        error: describeFubHttpFailure("Agent fetch", response.status, response.headers.get("retry-after")),
+      };
+    }
+    const data = await response.json().catch(() => ({}));
+    const page = Array.isArray(data.users) ? data.users : Array.isArray(data) ? data : [];
+    users.push(...page.filter((user: unknown): user is Record<string, unknown> => !!user && typeof user === "object"));
+    const total = typeof data?._metadata?.total === "number" ? data._metadata.total : null;
+    if (page.length < limit || (total != null && users.length >= total)) break;
+  }
+  return { success: true, data: users };
 }
 
 export const followUpBossProvider: CrmProvider = {
@@ -127,26 +141,19 @@ export const followUpBossProvider: CrmProvider = {
 
   async validateCredentials(apiKey: string): Promise<CrmSyncResult<{ agentCount: number }>> {
     try {
-      const res = await fubFetch(apiKey, "/users");
-      if (!res.ok) {
-        return { success: false, error: `Invalid API key (${res.status})` };
-      }
-      const data = await res.json();
-      const users = Array.isArray(data.users) ? data.users : Array.isArray(data) ? data : [];
-      return { success: true, data: { agentCount: users.length } };
+      const result = await fetchAllFubUsers(apiKey);
+      if (!result.success || !result.data) return { success: false, error: result.error };
+      return { success: true, data: { agentCount: result.data.length } };
     } catch (err) {
-      return { success: false, error: err instanceof Error ? err.message : "Connection failed" };
+      return { success: false, error: redactFubError(err instanceof Error ? err.message : "Connection failed") };
     }
   },
 
   async fetchAgents(apiKey: string): Promise<CrmSyncResult<CrmAgent[]>> {
     try {
-      const res = await fubFetch(apiKey, "/users");
-      if (!res.ok) {
-        return { success: false, error: `Failed to fetch agents (${res.status})` };
-      }
-      const data = await res.json();
-      const rawUsers = Array.isArray(data.users) ? data.users : Array.isArray(data) ? data : [];
+      const result = await fetchAllFubUsers(apiKey);
+      if (!result.success || !result.data) return { success: false, error: result.error };
+      const rawUsers = result.data;
 
       const agents: CrmAgent[] = rawUsers.map((u: Record<string, unknown>) => {
         const emails = Array.isArray(u.emails)
@@ -171,7 +178,7 @@ export const followUpBossProvider: CrmProvider = {
 
       return { success: true, data: agents.filter((a) => a.email) };
     } catch (err) {
-      return { success: false, error: err instanceof Error ? err.message : "Failed to fetch agents" };
+      return { success: false, error: redactFubError(err instanceof Error ? err.message : "Failed to fetch agents") };
     }
   },
 
@@ -207,21 +214,6 @@ export const followUpBossProvider: CrmProvider = {
           ? p.tags.map((t: unknown) => typeof t === "string" ? t : (t as Record<string, unknown>)?.name).filter(Boolean) as string[]
           : [];
 
-        let notes: string | undefined;
-        try {
-          const notesRes = await fubFetch(apiKey, `/notes?personId=${p.id}&limit=5&sort=-created`);
-          if (notesRes.ok) {
-            const notesData = await notesRes.json();
-            const notesList = Array.isArray(notesData.notes) ? notesData.notes : [];
-            if (notesList.length > 0) {
-              notes = notesList
-                .map((n: Record<string, unknown>) => typeof n.body === "string" ? n.body : "")
-                .filter(Boolean)
-                .join("\n---\n");
-            }
-          }
-        } catch {}
-
         crmLeads.push({
           externalId: String(p.id),
           firstName: typeof p.firstName === "string" ? p.firstName : undefined,
@@ -232,17 +224,17 @@ export const followUpBossProvider: CrmProvider = {
           source: typeof p.source === "string" ? p.source : undefined,
           status: typeof p.stage === "string" ? p.stage : undefined,
           tags,
-          notes,
           propertyAddress: typeof p.streetAddress === "string" ? p.streetAddress : undefined,
           budget: typeof p.price === "number" ? `$${(p.price as number).toLocaleString()}` : typeof p.price === "string" ? p.price : undefined,
           createdAt: typeof p.created === "string" ? p.created : undefined,
           updatedAt: typeof p.updated === "string" ? p.updated : undefined,
+          assignedAgentExternalId: extractFubAssignedAgentExternalId(p),
         });
       }
 
       return { success: true, data: { leads: crmLeads, total } };
     } catch (err) {
-      return { success: false, error: err instanceof Error ? err.message : "Failed to fetch leads" };
+      return { success: false, error: redactFubError(err instanceof Error ? err.message : "Failed to fetch leads") };
     }
   },
 
@@ -266,7 +258,7 @@ export const followUpBossProvider: CrmProvider = {
           }
           return { success: true, data: [] };
         }
-        return { success: false, error: `Failed to fetch tags (${res.status})` };
+        return { success: false, error: describeFubHttpFailure("Tag fetch", res.status, res.headers.get("retry-after")) };
       }
       const data = await res.json();
       const rawTags = Array.isArray(data.tags) ? data.tags : Array.isArray(data) ? data : [];
@@ -281,7 +273,7 @@ export const followUpBossProvider: CrmProvider = {
         }),
       };
     } catch (err) {
-      return { success: false, error: err instanceof Error ? err.message : "Failed to fetch tags" };
+      return { success: false, error: redactFubError(err instanceof Error ? err.message : "Failed to fetch tags") };
     }
   },
 
@@ -296,19 +288,18 @@ export const followUpBossProvider: CrmProvider = {
         },
       });
       if (!res.ok) {
-        const errText = await res.text().catch(() => "");
-        return { success: false, error: `Failed to push note (${res.status}): ${errText.slice(0, 200)}` };
+        return { success: false, error: describeFubHttpFailure("Note write-back", res.status, res.headers.get("retry-after")) };
       }
       return { success: true };
     } catch (err) {
-      return { success: false, error: err instanceof Error ? err.message : "Failed to push note" };
+      return { success: false, error: redactFubError(err instanceof Error ? err.message : "Failed to push note") };
     }
   },
 
   async pushStatus(apiKey: string, payload: CrmStatusPayload): Promise<CrmSyncResult<void>> {
     try {
       const stageMap: Record<string, string> = {
-        new: "New",
+        new: "Lead",
         contacted: "Contacted",
         qualified: "Qualified",
         assigned: "Prospect",
@@ -326,12 +317,11 @@ export const followUpBossProvider: CrmProvider = {
         body: { stage },
       });
       if (!res.ok) {
-        const errText = await res.text().catch(() => "");
-        return { success: false, error: `Failed to push status (${res.status}): ${errText.slice(0, 200)}` };
+        return { success: false, error: describeFubHttpFailure("Status write-back", res.status, res.headers.get("retry-after")) };
       }
       return { success: true };
     } catch (err) {
-      return { success: false, error: err instanceof Error ? err.message : "Failed to push status" };
+      return { success: false, error: redactFubError(err instanceof Error ? err.message : "Failed to push status") };
     }
   },
 
@@ -347,12 +337,11 @@ export const followUpBossProvider: CrmProvider = {
         },
       });
       if (!res.ok) {
-        const errText = await res.text().catch(() => "");
-        return { success: false, error: `Failed to push appointment (${res.status}): ${errText.slice(0, 200)}` };
+        return { success: false, error: describeFubHttpFailure("Appointment write-back", res.status, res.headers.get("retry-after")) };
       }
       return { success: true };
     } catch (err) {
-      return { success: false, error: err instanceof Error ? err.message : "Failed to push appointment" };
+      return { success: false, error: redactFubError(err instanceof Error ? err.message : "Failed to push appointment") };
     }
   },
 
@@ -382,8 +371,7 @@ export const followUpBossProvider: CrmProvider = {
       });
 
       if (!res.ok) {
-        const errText = await res.text().catch(() => "");
-        return { success: false, error: `Failed to push lead (${res.status}): ${errText.slice(0, 200)}` };
+        return { success: false, error: describeFubHttpFailure("Lead write-back", res.status, res.headers.get("retry-after")) };
       }
 
       const data = await res.json();
@@ -391,7 +379,7 @@ export const followUpBossProvider: CrmProvider = {
       const externalId = String(data.personId ?? responsePerson?.id ?? data.id ?? "");
       return { success: true, data: { externalId } };
     } catch (err) {
-      return { success: false, error: err instanceof Error ? err.message : "Failed to push lead" };
+      return { success: false, error: redactFubError(err instanceof Error ? err.message : "Failed to push lead") };
     }
   },
 };

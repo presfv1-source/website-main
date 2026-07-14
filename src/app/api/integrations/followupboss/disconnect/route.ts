@@ -3,7 +3,7 @@ import { getSession } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { crmConnections } from "@/lib/db/schema";
 import { eq, and } from "drizzle-orm";
-import { decrypt } from "@/lib/encryption";
+import { removeRegisteredFubWebhooks } from "@/lib/integrations/fub-webhooks";
 
 export async function POST() {
   const session = await getSession();
@@ -21,17 +21,10 @@ export async function POST() {
     return NextResponse.json({ error: "No connection found" }, { status: 404 });
   }
 
-  if (connection.webhookId && connection.accessTokenEnc) {
-    try {
-      const token = decrypt(connection.accessTokenEnc);
-      await fetch(`https://api.followupboss.com/v1/webhooks/${connection.webhookId}`, {
-        method: "DELETE",
-        headers: { "Authorization": `Bearer ${token}` },
-      });
-    } catch (e) {
-      console.warn("[fub/disconnect] Failed to remove FUB webhook:", e);
-    }
-  }
+  const cleanup = await removeRegisteredFubWebhooks(connection).catch((err) => ({
+    removed: [] as string[],
+    failed: [{ webhookId: "unknown", error: err instanceof Error ? err.message : "Webhook cleanup failed" }],
+  }));
 
   await db
     .update(crmConnections)
@@ -42,9 +35,15 @@ export async function POST() {
       tokenExpiresAt: null,
       webhookId: null,
       lastError: null,
+      config: {},
       updatedAt: new Date(),
     })
     .where(eq(crmConnections.id, connection.id));
 
-  return NextResponse.json({ success: true });
+  return NextResponse.json({
+    success: true,
+    warnings: cleanup.failed.length > 0
+      ? ["The connection was removed, but Follow Up Boss could not confirm removal of every old webhook."]
+      : [],
+  });
 }

@@ -3,8 +3,13 @@ import { getSession } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { crmConnections } from "@/lib/db/schema";
 import { eq, and } from "drizzle-orm";
-import { encrypt, decrypt } from "@/lib/encryption";
-import { registerFubWebhooks } from "@/lib/integrations/fub-webhooks";
+import { encrypt } from "@/lib/encryption";
+import { registerFubWebhooks, removeRegisteredFubWebhooks } from "@/lib/integrations/fub-webhooks";
+import { resolveFubCredential } from "@/lib/integrations/fub-credentials";
+import { redactFubError } from "@/lib/integrations/fub-errors";
+import { extractFubAccountId } from "@/lib/integrations/fub-identity";
+import { followUpBossProvider, fubFetch } from "@/lib/integrations/providers/followupboss";
+import { mergeCrmConnectionConfig } from "@/lib/integrations/crm-connection-health";
 
 function getAppUrl(): string | null {
   const url = process.env.NEXT_PUBLIC_APP_URL;
@@ -38,45 +43,25 @@ export async function POST(request: Request) {
   }
 
   try {
-    const testRes = await fetch("https://api.followupboss.com/v1/users", {
-      method: "GET",
-      headers: {
-        "Authorization": "Basic " + Buffer.from(apiKey.trim() + ":").toString("base64"),
-        "Content-Type": "application/json",
-      },
-    });
+    const validation = await followUpBossProvider.validateCredentials(apiKey.trim());
 
-    if (!testRes.ok) {
-      const errText = await testRes.text().catch(() => "");
-      console.error("[fub/apikey] Test connection failed:", testRes.status, errText);
+    if (!validation.success || !validation.data) {
+      console.error("[fub/apikey] Test connection failed");
       return NextResponse.json(
         { error: "Invalid API key. Check your Follow Up Boss admin panel under Admin → API." },
         { status: 400 }
       );
     }
 
-    const data = await testRes.json();
-    const agentCount = Array.isArray(data.users) ? data.users.length : (Array.isArray(data) ? data.length : 0);
+    const agentCount = validation.data.agentCount;
 
     // Capture the FUB account id so the embedded-app iframe can match
     // signed-context loads back to this brokerage.
     let fubAccountId: string | null = null;
     try {
-      const idRes = await fetch("https://api.followupboss.com/v1/identity", {
-        method: "GET",
-        headers: {
-          "Authorization": "Basic " + Buffer.from(apiKey.trim() + ":").toString("base64"),
-          "Content-Type": "application/json",
-        },
-      });
+      const idRes = await fubFetch(apiKey.trim(), "/identity");
       if (idRes.ok) {
-        const idData = await idRes.json();
-        const raw =
-          idData?.account?.id ??
-          idData?.accountId ??
-          idData?.account ??
-          idData?.account?.anchorId;
-        if (raw != null) fubAccountId = String(raw);
+        fubAccountId = extractFubAccountId(await idRes.json());
       }
     } catch (e) {
       console.warn("[fub/apikey] Identity lookup failed (non-blocking):", e);
@@ -99,9 +84,34 @@ export async function POST(request: Request) {
     }
 
     const existing = allConnections.find((c) => c.provider === "followupboss") ?? null;
+    const existingConfig = (existing?.config ?? {}) as Record<string, unknown>;
+    const warnings: string[] = [];
+    const accountChanged = !!(
+      existing &&
+      fubAccountId &&
+      existingConfig.fubAccountId &&
+      String(existingConfig.fubAccountId) !== fubAccountId
+    );
+    const resetWebhookContract = accountChanged || !fubAccountId;
+    if (existing && resetWebhookContract) {
+      const cleanup = await removeRegisteredFubWebhooks(existing).catch(() => null);
+      if (cleanup?.failed.length) {
+        console.warn(`[fub/apikey] ${cleanup.failed.length} old-account webhook(s) could not be removed`);
+        warnings.push("The previous Follow Up Boss account may still have an old webhook that needs manual cleanup.");
+      }
+    }
+    const preservedConfig = { ...existingConfig };
+    if (resetWebhookContract) {
+      delete preservedConfig.fubWebhookIds;
+      delete preservedConfig.webhookReady;
+      delete preservedConfig.lastWebhookRegistrationError;
+      delete preservedConfig.fubAccountId;
+    }
+    if (!fubAccountId) {
+      warnings.push("Connected, but Follow Up Boss did not return an account identifier. Confirm the account before the live smoke test.");
+    }
 
     const appUrl = getAppUrl();
-    const warnings: string[] = [];
     const newWebhookId: string | null = null;
     if (!appUrl) {
       console.warn("[fub/apikey] NEXT_PUBLIC_APP_URL not set; skipping webhook registration");
@@ -122,9 +132,15 @@ export async function POST(request: Request) {
           lastError: null,
           lastSyncAt: new Date(),
           config: {
-            ...(existing.config as Record<string, unknown> || {}),
+            ...preservedConfig,
             enabled: true,
+            fubAuthKind: "api_key",
             agentCount,
+            lastCredentialCheckAt: new Date().toISOString(),
+            lastCredentialCheckStatus: "verified",
+            fubReconciliationCursor: typeof preservedConfig.fubReconciliationCursor === "string"
+              ? preservedConfig.fubReconciliationCursor
+              : new Date().toISOString(),
             ...(fubAccountId ? { fubAccountId } : {}),
           },
           updatedAt: new Date(),
@@ -138,7 +154,15 @@ export async function POST(request: Request) {
         accessTokenEnc: encKey,
         webhookId: newWebhookId,
         lastSyncAt: new Date(),
-        config: { enabled: true, agentCount, ...(fubAccountId ? { fubAccountId } : {}) },
+        config: {
+          enabled: true,
+          fubAuthKind: "api_key",
+          agentCount,
+          lastCredentialCheckAt: new Date().toISOString(),
+          lastCredentialCheckStatus: "verified",
+          fubReconciliationCursor: new Date().toISOString(),
+          ...(fubAccountId ? { fubAccountId } : {}),
+        },
       });
     }
 
@@ -181,7 +205,7 @@ export async function POST(request: Request) {
         "Existing FUB people are not imported automatically. Use Sync FUB Now to backfill recent people, or wait for new leads to arrive from FUB.",
     });
   } catch (e) {
-    console.error("[fub/apikey] Error:", e);
+    console.error("[fub/apikey] Error:", redactFubError(e));
     return NextResponse.json({ error: "Server error" }, { status: 500 });
   }
 }
@@ -208,41 +232,40 @@ export async function GET(request: Request) {
     const url = new URL(request.url);
     if (url.searchParams.get("retest") === "true" && connection.accessTokenEnc) {
       try {
-        const apiKey = decrypt(connection.accessTokenEnc);
-        const testRes = await fetch("https://api.followupboss.com/v1/users", {
-          method: "GET",
-          headers: {
-            "Authorization": "Basic " + Buffer.from(apiKey + ":").toString("base64"),
-            "Content-Type": "application/json",
-          },
-        });
+        const credential = await resolveFubCredential(connection);
+        const validation = await followUpBossProvider.validateCredentials(credential.credential);
 
-        if (!testRes.ok) {
+        if (!validation.success || !validation.data) {
           await db.update(crmConnections).set({
-            lastError: `Re-test failed: ${testRes.status}`,
+            lastError: validation.error ?? "Re-test failed",
             updatedAt: new Date(),
           }).where(eq(crmConnections.id, connection.id));
+          await mergeCrmConnectionConfig(connection.id, {
+            lastCredentialCheckAt: new Date().toISOString(),
+            lastCredentialCheckStatus: "failed",
+          });
           return NextResponse.json({ connected: false, error: "API key is no longer valid. Update it in settings." });
         }
 
-        const data = await testRes.json();
-        const agentCount = Array.isArray(data.users) ? data.users.length : (Array.isArray(data) ? data.length : 0);
+        const agentCount = validation.data.agentCount;
 
         await db.update(crmConnections).set({
           lastSyncAt: new Date(),
           lastError: null,
-          config: { ...config, agentCount },
           updatedAt: new Date(),
         }).where(eq(crmConnections.id, connection.id));
+        await mergeCrmConnectionConfig(connection.id, {
+          agentCount,
+          lastCredentialCheckAt: new Date().toISOString(),
+          lastCredentialCheckStatus: "verified",
+        });
 
-        if (!connection.webhookId) {
-          const appUrl = getAppUrl();
-          if (appUrl) {
-            const wh = await registerFubWebhooks(connection.brokerageId, appUrl);
-            for (const registration of wh.registered) {
-              if (registration.error) {
-                console.warn(`[fub/apikey] Retest webhook (${registration.event}) failed (non-blocking):`, registration.error);
-              }
+        const appUrl = getAppUrl();
+        if (appUrl) {
+          const wh = await registerFubWebhooks(connection.brokerageId, appUrl);
+          for (const registration of wh.registered) {
+            if (registration.error) {
+              console.warn(`[fub/apikey] Retest webhook (${registration.event}) failed (non-blocking):`, registration.error);
             }
           }
         }
@@ -254,7 +277,8 @@ export async function GET(request: Request) {
           lastSyncAt: new Date().toISOString(),
           lastError: null,
         });
-      } catch {
+      } catch (err) {
+        console.warn("[fub/apikey] Re-test failed:", redactFubError(err));
         return NextResponse.json({ connected: false, error: "Failed to validate connection" });
       }
     }
@@ -289,6 +313,14 @@ export async function DELETE() {
       return NextResponse.json({ error: "No connection found" }, { status: 404 });
     }
 
+    const warnings: string[] = [];
+    if (connection.accessTokenEnc) {
+      const cleanup = await removeRegisteredFubWebhooks(connection).catch(() => null);
+      if (!cleanup || cleanup.failed.length > 0) {
+        warnings.push("The connection was removed, but one or more old Follow Up Boss webhooks may need manual cleanup.");
+      }
+    }
+
     await db
       .update(crmConnections)
       .set({
@@ -303,7 +335,7 @@ export async function DELETE() {
       })
       .where(eq(crmConnections.id, connection.id));
 
-    return NextResponse.json({ success: true });
+    return NextResponse.json({ success: true, warnings });
   } catch (e) {
     console.error("[fub/apikey] DELETE error:", e);
     return NextResponse.json({ error: "Server error" }, { status: 500 });

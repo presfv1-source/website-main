@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getSession } from "@/lib/auth";
 import crypto from "crypto";
+import { buildFubOAuthAuthorizeUrl } from "@/lib/integrations/fub-oauth";
 
 export async function GET(request: NextRequest) {
   const session = await getSession();
@@ -19,13 +20,7 @@ export async function GET(request: NextRequest) {
   const statePayload = JSON.stringify({ brokerageId: session.brokerageId, csrf });
   const state = Buffer.from(statePayload).toString("base64url");
 
-  const authUrl = new URL("https://app.followupboss.com/oauth2/authorize");
-  authUrl.searchParams.set("client_id", clientId);
-  authUrl.searchParams.set("redirect_uri", redirectUri);
-  authUrl.searchParams.set("response_type", "code");
-  authUrl.searchParams.set("state", state);
-
-  const response = NextResponse.redirect(authUrl.toString());
+  const response = NextResponse.redirect(buildFubOAuthAuthorizeUrl({ clientId, redirectUri, state }));
   response.cookies.set("fub_oauth_csrf", csrf, {
     httpOnly: true,
     sameSite: "lax",

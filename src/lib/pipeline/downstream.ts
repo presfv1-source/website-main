@@ -5,7 +5,6 @@ import {
   getLeadById,
   updateLead,
   getLeadMessages,
-  createOwnershipAuditEntry,
 } from "@/lib/db/queries";
 import { routeLead } from "./routing";
 import { computeLeadScore } from "./scoring";
@@ -16,7 +15,7 @@ import { sendQualificationNotifications } from "./notification-service";
 import { sendClaimNotifications } from "@/lib/notifications/claim";
 import { createInAppNotificationForBrokerage } from "@/lib/notifications/in-app";
 import { notifyAgentNeedsAction, notifyOwnerNewLeadSummary } from "./notify";
-import { pushLeadToCrm } from "@/lib/integrations/crm-sync";
+import { writeLeadToCrm } from "@/lib/integrations/crm-writeback";
 import { buildHandoffPacketWithAiOpener } from "@/lib/handoff/packet";
 import type { Lead, Message } from "@/lib/types";
 
@@ -330,30 +329,16 @@ export async function runPostQualificationDownstream(
     leadId,
   }).catch(() => {});
 
-  pushLeadToCrm(brokerageId, {
-    leadId,
-    name: lead.name,
-    phone: lead.phone,
-    email: lead.email,
-    source: lead.source,
-    intent: typeof leadMeta.intent === "string" ? leadMeta.intent : undefined,
-    budget: lead.budget,
-    timeline: lead.timeline,
-    area: lead.propertyInterest,
-    notes: aiSummary,
-    metadata: leadMeta,
-    channel,
-    committed,
-  } as Record<string, unknown>).then(async r => {
-    if (r.pushed) {
-      console.info(`[downstream] CRM push for lead ${leadId} (${r.provider})`);
-      const { writeQualificationSummary, writeStatusTransition } = await import("@/lib/integrations/crm-writeback");
-      await writeQualificationSummary(leadId);
-      await writeStatusTransition(leadId, committed ? "committed" : "qualified");
+  try {
+    const crmResult = await writeLeadToCrm(leadId, committed ? "committed" : "qualified");
+    if (crmResult.attempted && crmResult.success) {
+      console.info(`[downstream] CRM export completed for lead ${leadId}`);
+    } else if (crmResult.attempted) {
+      console.warn(`[downstream] CRM export queued for retry for lead ${leadId}`);
     }
-  }).catch(err =>
-    console.warn("[downstream] CRM push failed:", err instanceof Error ? err.message : err)
-  );
+  } catch (err) {
+    console.warn("[downstream] CRM export could not be queued:", err instanceof Error ? err.message : err);
+  }
 
   try {
     const freshLead = await getLeadById(leadId);

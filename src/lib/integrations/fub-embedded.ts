@@ -1,5 +1,7 @@
 import { createHmac, timingSafeEqual } from "node:crypto";
 import { db } from "@/lib/db";
+import { extractFubAccountId as extractFubIdentityAccountId } from "./fub-identity";
+import { fubFetch } from "./providers/followupboss";
 import { crmConnections } from "@/lib/db/schema";
 import { and, eq } from "drizzle-orm";
 import { env } from "@/lib/env.mjs";
@@ -139,34 +141,22 @@ export async function findBrokerageByFubAccountId(
     } catch {
       continue;
     }
-    // OAuth connections store a bearer access token, API-key connections
-    // store a raw FUB API key meant for HTTP Basic. Try Bearer first
-    // (cheaper for OAuth tokens, which start with non-base64 prefixes),
-    // then fall back to Basic. Either succeeds is fine.
-    const authSchemes = [
+    // Older rows may not carry enough metadata to distinguish OAuth from an
+    // API key. The provider boundary accepts a Bearer-prefixed token or a raw
+    // API key, so try both during this one-time identity backfill.
+    const credentials = [
       `Bearer ${apiKey}`,
-      "Basic " + Buffer.from(apiKey + ":").toString("base64"),
+      apiKey,
     ];
 
     let discovered: string | null = null;
-    for (const authHeader of authSchemes) {
+    for (const credential of credentials) {
       try {
-        const idRes = await fetch("https://api.followupboss.com/v1/identity", {
-          method: "GET",
-          headers: { Authorization: authHeader, "Content-Type": "application/json" },
-        });
+        const idRes = await fubFetch(credential, "/identity");
         if (!idRes.ok) continue;
-        const idData = (await idRes.json()) as Record<string, unknown>;
-        const account = idData.account as Record<string, unknown> | undefined;
-        const raw =
-          account?.id ??
-          (idData as Record<string, unknown>)["accountId"] ??
-          (typeof idData.account === "string" || typeof idData.account === "number"
-            ? idData.account
-            : undefined) ??
-          account?.anchorId;
-        if (raw != null) {
-          discovered = String(raw);
+        const accountId = extractFubIdentityAccountId(await idRes.json());
+        if (accountId) {
+          discovered = accountId;
           break;
         }
       } catch (e) {

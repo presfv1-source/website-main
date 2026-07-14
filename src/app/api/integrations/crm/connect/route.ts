@@ -3,9 +3,9 @@ import { getSession } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { crmConnections } from "@/lib/db/schema";
 import { eq, and } from "drizzle-orm";
-import { encrypt, decrypt } from "@/lib/encryption";
+import { encrypt } from "@/lib/encryption";
 import { getCrmProvider } from "@/lib/integrations/crm-provider";
-import { registerFubWebhooks } from "@/lib/integrations/fub-webhooks";
+import { registerFubWebhooks, removeRegisteredFubWebhooks } from "@/lib/integrations/fub-webhooks";
 import "@/lib/integrations/crm-sync";
 
 async function requireAuth() {
@@ -103,7 +103,18 @@ export async function POST(request: NextRequest) {
           webhookId,
           lastError: null,
           lastSyncAt: new Date(),
-          config: { ...(sameProvider.config as Record<string, unknown> || {}), enabled: true, agentCount },
+          config: {
+            ...(sameProvider.config as Record<string, unknown> || {}),
+            enabled: true,
+            agentCount,
+            lastCredentialCheckAt: new Date().toISOString(),
+            ...(providerName === "followupboss"
+              ? { fubAuthKind: "api_key", lastCredentialCheckStatus: "verified" }
+              : {}),
+            ...(providerName === "followupboss" && !(sameProvider.config as Record<string, unknown> | null)?.fubReconciliationCursor
+              ? { fubReconciliationCursor: new Date().toISOString() }
+              : {}),
+          },
           updatedAt: new Date(),
         })
         .where(eq(crmConnections.id, sameProvider.id));
@@ -115,7 +126,15 @@ export async function POST(request: NextRequest) {
         accessTokenEnc: encKey,
         webhookId: newWebhookId,
         lastSyncAt: new Date(),
-        config: { enabled: true, agentCount },
+        config: {
+          enabled: true,
+          agentCount,
+          lastCredentialCheckAt: new Date().toISOString(),
+          ...(providerName === "followupboss"
+            ? { fubAuthKind: "api_key", lastCredentialCheckStatus: "verified" }
+            : {}),
+          ...(providerName === "followupboss" ? { fubReconciliationCursor: new Date().toISOString() } : {}),
+        },
       });
     }
 
@@ -215,6 +234,12 @@ export async function DELETE(request: NextRequest) {
 
     for (const conn of connections) {
       if (conn.status === "connected") {
+        if (conn.provider === "followupboss") {
+          const cleanup = await removeRegisteredFubWebhooks(conn).catch(() => null);
+          if (cleanup?.failed.length) {
+            console.warn(`[crm/connect] ${cleanup.failed.length} FUB webhook(s) could not be removed during disconnect`);
+          }
+        }
         await db
           .update(crmConnections)
           .set({

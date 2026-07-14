@@ -1,9 +1,9 @@
 import { db } from "@/lib/db";
 import { users, crmConnections, crmAgentMappings, crmTags, leads } from "@/lib/db/schema";
-import { eq, and, isNull } from "drizzle-orm";
+import { eq, and, isNull, sql } from "drizzle-orm";
 import { decrypt } from "@/lib/encryption";
 import { getCrmProvider, registerCrmProvider } from "./crm-provider";
-import type { CrmAgent, CrmLead, CrmTag } from "./crm-provider";
+import type { CrmLead, CrmTag } from "./crm-provider";
 import { followUpBossProvider } from "./providers/followupboss";
 import { kvcoreProvider } from "./providers/kvcore";
 import { sierraProvider } from "./providers/sierra";
@@ -12,6 +12,10 @@ import { ingestLeadFromImport } from "@/lib/pipeline/ingest";
 import { updateLead } from "@/lib/db/queries";
 import { evaluateCrmLeadForImport, resolveImportPhone } from "./fub-import-helpers";
 import type { ImportEvaluation } from "./fub-import-helpers";
+import { resolveFubCredential } from "./fub-credentials";
+import { mapFubStageToLeadStatus, shouldApplyFubStatus } from "./fub-mapping";
+import { mergeCrmConnectionConfig } from "./crm-connection-health";
+import { redactFubError } from "./fub-errors";
 
 registerCrmProvider(followUpBossProvider);
 registerCrmProvider(kvcoreProvider);
@@ -110,8 +114,73 @@ async function getConnectionAndKey(brokerageId: string, provider: string, opts?:
     }
   }
 
+  if (provider === "followupboss") {
+    const resolved = await resolveFubCredential(connection);
+    return { connection: resolved.connection, apiKey: resolved.credential };
+  }
+
   const apiKey = decrypt(connection.accessTokenEnc);
   return { connection, apiKey };
+}
+
+async function resolveAssignedAgentHint(
+  brokerageId: string,
+  providerName: string,
+  externalAgentId: string | undefined,
+): Promise<string | undefined> {
+  if (!externalAgentId) return undefined;
+  const [mapping] = await db
+    .select({ userId: crmAgentMappings.userId })
+    .from(crmAgentMappings)
+    .where(
+      and(
+        eq(crmAgentMappings.brokerageId, brokerageId),
+        eq(crmAgentMappings.provider, providerName),
+        eq(crmAgentMappings.externalAgentId, externalAgentId),
+        eq(crmAgentMappings.isActive, true),
+      ),
+    )
+    .limit(1);
+  return mapping?.userId;
+}
+
+async function applyImportedStatus(
+  brokerageId: string,
+  providerName: string,
+  leadId: string,
+  crmStatus: string | undefined,
+): Promise<void> {
+  const mappedStatus = crmStatus
+    ? providerName === "followupboss"
+      ? mapFubStageToLeadStatus(crmStatus)
+      : mapCrmStatusToLeadStatus(crmStatus)
+    : undefined;
+  if (!mappedStatus) return;
+  const [current] = await db
+    .select({ status: leads.status })
+    .from(leads)
+    .where(and(eq(leads.id, leadId), eq(leads.brokerageId, brokerageId)))
+    .limit(1);
+  if (!current) return;
+  if (providerName === "followupboss" && !shouldApplyFubStatus(current.status, mappedStatus)) return;
+  const typedStatus = mappedStatus as typeof leads.$inferSelect.status;
+  await updateLead(leadId, { status: typedStatus });
+}
+
+async function applyImportedAssignment(
+  brokerageId: string,
+  leadId: string,
+  assignedAgentId: string | undefined,
+): Promise<void> {
+  if (!assignedAgentId) return;
+  const [current] = await db
+    .select({ assignedAgentId: leads.assignedAgentId })
+    .from(leads)
+    .where(and(eq(leads.id, leadId), eq(leads.brokerageId, brokerageId)))
+    .limit(1);
+  if (current && current.assignedAgentId !== assignedAgentId) {
+    await updateLead(leadId, { assignedAgentId });
+  }
 }
 
 export async function importAgentsFromCrm(
@@ -272,14 +341,13 @@ export async function importAgentsFromCrm(
     .set({
       lastSyncAt: new Date(),
       lastError: null,
-      config: {
-        ...(connData.connection.config as Record<string, unknown> ?? {}),
-        agentCount: result.data.length,
-        lastAgentSync: new Date().toISOString(),
-      },
       updatedAt: new Date(),
     })
     .where(eq(crmConnections.id, connData.connection.id));
+  await mergeCrmConnectionConfig(connData.connection.id, {
+    agentCount: result.data.length,
+    lastAgentSync: new Date().toISOString(),
+  });
 
   return { imported, skipped, agents: importedAgents };
 }
@@ -370,6 +438,11 @@ export async function importLeadsFromCrm(
       continue;
     }
 
+    const assignedAgentHint = await resolveAssignedAgentHint(
+      brokerageId,
+      providerName,
+      crmLead.assignedAgentExternalId,
+    );
     const ingestResult = await ingestLeadFromImport({
       brokerageId,
       phone,
@@ -378,6 +451,7 @@ export async function importLeadsFromCrm(
       source: providerName,
       sourceDetail: crmLead.source,
       externalLeadId: crmLead.externalId,
+      sourceUpdatedAt: crmLead.updatedAt,
       budget: crmLead.budget,
       tags: crmLead.tags ?? [],
       notes: crmLead.notes,
@@ -386,13 +460,11 @@ export async function importLeadsFromCrm(
       consentStatus: "unknown",
       consentSource: "crm",
       triggerAi: false,
+      assignedAgentHint,
     });
 
-    const mappedStatus = crmLead.status ? mapCrmStatusToLeadStatus(crmLead.status) : undefined;
-    if (mappedStatus) {
-      const typedStatus = mappedStatus as "new" | "contacted" | "qualified" | "assigned" | "needs_action" | "human_review" | "converted" | "dead" | "appointment" | "closed" | "handed_off" | "lost" | "qualifying" | "do_not_contact" | "committed";
-      await updateLead(ingestResult.leadId, { status: typedStatus });
-    }
+    await applyImportedAssignment(brokerageId, ingestResult.leadId, assignedAgentHint);
+    await applyImportedStatus(brokerageId, providerName, ingestResult.leadId, crmLead.status);
 
     if (ingestResult.created) {
       imported++;
@@ -417,8 +489,9 @@ export async function importLeadsFromCrm(
 export async function syncLeadsFromCrm(
   brokerageId: string,
   providerName: string,
-  opts?: { maxLeads?: number; pageSize?: number }
+  opts?: { maxLeads?: number; pageSize?: number; since?: string }
 ): Promise<SyncLeadsResult> {
+  const runStartedAt = new Date();
   const maxLeads = Math.min(Math.max(opts?.maxLeads ?? 200, 1), 500);
   const pageSize = Math.min(Math.max(opts?.pageSize ?? 50, 1), 100);
 
@@ -445,7 +518,7 @@ export async function syncLeadsFromCrm(
     const remaining = maxLeads - result.totalFetched;
     const limit = Math.min(pageSize, remaining);
 
-    const page = await provider.fetchLeads(connData.apiKey, { limit, offset });
+    const page = await provider.fetchLeads(connData.apiKey, { limit, offset, since: opts?.since });
     if (!page.success || !page.data) {
       result.error = page.error ?? "Failed to fetch leads from provider";
       break;
@@ -496,6 +569,11 @@ export async function syncLeadsFromCrm(
           continue;
         }
 
+        const assignedAgentHint = await resolveAssignedAgentHint(
+          brokerageId,
+          providerName,
+          crmLead.assignedAgentExternalId,
+        );
         const ingestResult = await ingestLeadFromImport({
           brokerageId,
           phone,
@@ -504,6 +582,7 @@ export async function syncLeadsFromCrm(
           source: providerName,
           sourceDetail: crmLead.source,
           externalLeadId: crmLead.externalId,
+          sourceUpdatedAt: crmLead.updatedAt,
           budget: crmLead.budget,
           tags: crmLead.tags ?? [],
           notes: crmLead.notes,
@@ -512,13 +591,11 @@ export async function syncLeadsFromCrm(
           consentStatus: "unknown",
           consentSource: "crm",
           triggerAi: false,
+          assignedAgentHint,
         });
 
-        const mappedStatus = crmLead.status ? mapCrmStatusToLeadStatus(crmLead.status) : undefined;
-        if (mappedStatus) {
-          const typedStatus = mappedStatus as "new" | "contacted" | "qualified" | "assigned" | "needs_action" | "human_review" | "converted" | "dead" | "appointment" | "closed" | "handed_off" | "lost" | "qualifying" | "do_not_contact" | "committed";
-          await updateLead(ingestResult.leadId, { status: typedStatus });
-        }
+        await applyImportedAssignment(brokerageId, ingestResult.leadId, assignedAgentHint);
+        await applyImportedStatus(brokerageId, providerName, ingestResult.leadId, crmLead.status);
 
         if (ingestResult.created) {
           result.imported++;
@@ -542,15 +619,32 @@ export async function syncLeadsFromCrm(
     .set({
       lastSyncAt: new Date(),
       lastError: result.error ?? null,
-      config: {
-        ...(connData.connection.config as Record<string, unknown> ?? {}),
-        lastLeadSync: new Date().toISOString(),
-        lastLeadSyncImported: result.imported,
-        lastLeadSyncSkipped: result.skipped,
-      },
       updatedAt: new Date(),
     })
     .where(eq(crmConnections.id, connData.connection.id));
+  await mergeCrmConnectionConfig(connData.connection.id, {
+    lastLeadSync: new Date().toISOString(),
+    lastLeadSyncImported: result.imported,
+    lastLeadSyncSkipped: result.skipped,
+  });
+  if (opts?.since && !result.error && result.errors === 0) {
+    const cursor = runStartedAt.toISOString();
+    await db
+      .update(crmConnections)
+      .set({
+        config: sql`coalesce(${crmConnections.config}, '{}'::jsonb) || jsonb_build_object(
+          'fubReconciliationCursor', ${cursor},
+          'lastReconciliationAt', ${new Date().toISOString()}
+        )`,
+        updatedAt: new Date(),
+      })
+      .where(
+        and(
+          eq(crmConnections.id, connData.connection.id),
+          sql`coalesce(${crmConnections.config}->>'fubReconciliationCursor', '') <= ${cursor}`,
+        ),
+      );
+  }
 
   return result;
 }
@@ -578,6 +672,12 @@ export async function runFubDiagnostic(
 
   const validation = await provider.validateCredentials(connData.apiKey);
   if (!validation.success) {
+    const error = redactFubError(validation.error ?? "API key validation failed");
+    await db.update(crmConnections).set({ lastError: error, updatedAt: new Date() }).where(eq(crmConnections.id, connData.connection.id));
+    await mergeCrmConnectionConfig(connData.connection.id, {
+      lastCredentialCheckAt: new Date().toISOString(),
+      lastCredentialCheckStatus: "failed",
+    });
     return { ...empty, apiKeyValid: false, error: validation.error ?? "API key validation failed" };
   }
 
@@ -586,6 +686,13 @@ export async function runFubDiagnostic(
 
   const page = await provider.fetchLeads(connData.apiKey, { limit: size, offset: 0 });
   if (!page.success || !page.data) {
+    const error = redactFubError(page.error ?? "FUB lead diagnostic failed");
+    await db.update(crmConnections).set({ lastError: error, updatedAt: new Date() }).where(eq(crmConnections.id, connData.connection.id));
+    await mergeCrmConnectionConfig(connData.connection.id, {
+      lastCredentialCheckAt: new Date().toISOString(),
+      lastCredentialCheckStatus: "verified",
+      lastDiagnosticErrorAt: new Date().toISOString(),
+    });
     return { apiKeyValid: true, agentCount, peopleTotal: 0, sample: [], error: page.error };
   }
 
@@ -613,6 +720,16 @@ export async function runFubDiagnostic(
       reason: ev.reason,
       usedPlaceholderPhone: ev.usedPlaceholderPhone,
     };
+  });
+
+  await db.update(crmConnections).set({ lastError: null, updatedAt: new Date() }).where(eq(crmConnections.id, connData.connection.id));
+  await mergeCrmConnectionConfig(connData.connection.id, {
+    lastCredentialCheckAt: new Date().toISOString(),
+    lastCredentialCheckStatus: "verified",
+    lastDiagnosticAt: new Date().toISOString(),
+    lastDiagnosticErrorAt: null,
+    diagnosticPeopleTotal: page.data.total,
+    diagnosticAgentCount: agentCount,
   });
 
   return {
@@ -858,14 +975,13 @@ export async function syncAgentRoster(
     .set({
       lastSyncAt: new Date(),
       lastError: null,
-      config: {
-        ...(connData.connection.config as Record<string, unknown> ?? {}),
-        agentCount: agentsResult.data.length,
-        lastRosterSync: new Date().toISOString(),
-      },
       updatedAt: new Date(),
     })
     .where(eq(crmConnections.id, connData.connection.id));
+  await mergeCrmConnectionConfig(connData.connection.id, {
+    agentCount: agentsResult.data.length,
+    lastRosterSync: new Date().toISOString(),
+  });
 
   return { newAgents, deactivated, reactivated };
 }
@@ -1035,7 +1151,9 @@ export async function pushLeadToCrm(
 
   let apiKey: string;
   try {
-    apiKey = decrypt(connection.accessTokenEnc);
+    apiKey = connection.provider === "followupboss"
+      ? (await resolveFubCredential(connection)).credential
+      : decrypt(connection.accessTokenEnc);
   } catch {
     return { pushed: false, provider: connection.provider, error: "Failed to decrypt API key" };
   }
@@ -1083,7 +1201,13 @@ export async function pushLeadToCrm(
     await db
       .update(leads)
       .set({ externalLeadId, updatedAt: new Date() })
-      .where(and(eq(leads.id, lead.leadId), isNull(leads.externalLeadId)));
+      .where(
+        and(
+          eq(leads.id, lead.leadId),
+          eq(leads.brokerageId, brokerageId),
+          isNull(leads.externalLeadId),
+        ),
+      );
   }
 
   return { pushed: true, provider: connection.provider, externalLeadId };

@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Eye, EyeOff, ExternalLink, Loader2, AlertTriangle, CheckCircle2 } from "lucide-react";
@@ -70,10 +70,33 @@ export function CrmSetupPanel({
   }>(null);
   const [diagnosing, setDiagnosing] = useState(false);
   const [syncing, setSyncing] = useState(false);
+  const [fubHealth, setFubHealth] = useState<null | {
+    connected: boolean;
+    accountIdentifier?: string | null;
+    credential?: { status: string; lastCheckedAt: string | null };
+    intake?: { setupStatus: string; liveStatus: string; registeredEvents: string[]; lastReceivedAt: string | null; lastReconciledAt: string | null };
+    writeback?: { status: string; queued: number; dead: number; lastSucceededAt: string | null };
+    lastError?: string | null;
+  }>(null);
 
   const connected = status === "connected";
   const isOnboarding = variant === "onboarding";
   const isFub = provider.id === "followupboss";
+
+  const refreshFubHealth = useCallback(async () => {
+    if (!isFub || !connected) return;
+    try {
+      const response = await fetch("/api/integrations/followupboss/health", { credentials: "include" });
+      const data = await response.json();
+      if (data.success && data.data) setFubHealth(data.data);
+    } catch {
+      // Connection controls remain usable if health evidence is temporarily unavailable.
+    }
+  }, [connected, isFub]);
+
+  useEffect(() => {
+    void refreshFubHealth();
+  }, [refreshFubHealth]);
 
   async function handleFubDiagnostic() {
     setDiagnosing(true);
@@ -84,6 +107,7 @@ export function CrmSetupPanel({
       if (d.success && d.data) {
         setFubDiagnostic(d.data);
         toast.success(`FUB connection OK — ${d.data.peopleTotal} people in FUB, ${d.data.agentCount} agents`);
+        await refreshFubHealth();
       } else {
         const err = d.data?.error ?? d.error ?? "Diagnostic failed";
         setFubDiagnostic({ apiKeyValid: false, agentCount: 0, peopleTotal: 0, sample: [], error: err });
@@ -109,6 +133,7 @@ export function CrmSetupPanel({
       if (d.success && d.data) {
         const { imported, updated, skipped, errors, totalFetched } = d.data;
         toast.success(`Sync complete — fetched ${totalFetched}, imported ${imported}, updated ${updated}, skipped ${skipped}${errors ? `, errors ${errors}` : ""}`);
+        await refreshFubHealth();
       } else {
         toast.error(d.data?.error ?? d.error ?? "Sync failed");
       }
@@ -119,16 +144,33 @@ export function CrmSetupPanel({
     }
   }
 
+  async function handleRetryFubWritebacks() {
+    try {
+      const response = await fetch("/api/integrations/followupboss/health", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        credentials: "include",
+        body: JSON.stringify({ action: "retry_failed_writebacks" }),
+      });
+      const data = await response.json();
+      if (!data.success) throw new Error(data.error ?? "Retry failed");
+      toast.success(`${data.data?.retried ?? 0} Follow Up Boss update${data.data?.retried === 1 ? "" : "s"} queued for retry`);
+      await refreshFubHealth();
+    } catch {
+      toast.error("Could not retry Follow Up Boss updates");
+    }
+  }
+
   async function handleTestConnection() {
     if (!apiKey.trim()) return;
     setTesting(true);
     setResult(null);
     try {
-      const res = await fetch("/api/integrations/crm/connect", {
+      const res = await fetch(isFub ? "/api/integrations/followupboss/apikey" : "/api/integrations/crm/connect", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         credentials: "include",
-        body: JSON.stringify({ provider: provider.id, apiKey: apiKey.trim() }),
+        body: JSON.stringify(isFub ? { apiKey: apiKey.trim() } : { provider: provider.id, apiKey: apiKey.trim() }),
       });
       const d = await res.json();
       if (d.success) {
@@ -155,11 +197,15 @@ export function CrmSetupPanel({
     setTesting(true);
     setResult(null);
     try {
-      const res = await fetch("/api/integrations/crm/connect", { credentials: "include" });
+      const res = await fetch(
+        isFub ? "/api/integrations/followupboss/apikey?retest=true" : "/api/integrations/crm/connect",
+        { credentials: "include" },
+      );
       const d = await res.json();
-      if (d.connected && d.provider === provider.id) {
+      if (d.connected && (isFub || d.provider === provider.id)) {
         setResult({ success: true, agentCount: d.agentCount });
         toast.success(`Connection verified — ${d.agentCount ?? 0} agent${d.agentCount === 1 ? "" : "s"} found`);
+        if (isFub) await refreshFubHealth();
       } else {
         setResult({ success: false, error: "Connection is no longer active" });
         toast.error("Connection is no longer active");
@@ -171,7 +217,10 @@ export function CrmSetupPanel({
   async function handleRemove() {
     setDisconnecting(true);
     try {
-      const res = await fetch(`/api/integrations/crm/connect?provider=${provider.id}`, { method: "DELETE", credentials: "include" });
+      const res = await fetch(
+        isFub ? "/api/integrations/followupboss/disconnect" : `/api/integrations/crm/connect?provider=${provider.id}`,
+        { method: isFub ? "POST" : "DELETE", credentials: "include" },
+      );
       const d = await res.json();
       if (d.success) {
         onStatusChange("disconnected");
@@ -179,6 +228,7 @@ export function CrmSetupPanel({
         setResult(null);
         onDisconnected?.();
         toast.success(`${provider.displayName} disconnected`);
+        if (Array.isArray(d.warnings) && d.warnings.length > 0) toast.warning(d.warnings[0]);
       } else {
         toast.error(d.error ?? "Failed to disconnect");
       }
@@ -193,8 +243,8 @@ export function CrmSetupPanel({
           Last synced: {new Date(lastSync).toLocaleString(undefined, { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" })}
         </span>
       )}
-      {!isOnboarding && lastErr && (
-        <span className="text-[10px] text-red-500 block">{lastErr}</span>
+      {!isOnboarding && (isFub ? fubHealth?.lastError : lastErr) && (
+        <span className="text-[10px] text-red-500 block">{isFub ? fubHealth?.lastError : lastErr}</span>
       )}
 
       {connected || result?.success ? (
@@ -280,8 +330,64 @@ export function CrmSetupPanel({
             </div>
             {isFub && (
               <p className="text-[11px] text-[#999]">
-                Connecting registers webhooks for <strong>new</strong> FUB people only. Use <strong>Sync FUB Now</strong> to backfill existing people.
+                Connecting registers FUB person create and update webhooks. Use <strong>Sync FUB Now</strong> to backfill existing people.
               </p>
+            )}
+            {isFub && fubHealth?.connected && (
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 text-[10px]">
+                <div className="rounded-md border border-[#e8e8e8] bg-white p-2">
+                  <div className="font-medium text-[#333]">Connection</div>
+                  <div className={fubHealth.credential?.status === "verified" ? "text-emerald-600" : "text-amber-600"}>
+                    {fubHealth.credential?.status === "verified"
+                      ? "Credential verified"
+                      : fubHealth.credential?.status === "unchecked"
+                        ? "Re-test required"
+                        : "Needs attention"}
+                  </div>
+                  {fubHealth.accountIdentifier && (
+                    <div className="mt-0.5 text-[#777] break-all">Account {fubHealth.accountIdentifier}</div>
+                  )}
+                </div>
+                <div className="rounded-md border border-[#e8e8e8] bg-white p-2">
+                  <div className="font-medium text-[#333]">Lead intake</div>
+                  <div className={fubHealth.intake?.setupStatus !== "ready"
+                    ? "text-amber-600"
+                    : fubHealth.intake?.liveStatus === "verified"
+                      ? "text-emerald-600"
+                      : "text-[#777]"}>
+                    {fubHealth.intake?.setupStatus !== "ready"
+                      ? "Webhook setup incomplete"
+                      : fubHealth.intake?.liveStatus === "verified"
+                        ? `Last received ${new Date(fubHealth.intake.lastReceivedAt!).toLocaleString()}`
+                        : "Ready · not tested yet"}
+                  </div>
+                </div>
+                <div className="rounded-md border border-[#e8e8e8] bg-white p-2">
+                  <div className="font-medium text-[#333]">Write-back</div>
+                  <div className={fubHealth.writeback?.status === "verified"
+                    ? "text-emerald-600"
+                    : fubHealth.writeback?.status === "untested"
+                      ? "text-[#777]"
+                      : "text-amber-600"}>
+                    {fubHealth.writeback?.status === "verified"
+                      ? `Last success ${new Date(fubHealth.writeback.lastSucceededAt!).toLocaleString()}`
+                      : fubHealth.writeback?.status === "untested"
+                        ? "Not tested yet"
+                      : fubHealth.writeback?.status === "retrying"
+                        ? `${fubHealth.writeback.queued} update${fubHealth.writeback.queued === 1 ? "" : "s"} retrying`
+                        : `${fubHealth.writeback?.dead ?? 0} update${fubHealth.writeback?.dead === 1 ? "" : "s"} needs action`}
+                  </div>
+                  {(fubHealth.writeback?.dead ?? 0) > 0 && (
+                    <button
+                      type="button"
+                      onClick={handleRetryFubWritebacks}
+                      className="mt-1 font-medium text-blue-600 hover:text-blue-700 underline"
+                    >
+                      Retry updates
+                    </button>
+                  )}
+                </div>
+              </div>
             )}
             {isFub && fubDiagnostic && (
               <div className="border border-[#eee] rounded-md p-2.5 bg-[#fafafa] text-xs space-y-1.5">
@@ -340,6 +446,11 @@ export function CrmSetupPanel({
               {keyVisible ? <EyeOff className="h-3.5 w-3.5" /> : <Eye className="h-3.5 w-3.5" />}
             </button>
           </div>
+          {isFub && (
+            <p className="text-[11px] text-[#888]">
+              Use the Follow Up Boss account owner&apos;s API key; only the owner can manage lead-intake webhooks.
+            </p>
+          )}
           <div className="flex items-center gap-2">
             <Button
               size="sm"

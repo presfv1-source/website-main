@@ -1,8 +1,9 @@
 import { eq, and } from "drizzle-orm";
 import { db } from "@/lib/db";
 import { crmConnections } from "@/lib/db/schema";
-import { decrypt } from "@/lib/encryption";
 import { getCrmProvider, registerCrmProvider } from "./crm-provider";
+import { resolveFubCredential } from "./fub-credentials";
+import { redactFubError } from "./fub-errors";
 import { followUpBossProvider } from "./providers/followupboss";
 
 registerCrmProvider(followUpBossProvider);
@@ -50,11 +51,11 @@ export async function pushLeadToFub(
     return { pushed: false, error: "No API key stored" };
   }
 
-  let apiKey: string;
+  let providerCredential: string;
   try {
-    apiKey = decrypt(connection.accessTokenEnc);
-  } catch {
-    return { pushed: false, error: "Failed to decrypt API key" };
+    providerCredential = (await resolveFubCredential(connection)).credential;
+  } catch (error) {
+    return { pushed: false, error: redactFubError(error) };
   }
 
   const nameParts = (lead.name ?? "").trim().split(/\s+/);
@@ -70,7 +71,7 @@ export async function pushLeadToFub(
     if (lead.area) description.push(`Area: ${lead.area}`);
     if (lead.notes) description.push(`Notes: ${lead.notes}`);
 
-    const result = await provider.pushLead(apiKey, {
+    const result = await provider.pushLead(providerCredential, {
       firstName,
       lastName,
       phone: lead.phone ?? undefined,

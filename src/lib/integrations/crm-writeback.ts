@@ -1,5 +1,5 @@
 import * as Sentry from "@sentry/nextjs";
-import { asc, and, eq } from "drizzle-orm";
+import { asc, and, eq, isNull } from "drizzle-orm";
 import { db } from "@/lib/db";
 import { brokerages, crmConnections, leads, messages } from "@/lib/db/schema";
 import { decrypt } from "@/lib/encryption";
@@ -9,6 +9,9 @@ import {
   type CrmWritebackPayload,
 } from "./crm-writeback-queue";
 import "@/lib/integrations/crm-sync";
+import { resolveFubCredential } from "./fub-credentials";
+import { mergeCrmConnectionConfig } from "./crm-connection-health";
+import { redactFubError } from "./fub-errors";
 
 type WritebackResult =
   | { attempted: false; skipped: string }
@@ -30,9 +33,21 @@ type WritebackContext = WritebackSeed & {
  * Resolve eligibility without decrypting credentials or calling the provider.
  * This lets us persist the durable job before the first failure-prone action.
  */
-async function getWritebackSeed(leadId: string): Promise<WritebackSeed | null> {
-  const [lead] = await db.select().from(leads).where(eq(leads.id, leadId)).limit(1);
-  if (!lead?.externalLeadId) return null;
+async function getWritebackSeed(
+  leadId: string,
+  requireExternalLeadId = true,
+  expectedBrokerageId?: string,
+): Promise<WritebackSeed | null> {
+  const [lead] = await db
+    .select()
+    .from(leads)
+    .where(
+      expectedBrokerageId
+        ? and(eq(leads.id, leadId), eq(leads.brokerageId, expectedBrokerageId))
+        : eq(leads.id, leadId),
+    )
+    .limit(1);
+  if (!lead || (requireExternalLeadId && !lead.externalLeadId)) return null;
 
   const [brokerage] = await db.select().from(brokerages).where(eq(brokerages.id, lead.brokerageId)).limit(1);
   if (!brokerage || brokerage.crmAutoWriteback === false) return null;
@@ -46,14 +61,25 @@ async function getWritebackSeed(leadId: string): Promise<WritebackSeed | null> {
 
   const config = (connection.config ?? {}) as Record<string, unknown>;
   if (config.enabled === false || !getCrmProvider(connection.provider)) return null;
+  const metadata = (lead.metadata ?? {}) as Record<string, unknown>;
+  const recordedProvider = typeof metadata.crm_external_provider === "string"
+    ? metadata.crm_external_provider
+    : lead.source && getCrmProvider(lead.source)
+      ? lead.source
+      : null;
+  if (recordedProvider && recordedProvider !== connection.provider) return null;
 
   return { lead, brokerageId: lead.brokerageId };
 }
 
 /** Re-resolve credentials for every attempt so reconnects/rotations recover queued jobs. */
-async function getWritebackContext(leadId: string): Promise<WritebackContext | null> {
-  const seed = await getWritebackSeed(leadId);
-  if (!seed || !seed.lead.externalLeadId) return null;
+async function getWritebackContext(
+  leadId: string,
+  requireExternalLeadId = true,
+  expectedBrokerageId?: string,
+): Promise<WritebackContext | null> {
+  const seed = await getWritebackSeed(leadId, requireExternalLeadId, expectedBrokerageId);
+  if (!seed) return null;
 
   const [connection] = await db
     .select()
@@ -65,12 +91,16 @@ async function getWritebackContext(leadId: string): Promise<WritebackContext | n
   const provider = getCrmProvider(connection.provider);
   if (!provider) return null;
 
+  const credential = connection.provider === "followupboss"
+    ? (await resolveFubCredential(connection)).credential
+    : decrypt(connection.accessTokenEnc);
+
   return {
     ...seed,
     connectionId: connection.id,
     provider,
-    apiKey: decrypt(connection.accessTokenEnc),
-    externalLeadId: seed.lead.externalLeadId,
+    apiKey: credential,
+    externalLeadId: seed.lead.externalLeadId ?? "",
   };
 }
 
@@ -126,10 +156,14 @@ async function markConnectionSuccess(connectionId: string) {
     .update(crmConnections)
     .set({ lastSyncAt: new Date(), lastError: null, updatedAt: new Date() })
     .where(eq(crmConnections.id, connectionId));
+  await mergeCrmConnectionConfig(connectionId, {
+    lastWritebackAt: new Date().toISOString(),
+    lastWritebackErrorAt: null,
+  });
 }
 
 async function markConnectionFailure(brokerageId: string, connectionId: string | null, err: unknown) {
-  const message = err instanceof Error ? err.message : String(err);
+  const message = redactFubError(err);
   await db
     .update(crmConnections)
     .set({ lastError: message.slice(0, 2000), updatedAt: new Date() })
@@ -138,17 +172,66 @@ async function markConnectionFailure(brokerageId: string, connectionId: string |
         ? eq(crmConnections.id, connectionId)
         : and(eq(crmConnections.brokerageId, brokerageId), eq(crmConnections.status, "connected")),
     );
+  if (connectionId) {
+    await mergeCrmConnectionConfig(connectionId, {
+      lastWritebackErrorAt: new Date().toISOString(),
+    });
+  }
 }
 
 /** Called only by the durable queue runner. Throws so backoff/dead-letter state is persisted. */
 export async function executeCrmWritebackPayload(payload: CrmWritebackPayload): Promise<void> {
   let connectionId: string | null = null;
   try {
-    const ctx = await getWritebackContext(payload.leadId);
+    const ctx = await getWritebackContext(
+      payload.leadId,
+      payload.operation.kind !== "lead",
+      payload.brokerageId,
+    );
     if (!ctx) throw new Error("CRM write-back connection is no longer available");
     connectionId = ctx.connectionId;
 
-    if (payload.operation.kind === "note") {
+    if (payload.operation.kind === "lead") {
+      let externalLeadId = ctx.lead.externalLeadId;
+      if (!externalLeadId) {
+        const result = await ctx.provider.pushLead(ctx.apiKey, payload.operation.data);
+        if (!result.success) throw new Error(result.error || "CRM lead write-back failed");
+        const providerExternalLeadId = result.data?.externalId?.trim();
+        if (!providerExternalLeadId) throw new Error("CRM lead write-back returned no external lead id");
+        externalLeadId = providerExternalLeadId;
+        const updated = await db
+          .update(leads)
+          .set({
+            externalLeadId,
+            metadata: {
+              ...((ctx.lead.metadata ?? {}) as Record<string, unknown>),
+              crm_external_provider: ctx.provider.name,
+            },
+            updatedAt: new Date(),
+          })
+          .where(
+            and(
+              eq(leads.id, payload.leadId),
+              eq(leads.brokerageId, payload.brokerageId),
+              isNull(leads.externalLeadId),
+            ),
+          )
+          .returning({ externalLeadId: leads.externalLeadId });
+        if (!updated[0]?.externalLeadId) {
+          const [fresh] = await db
+            .select({ externalLeadId: leads.externalLeadId })
+            .from(leads)
+            .where(and(eq(leads.id, payload.leadId), eq(leads.brokerageId, payload.brokerageId)))
+            .limit(1);
+          if (!fresh?.externalLeadId) throw new Error("CRM lead id could not be attached to the LeadHandler lead");
+        }
+      }
+      await markConnectionSuccess(ctx.connectionId);
+      // Follow-up jobs have their own deterministic keys and durable retries.
+      await writeQualificationSummary(payload.leadId);
+      await writeStatusTransition(payload.leadId, payload.operation.targetStage);
+      return;
+    } else if (payload.operation.kind === "note") {
       const result = await ctx.provider.pushNote(ctx.apiKey, {
         externalLeadId: ctx.externalLeadId,
         note: payload.operation.note,
@@ -209,6 +292,66 @@ export async function writeQualificationSummary(leadId: string): Promise<Writeba
       label: "qualification_summary",
       sourceVersion: sourceVersion(seed.lead),
       operation: { kind: "note", note },
+    });
+  });
+}
+
+export async function writeManualNote(leadId: string, note: string): Promise<WritebackResult> {
+  return safeWrite("manual_note", leadId, async () => {
+    const seed = await getWritebackSeed(leadId);
+    if (!seed) return { attempted: false, skipped: "not_available" };
+    return persistAndAttempt(seed, {
+      version: 1,
+      leadId,
+      brokerageId: seed.brokerageId,
+      label: "manual_note",
+      sourceVersion: `${sourceVersion(seed.lead)}:${note}`,
+      operation: { kind: "note", note },
+    });
+  });
+}
+
+export async function writeLeadToCrm(leadId: string, targetStage: string): Promise<WritebackResult> {
+  return safeWrite("lead_export", leadId, async () => {
+    const seed = await getWritebackSeed(leadId, false);
+    if (!seed) return { attempted: false, skipped: "not_available" };
+    if (seed.lead.externalLeadId) {
+      await writeQualificationSummary(leadId);
+      await writeStatusTransition(leadId, targetStage);
+      return { attempted: true, success: true };
+    }
+
+    const nameParts = (seed.lead.name ?? "").trim().split(/\s+/);
+    const metadata = (seed.lead.metadata ?? {}) as Record<string, unknown>;
+    const noteLines = [
+      typeof metadata.intent === "string" ? `Intent: ${metadata.intent}` : null,
+      seed.lead.budget ? `Budget: ${seed.lead.budget}` : null,
+      seed.lead.timeline ? `Timeline: ${seed.lead.timeline}` : null,
+      seed.lead.propertyInterest ? `Area: ${seed.lead.propertyInterest}` : null,
+      seed.lead.aiSummary || null,
+    ].filter(Boolean) as string[];
+
+    return persistAndAttempt(seed, {
+      version: 1,
+      leadId,
+      brokerageId: seed.brokerageId,
+      label: "lead_export",
+      sourceVersion: sourceVersion(seed.lead),
+      operation: {
+        kind: "lead",
+        targetStage,
+        data: {
+          firstName: nameParts[0] || undefined,
+          lastName: nameParts.length > 1 ? nameParts.slice(1).join(" ") : undefined,
+          phone: seed.lead.phone ?? undefined,
+          email: seed.lead.email ?? undefined,
+          source: seed.lead.source ?? "LeadHandler",
+          tags: ["LeadHandler", "Qualified"],
+          notes: noteLines.length > 0 ? noteLines.join("\n") : undefined,
+          propertyAddress: seed.lead.propertyInterest ?? undefined,
+          budget: seed.lead.budget ?? undefined,
+        },
+      },
     });
   });
 }

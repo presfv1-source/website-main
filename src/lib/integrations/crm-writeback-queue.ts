@@ -18,12 +18,27 @@ export type CrmWritebackPayload = {
   version: 1;
   leadId: string;
   brokerageId: string;
-  label: "qualification_summary" | "transcript" | "appointment" | "status_transition";
+  label: "lead_export" | "qualification_summary" | "manual_note" | "transcript" | "appointment" | "status_transition";
   sourceVersion: string;
   operation:
     | { kind: "note"; note: string }
     | { kind: "appointment"; startIso: string; endIso: string; description: string }
-    | { kind: "status"; stage: string };
+    | { kind: "status"; stage: string }
+    | {
+        kind: "lead";
+        targetStage: string;
+        data: {
+          firstName?: string;
+          lastName?: string;
+          email?: string;
+          phone?: string;
+          tags?: string[];
+          source?: string;
+          notes?: string;
+          propertyAddress?: string;
+          budget?: string;
+        };
+      };
 };
 
 export type CrmWritebackQueueResult = {
@@ -269,7 +284,7 @@ export async function drainCrmWritebackJobs(limit = 25): Promise<{
   return { requeuedStuck: requeued.length, processed: due.length, completed, failed, dead };
 }
 
-export async function getCrmWritebackBacklog(): Promise<{
+export async function getCrmWritebackBacklog(brokerageId?: string): Promise<{
   pending: number;
   processing: number;
   failed: number;
@@ -281,6 +296,7 @@ export async function getCrmWritebackBacklog(): Promise<{
     .where(
       and(
         eq(inboundJobs.channel, CRM_WRITEBACK_CHANNEL),
+        ...(brokerageId ? [eq(inboundJobs.brokerageId, brokerageId)] : []),
         inArray(inboundJobs.status, ["pending", "processing", "failed", "dead"]),
       ),
     )
@@ -288,4 +304,26 @@ export async function getCrmWritebackBacklog(): Promise<{
   const out = { pending: 0, processing: 0, failed: 0, dead: 0 };
   for (const row of rows) out[row.status as keyof typeof out] = row.count;
   return out;
+}
+
+/** Broker-scoped recovery action after credentials/provider health are restored. */
+export async function retryDeadCrmWritebacks(brokerageId: string): Promise<number> {
+  const retried = await db
+    .update(inboundJobs)
+    .set({
+      status: "failed",
+      attempts: 0,
+      nextAttemptAt: new Date(),
+      processingStartedAt: null,
+      lastError: null,
+    })
+    .where(
+      and(
+        eq(inboundJobs.channel, CRM_WRITEBACK_CHANNEL),
+        eq(inboundJobs.brokerageId, brokerageId),
+        eq(inboundJobs.status, "dead"),
+      ),
+    )
+    .returning({ id: inboundJobs.id });
+  return retried.length;
 }

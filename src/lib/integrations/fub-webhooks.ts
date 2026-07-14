@@ -1,41 +1,38 @@
 import crypto from "crypto";
 import { db } from "@/lib/db";
 import { brokerages, crmConnections } from "@/lib/db/schema";
-import { eq, and } from "drizzle-orm";
-import { decrypt } from "@/lib/encryption";
+import { eq, and, isNull, sql } from "drizzle-orm";
+import { resolveFubCredential } from "./fub-credentials";
+import { describeFubHttpFailure, redactFubError } from "./fub-errors";
+import { buildFubWebhookUrl, fubWebhookSecretFingerprint } from "./fub-webhook-contract";
 
 /**
  * Ensure the brokerage has a stored webhook secret, generating + persisting one
  * if absent. The secret is embedded in registered FUB webhook URLs and verified
  * by the receiving route, so it must exist before registration.
  */
-async function ensureBrokerageWebhookSecret(brokerageId: string): Promise<string | null> {
+export async function ensureBrokerageWebhookSecret(brokerageId: string): Promise<string | null> {
+  const candidate = crypto.randomUUID();
+  const [claimed] = await db
+    .update(brokerages)
+    .set({ webhookSecret: candidate, updatedAt: new Date() })
+    .where(and(eq(brokerages.id, brokerageId), isNull(brokerages.webhookSecret)))
+    .returning({ webhookSecret: brokerages.webhookSecret });
+  if (claimed?.webhookSecret) return claimed.webhookSecret;
+
+  // Another registrar may have won the race. Always use the stored winner so
+  // every callback URL authenticates against the same secret.
   const [brokerage] = await db
     .select({ webhookSecret: brokerages.webhookSecret })
     .from(brokerages)
     .where(eq(brokerages.id, brokerageId))
     .limit(1);
-
-  if (!brokerage) return null;
-
-  let secret = brokerage.webhookSecret ?? null;
-  if (!secret) {
-    secret = crypto.randomUUID();
-    await db
-      .update(brokerages)
-      .set({ webhookSecret: secret, updatedAt: new Date() })
-      .where(eq(brokerages.id, brokerageId));
-  }
-  return secret;
+  return brokerage?.webhookSecret ?? null;
 }
 
 export interface FubWebhookRegistrationResult {
-  registered: Array<{ event: string; webhookId: string | null; error?: string }>;
+  registered: Array<{ event: string; webhookId: string | null; error?: string; reused?: boolean }>;
   primaryWebhookId: string | null;
-}
-
-function authHeaderForApiKey(apiKey: string): string {
-  return "Basic " + Buffer.from(`${apiKey}:`).toString("base64");
 }
 
 async function postWebhook(opts: {
@@ -43,15 +40,15 @@ async function postWebhook(opts: {
   event: string;
   url: string;
   systemName: string;
-  systemKey?: string;
+  systemKey: string;
 }): Promise<{ webhookId: string | null; error?: string }> {
   try {
     const headers: Record<string, string> = {
       Authorization: opts.authHeader,
       "Content-Type": "application/json",
       "X-System": opts.systemName,
+      "X-System-Key": opts.systemKey,
     };
-    if (opts.systemKey) headers["X-System-Key"] = opts.systemKey;
 
     const res = await fetch("https://api.followupboss.com/v1/webhooks", {
       method: "POST",
@@ -59,21 +56,25 @@ async function postWebhook(opts: {
       body: JSON.stringify({
         event: opts.event,
         url: opts.url,
-        system: opts.systemName,
-        ...(opts.systemKey ? { systemKey: opts.systemKey } : {}),
       }),
     });
 
     if (!res.ok) {
-      const errText = await res.text().catch(() => "");
-      return { webhookId: null, error: `FUB ${opts.event} registration failed (${res.status}): ${errText.slice(0, 200)}` };
+      return {
+        webhookId: null,
+        error: describeFubHttpFailure(
+          `${opts.event} webhook registration`,
+          res.status,
+          res.headers.get("retry-after"),
+        ),
+      };
     }
 
     const data = await res.json().catch(() => ({}));
     const id = data?.id ?? data?.webhookId;
     return { webhookId: id != null ? String(id) : null };
   } catch (err) {
-    return { webhookId: null, error: err instanceof Error ? err.message : "Webhook registration error" };
+    return { webhookId: null, error: redactFubError(err instanceof Error ? err.message : "Webhook registration error") };
   }
 }
 
@@ -82,14 +83,20 @@ async function postWebhook(opts: {
  * Looks up the active FUB connection on its own. Returns per-event results.
  * Errors are non-fatal; callers should log + continue.
  */
-export async function registerFubWebhooks(
+async function registerFubWebhooksLocked(
   brokerageId: string,
   appUrl: string
 ): Promise<FubWebhookRegistrationResult> {
   const [connection] = await db
     .select()
     .from(crmConnections)
-    .where(and(eq(crmConnections.brokerageId, brokerageId), eq(crmConnections.provider, "followupboss")))
+    .where(
+      and(
+        eq(crmConnections.brokerageId, brokerageId),
+        eq(crmConnections.provider, "followupboss"),
+        eq(crmConnections.status, "connected"),
+      ),
+    )
     .limit(1);
 
   if (!connection || !connection.accessTokenEnc) {
@@ -107,40 +114,51 @@ export async function registerFubWebhooks(
     };
   }
 
-  const accessToken = decrypt(connection.accessTokenEnc);
-  const hasRefreshToken = !!connection.refreshTokenEnc;
-  const authHeader = hasRefreshToken
-    ? `Bearer ${accessToken}`
-    : authHeaderForApiKey(accessToken);
+  const resolvedCredential = await resolveFubCredential(connection);
+  const authHeader = resolvedCredential.authorizationHeader;
 
-  const base = appUrl.replace(/\/$/, "");
-  const webhookUrl = `${base}/api/integrations/followupboss/webhook?brokerageId=${encodeURIComponent(brokerageId)}&secret=${encodeURIComponent(webhookSecret)}`;
+  const webhookUrl = buildFubWebhookUrl(appUrl, brokerageId, webhookSecret);
+  const webhookSecretHash = fubWebhookSecretFingerprint(webhookSecret);
   const systemName = process.env.FUB_SYSTEM_NAME || "LeadHandler";
   const systemKey = process.env.FUB_SYSTEM_KEY;
 
   const events = ["peopleCreated", "peopleUpdated"] as const;
   const registered: FubWebhookRegistrationResult["registered"] = [];
-  let primaryWebhookId: string | null = null;
+  const existingConfig = (resolvedCredential.connection.config ?? {}) as Record<string, unknown>;
+  const contractReusable = existingConfig.fubWebhookContractVersion === 2
+    && existingConfig.fubWebhookSecretHash === webhookSecretHash;
+  if (!contractReusable) {
+    // IDs created before the secret-bearing contract may point at callbacks
+    // that always 401. Remove what we can, then register known-good URLs.
+    await removeRegisteredFubWebhooks(resolvedCredential.connection).catch(() => null);
+  }
+  const storedIds = (
+    contractReusable && existingConfig.fubWebhookIds && typeof existingConfig.fubWebhookIds === "object"
+      ? existingConfig.fubWebhookIds
+      : {}
+  ) as Record<string, unknown>;
+  const webhookIdsByEvent: Record<string, string | null> = {};
+  let primaryWebhookId = typeof storedIds.peopleCreated === "string" ? storedIds.peopleCreated : null;
 
   for (const event of events) {
-    const result = await postWebhook({
-      authHeader,
-      event,
-      url: webhookUrl,
-      systemName,
-      systemKey,
-    });
+    const storedId = storedIds[event];
+    if (typeof storedId === "string" && storedId.trim()) {
+      webhookIdsByEvent[event] = storedId;
+      registered.push({ event, webhookId: storedId, reused: true });
+      continue;
+    }
+    const result = systemKey
+      ? await postWebhook({ authHeader, event, url: webhookUrl, systemName, systemKey })
+      : { webhookId: null, error: "Follow Up Boss registered-system key is not configured" };
     registered.push({ event, webhookId: result.webhookId, error: result.error });
+    webhookIdsByEvent[event] = result.webhookId;
     if (event === "peopleCreated" && result.webhookId) {
       primaryWebhookId = result.webhookId;
     }
   }
 
-  const existingConfig = (connection.config ?? {}) as Record<string, unknown>;
-  const webhookIdsByEvent: Record<string, string | null> = {};
-  for (const r of registered) {
-    webhookIdsByEvent[r.event] = r.webhookId;
-  }
+  const registrationErrors = registered.filter((row) => row.error).map((row) => `${row.event}: ${row.error}`);
+  const webhookReady = events.every((event) => typeof webhookIdsByEvent[event] === "string" && !!webhookIdsByEvent[event]);
 
   await db
     .update(crmConnections)
@@ -148,12 +166,73 @@ export async function registerFubWebhooks(
       config: {
         ...existingConfig,
         fubWebhookIds: webhookIdsByEvent,
+        fubWebhookContractVersion: 2,
+        fubWebhookSecretHash: webhookSecretHash,
         lastWebhookRegistrationAt: new Date().toISOString(),
+        webhookReady,
+        lastWebhookRegistrationError: registrationErrors.length > 0 ? registrationErrors.join("; ") : null,
       },
-      ...(primaryWebhookId ? { webhookId: primaryWebhookId } : {}),
+      webhookId: primaryWebhookId,
       updatedAt: new Date(),
     })
-    .where(eq(crmConnections.id, connection.id));
+    .where(eq(crmConnections.id, resolvedCredential.connection.id));
 
   return { registered, primaryWebhookId };
+}
+
+export async function registerFubWebhooks(
+  brokerageId: string,
+  appUrl: string,
+): Promise<FubWebhookRegistrationResult> {
+  return db.transaction(async (tx) => {
+    // Registration checks local IDs before POSTing. Serialize those checks per
+    // brokerage so concurrent connect/re-test requests cannot create duplicate
+    // subscriptions and exhaust FUB's two-webhooks-per-event limit.
+    await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${`fub-webhooks:${brokerageId}`}))`);
+    return registerFubWebhooksLocked(brokerageId, appUrl);
+  });
+}
+
+export async function removeRegisteredFubWebhooks(
+  connection: typeof crmConnections.$inferSelect,
+): Promise<{ removed: string[]; failed: Array<{ webhookId: string; error: string }> }> {
+  const config = (connection.config ?? {}) as Record<string, unknown>;
+  const byEvent = config.fubWebhookIds && typeof config.fubWebhookIds === "object"
+    ? config.fubWebhookIds as Record<string, unknown>
+    : {};
+  const ids = new Set<string>();
+  if (connection.webhookId) ids.add(connection.webhookId);
+  for (const value of Object.values(byEvent)) {
+    if (typeof value === "string" && value.trim()) ids.add(value);
+  }
+  if (ids.size === 0 || !connection.accessTokenEnc) return { removed: [], failed: [] };
+
+  const credential = await resolveFubCredential(connection);
+  const systemName = process.env.FUB_SYSTEM_NAME || "LeadHandler";
+  const systemKey = process.env.FUB_SYSTEM_KEY;
+  const removed: string[] = [];
+  const failed: Array<{ webhookId: string; error: string }> = [];
+  for (const webhookId of ids) {
+    try {
+      const response = await fetch(`https://api.followupboss.com/v1/webhooks/${encodeURIComponent(webhookId)}`, {
+        method: "DELETE",
+        headers: {
+          Authorization: credential.authorizationHeader,
+          "X-System": systemName,
+          ...(systemKey ? { "X-System-Key": systemKey } : {}),
+        },
+      });
+      if (response.ok || response.status === 404) {
+        removed.push(webhookId);
+      } else {
+        failed.push({
+          webhookId,
+          error: describeFubHttpFailure("Webhook removal", response.status, response.headers.get("retry-after")),
+        });
+      }
+    } catch (err) {
+      failed.push({ webhookId, error: redactFubError(err) });
+    }
+  }
+  return { removed, failed };
 }
